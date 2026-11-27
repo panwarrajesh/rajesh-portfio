@@ -1,391 +1,754 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Circle, Github, Linkedin, Mail, ArrowDownRight, FileEdit } from 'lucide-react'
-import RajeshSoundText from './Rajeshsoundtext'
+import {
+  ArrowDownRight,
+  Download,
+  Mail,
+  Github,
+  Linkedin,
+  ChevronDown,
+  Sparkles,
+  Bot,
+  Briefcase,
+  Mic,
+  MicOff,
+  Volume2,
+} from 'lucide-react'
+import { trackSpotlight } from '../data/portfolioData.js'
+import { HIRE_CONFIG, isConfiguredSocialUrl } from '../config/hireConfig.js'
+import {
+  askRajeshAI,
+  getSavedRealVoiceUrl,
+  playRealVoiceAudio,
+  speakRajeshText,
+  stopRajeshSpeech,
+} from '../utils/rajeshVoiceAI.js'
+import { MagneticButton } from './Reveal.jsx'
 
-/**
- * Design notes
- * -------------------------------------------------------------
- * Combines: a left column (badge, headline, copy, CTAs, socials)
- * with a right column made of three stacked cards — a dotted "R"
- * canvas portrait, a small name/role card, and a typing code-editor
- * card.
- *
- * Both the dotted "R" and the "ship, scale, and behave." headline
- * read the same --accent-rgb CSS variable that ThemeEngine.jsx sets
- * on <html>. Change the accent color there and both update
- * immediately — the dots because the canvas re-reads the variable
- * every frame, the headline because its color is a plain CSS
- * var() reference.
- *
- * Fix log (from the previous version):
- * - Removed a stray duplicated "Software Engineer" badge <span> —
- *   it was pasted twice in the source, which is why it rendered
- *   twice. There is only ever one badge now.
- * - Removed the dead, fully-commented-out DottedLetter block that
- *   left an empty, collapsed card on the page. DottedLetter is
- *   restored with an explicit aspect-ratio so it always has a
- *   visible height, including on mobile.
- * - Tightened the type scale and paddings for small screens so
- *   nothing overflows or feels oversized on a phone.
- * - Added an "Edit résumé" action that opens the ResumeEditor
- *   component (see ResumeEditor.jsx) — pass it an `onEditResume`
- *   handler, or use it uncontrolled (see bottom of file).
- */
-
-const CODE_LINES = [
-  { n: 1, text: 'const developer = {' },
-  { n: 2, text: "  name: 'Rajesh Panwar'," },
-  { n: 3, text: "  role: 'Full Stack Web Developer'," },
-  { n: 4, text: "  stack: ['React', 'Node.js', 'Express', 'MongoDB', 'MySQL']," },
-  { n: 5, text: "  education: 'BCA — Global University'," },
-  { n: 6, text: "  focus: 'dashboards, CRMs, REST APIs'," },
-  { n: 7, text: '  available: true,' },
-  { n: 8, text: '}' },
+const TYPING_PHRASES = [
+  'Building scalable React.js & Angular frontends.',
+  'Architecting Node.js, Express & RESTful APIs.',
+  'Engineering HRMS, CRM & SFA business systems.',
+  'Designing responsive, accessible web experiences.',
 ]
 
-// Fallback used only before ThemeEngine has set --accent-rgb on <html>
-// (matches its default "Teal" preset), so there's no flash of a
-// different color on first paint.
-const ACCENT_FALLBACK = '45 212 191'
-const LETTER = 'R'
-
-// Reads the live --accent-rgb custom property set by ThemeEngine.
-// Canvas fillStyle needs a real color string, not a CSS var(), so
-// this has to be re-read (cheap) rather than referenced once.
-function readAccentRgbString() {
-  if (typeof document === 'undefined') return ACCENT_FALLBACK
-  const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim()
-  return raw || ACCENT_FALLBACK
-}
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(false)
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setReduced(mq.matches)
-    const handler = (e) => setReduced(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
-  return reduced
-}
-
-function DottedLetter() {
+/* -------------------------------------------------------------
+ * Ambient Animated Background Particles Canvas
+ * ----------------------------------------------------------- */
+function ParticleBackdrop() {
   const canvasRef = useRef(null)
-  const containerRef = useRef(null)
-  const reducedMotion = useReducedMotion()
 
   useEffect(() => {
     const canvas = canvasRef.current
+    if (!canvas) return
     const ctx = canvas.getContext('2d')
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-    // Fixed internal resolution — display size is handled by CSS.
-    const W = 480
-    const H = 480
-    canvas.width = W
-    canvas.height = H
+    let w = (canvas.width = canvas.offsetWidth || 1200)
+    let h = (canvas.height = canvas.offsetHeight || 720)
 
-    const dots = []
-    const mouse = { x: -9999, y: -9999, active: false }
-
-    const maskCanvas = document.createElement('canvas')
-    maskCanvas.width = W
-    maskCanvas.height = H
-    const maskCtx = maskCanvas.getContext('2d')
-    maskCtx.fillStyle = '#fff'
-    maskCtx.font = `900 ${H * 0.86}px Georgia, "Times New Roman", serif`
-    maskCtx.textAlign = 'center'
-    maskCtx.textBaseline = 'middle'
-    maskCtx.fillText(LETTER, W / 2, H / 2 + H * 0.03)
-
-    const pixels = maskCtx.getImageData(0, 0, W, H).data
-    const spacing = 8
-
-    for (let y = 6; y < H - 6; y += spacing) {
-      for (let x = 6; x < W - 6; x += spacing) {
-        const idx = (Math.round(y) * W + Math.round(x)) * 4
-        if (pixels[idx + 3] > 120) {
-          dots.push({
-            x,
-            y,
-            px: reducedMotion ? x : Math.random() * W,
-            py: reducedMotion ? y : Math.random() * H,
-            vx: 0,
-            vy: 0,
-            size: 1.6 + Math.random() * 0.5,
-          })
-        }
-      }
+    const onResize = () => {
+      if (!canvas) return
+      w = canvas.width = canvas.offsetWidth || 1200
+      h = canvas.height = canvas.offsetHeight || 720
     }
+    window.addEventListener('resize', onResize)
 
-    const toLocal = (clientX, clientY) => {
-      const rect = canvas.getBoundingClientRect()
-      return {
-        x: ((clientX - rect.left) / rect.width) * W,
-        y: ((clientY - rect.top) / rect.height) * H,
-      }
-    }
-    const handleMove = (e) => {
-      const p = toLocal(e.clientX, e.clientY)
-      mouse.x = p.x
-      mouse.y = p.y
-      mouse.active = true
-    }
-    const handleLeave = () => {
-      mouse.active = false
-      mouse.x = -9999
-      mouse.y = -9999
-    }
-    // Touch support so the ripple also works on phones/tablets,
-    // where there is no mousemove at all.
-    const handleTouchMove = (e) => {
-      if (!e.touches || !e.touches.length) return
-      const t = e.touches[0]
-      const p = toLocal(t.clientX, t.clientY)
-      mouse.x = p.x
-      mouse.y = p.y
-      mouse.active = true
-    }
-
-    const container = containerRef.current
-    container.addEventListener('mousemove', handleMove)
-    container.addEventListener('mouseleave', handleLeave)
-    container.addEventListener('touchmove', handleTouchMove, { passive: true })
-    container.addEventListener('touchend', handleLeave)
+    const count = 46
+    const pts = Array.from({ length: count }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: (Math.random() - 0.5) * 0.45,
+      r: 1.2 + Math.random() * 1.4,
+    }))
 
     let raf
-    const radius = 46
+    const render = () => {
+      ctx.clearRect(0, 0, w, h)
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]
+        if (!reduced) {
+          p.x += p.vx
+          p.y += p.vy
+          if (p.x < 0 || p.x > w) p.vx *= -1
+          if (p.y < 0 || p.y > h) p.vy *= -1
+        }
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.45)'
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+        ctx.fill()
 
-    const draw = () => {
-      const accent = `rgb(${readAccentRgbString()})`
-      ctx.clearRect(0, 0, W, H)
-      for (const dot of dots) {
-        if (mouse.active) {
-          const dx = dot.px - mouse.x
-          const dy = dot.py - mouse.y
-          const dist = Math.sqrt(dx * dx + dy * dy)
-          if (dist < radius) {
-            const force = (radius - dist) / radius
-            const angle = Math.atan2(dy, dx)
-            dot.vx += Math.cos(angle) * force * 5
-            dot.vy += Math.sin(angle) * force * 5
+        for (let j = i + 1; j < pts.length; j++) {
+          const q = pts[j]
+          const dist = Math.hypot(p.x - q.x, p.y - q.y)
+          if (dist < 135) {
+            ctx.strokeStyle = `rgba(139, 92, 246, ${(1 - dist / 135) * 0.24})`
+            ctx.lineWidth = 0.85
+            ctx.beginPath()
+            ctx.moveTo(p.x, p.y)
+            ctx.lineTo(q.x, q.y)
+            ctx.stroke()
           }
         }
-        dot.vx += (dot.x - dot.px) * 0.07
-        dot.vy += (dot.y - dot.py) * 0.07
-        dot.vx *= 0.82
-        dot.vy *= 0.82
-        dot.px += dot.vx
-        dot.py += dot.vy
-
-        ctx.beginPath()
-        ctx.arc(dot.px, dot.py, dot.size, 0, Math.PI * 2)
-        ctx.fillStyle = accent
-        ctx.fill()
       }
-      raf = requestAnimationFrame(draw)
+      if (!reduced) raf = requestAnimationFrame(render)
     }
-
-    const renderStatic = () => {
-      const accent = `rgb(${readAccentRgbString()})`
-      ctx.clearRect(0, 0, W, H)
-      for (const dot of dots) {
-        ctx.beginPath()
-        ctx.arc(dot.x, dot.y, dot.size, 0, Math.PI * 2)
-        ctx.fillStyle = accent
-        ctx.fill()
-      }
-    }
-
-    let styleObserver
-    if (reducedMotion) {
-      // No animation loop in this mode, so watch for the accent
-      // variable changing on <html> and redraw once when it does.
-      renderStatic()
-      styleObserver = new MutationObserver(renderStatic)
-      styleObserver.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['style'],
-      })
-    } else {
-      draw()
-    }
+    render()
 
     return () => {
       cancelAnimationFrame(raf)
-      if (styleObserver) styleObserver.disconnect()
-      container.removeEventListener('mousemove', handleMove)
-      container.removeEventListener('mouseleave', handleLeave)
-      container.removeEventListener('touchmove', handleTouchMove)
-      container.removeEventListener('touchend', handleLeave)
+      window.removeEventListener('resize', onResize)
     }
-  }, [reducedMotion])
+  }, [])
 
   return (
-    <div ref={containerRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-      <canvas
-        ref={canvasRef}
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 w-full h-full opacity-80"
+    />
+  )
+}
+
+/* -------------------------------------------------------------
+ * True 3D Projected Wireframe + Dual Orbital Rings + Talking Voice AI Core
+ * ----------------------------------------------------------- */
+function Hero3DVisual({ profile }) {
+  const name = profile.name
+  const canvasRef = useRef(null)
+  const pointer = useRef({ rx: 0, ry: 0 })
+  const pulseRef = useRef(0)
+  const recognitionRef = useRef(null)
+  const [imgError, setImgError] = useState(false)
+
+  const [listening, setListening] = useState(false)
+  const [thinking, setThinking] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [micLang, setMicLang] = useState('hi-IN') // 'hi-IN' (understands Hindi + English) | 'en-IN'
+  const voiceStateRef = useRef('idle') // 'idle' | 'listening' | 'thinking' | 'speaking'
+  const micLangRef = useRef('hi-IN')
+
+  useEffect(() => {
+    micLangRef.current = micLang
+  }, [micLang])
+
+  useEffect(() => {
+    voiceStateRef.current = listening
+      ? 'listening'
+      : thinking
+        ? 'thinking'
+        : speaking
+          ? 'speaking'
+          : 'idle'
+  }, [listening, thinking, speaking])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    const W = 420
+    const H = 420
+    canvas.width = W
+    canvas.height = H
+
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    const phi = (1 + Math.sqrt(5)) / 2
+    const rawVerts = [
+      [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
+      [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
+      [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1],
+    ].map(([x, y, z]) => {
+      const len = Math.hypot(x, y, z)
+      return [x / len, y / len, z / len]
+    })
+
+    const edges = []
+    for (let i = 0; i < rawVerts.length; i++) {
+      for (let j = i + 1; j < rawVerts.length; j++) {
+        const d = Math.hypot(
+          rawVerts[i][0] - rawVerts[j][0],
+          rawVerts[i][1] - rawVerts[j][1],
+          rawVerts[i][2] - rawVerts[j][2]
+        )
+        if (d < 1.2) edges.push([i, j])
+      }
+    }
+
+    // Two tilted orbital rings in 3D space
+    const ringPts = (tiltX, tiltZ, radius) =>
+      Array.from({ length: 48 }, (_, i) => {
+        const a = (i / 48) * Math.PI * 2
+        const x0 = Math.cos(a) * radius
+        const y0 = Math.sin(a) * radius * Math.cos(tiltX)
+        const z0 = Math.sin(a) * radius * Math.sin(tiltX)
+        const xr = x0 * Math.cos(tiltZ) - y0 * Math.sin(tiltZ)
+        const yr = x0 * Math.sin(tiltZ) + y0 * Math.cos(tiltZ)
+        return [xr, yr, z0]
+      })
+
+    const ringA = ringPts(1.05, 0.45, 1.32)
+    const ringB = ringPts(-0.95, -0.5, 1.44)
+
+    let ay = 0.4
+    let ax = 0.25
+    let phase = 0
+    let raf
+
+    const project = ([x, y, z], rx, ry) => {
+      const cy = Math.cos(ry), sy = Math.sin(ry)
+      const x1 = x * cy - z * sy
+      const z1 = x * sy + z * cy
+      const cx = Math.cos(rx), sx = Math.sin(rx)
+      const y2 = y * cx - z1 * sx
+      const z2 = y * sx + z1 * cx
+
+      const scale = 290 / (3.3 - z2)
+      return [W / 2 + x1 * scale, H / 2 + y2 * scale, z2]
+    }
+
+    const drawRing = (pts, color) => {
+      const proj = pts.map((p) => project(p, ax * 0.7, ay * 1.15))
+      ctx.strokeStyle = color
+      ctx.lineWidth = 1.1
+      ctx.beginPath()
+      proj.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)))
+      ctx.closePath()
+      ctx.stroke()
+    }
+
+    const draw = () => {
+      const vState = voiceStateRef.current
+      const isLive = vState !== 'idle'
+      const boost = pulseRef.current
+      if (pulseRef.current > 0.01) pulseRef.current *= 0.94
+      else pulseRef.current = 0
+
+      if (!reduced) {
+        const spinMul = vState === 'speaking' ? 2.1 : vState === 'listening' ? 1.5 : 1
+        ay += (0.007 + pointer.current.rx * 0.015) * spinMul + boost * 0.06
+        ax += (0.004 + pointer.current.ry * 0.015) * spinMul + boost * 0.04
+        phase += vState === 'speaking' ? 0.16 : 0.08
+      }
+      ctx.clearRect(0, 0, W, H)
+
+      const grad = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, 200)
+      if (vState === 'speaking') {
+        grad.addColorStop(0, 'rgba(16, 185, 129, 0.36)')
+        grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.2)')
+      } else if (vState === 'listening') {
+        grad.addColorStop(0, 'rgba(244, 63, 94, 0.32)')
+        grad.addColorStop(0.55, 'rgba(139, 92, 246, 0.18)')
+      } else {
+        grad.addColorStop(0, `rgba(59, 130, 246, ${0.24 + boost * 0.25})`)
+        grad.addColorStop(0.55, 'rgba(139, 92, 246, 0.12)')
+      }
+      grad.addColorStop(1, 'rgba(6, 182, 212, 0)')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, W, H)
+
+      // Voice-reactive radial soundwave & sonar aura around center avatar
+      if (isLive && !reduced) {
+        const bars = 36
+        const baseR = 78
+        for (let b = 0; b < bars; b++) {
+          const ang = (b / bars) * Math.PI * 2 + phase * 0.25
+          const amp =
+            vState === 'speaking'
+              ? 8 + Math.sin(phase * 1.9 + b * 0.9) * 11 + Math.cos(phase * 1.1 + b * 0.4) * 6
+              : vState === 'listening'
+                ? 5 + Math.sin(phase + b * 0.5) * 6
+                : 4 + Math.sin(phase * 1.4 + b * 0.6) * 4
+          const x1 = W / 2 + Math.cos(ang) * baseR
+          const y1 = H / 2 + Math.sin(ang) * baseR
+          const x2 = W / 2 + Math.cos(ang) * (baseR + Math.max(3, amp))
+          const y2 = H / 2 + Math.sin(ang) * (baseR + Math.max(3, amp))
+          ctx.strokeStyle =
+            vState === 'speaking'
+              ? 'rgba(52, 211, 153, 0.78)'
+              : vState === 'listening'
+                ? 'rgba(251, 113, 133, 0.75)'
+                : 'rgba(167, 139, 250, 0.75)'
+          ctx.lineWidth = 2.4
+          ctx.lineCap = 'round'
+          ctx.beginPath()
+          ctx.moveTo(x1, y1)
+          ctx.lineTo(x2, y2)
+          ctx.stroke()
+        }
+
+        const waveR = 92 + ((phase * 18) % 90)
+        const waveAlpha = Math.max(0, 0.48 - ((waveR - 92) / 90) * 0.48)
+        ctx.strokeStyle =
+          vState === 'speaking'
+            ? `rgba(52, 211, 153, ${waveAlpha})`
+            : vState === 'listening'
+              ? `rgba(244, 63, 94, ${waveAlpha})`
+              : `rgba(139, 92, 246, ${waveAlpha})`
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.arc(W / 2, H / 2, waveR, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+
+      if (boost > 0.05) {
+        ctx.strokeStyle = `rgba(56, 189, 248, ${boost * 0.5})`
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(W / 2, H / 2, 70 + (1 - boost) * 120, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+
+      drawRing(
+        ringA,
+        vState === 'speaking' ? 'rgba(52, 211, 153, 0.48)' : 'rgba(56, 189, 248, 0.35)'
+      )
+      drawRing(
+        ringB,
+        vState === 'listening' ? 'rgba(251, 113, 133, 0.42)' : 'rgba(139, 92, 246, 0.3)'
+      )
+
+      const projected = rawVerts.map((v) => project(v, ax, ay))
+      edges.forEach(([i, j]) => {
+        const a = projected[i], b = projected[j]
+        const depth = (a[2] + b[2]) / 2
+        ctx.strokeStyle = depth > 0 ? 'rgba(56, 189, 248, 0.72)' : 'rgba(139, 92, 246, 0.3)'
+        ctx.lineWidth = depth > 0 ? 1.6 : 0.9
+        ctx.beginPath()
+        ctx.moveTo(a[0], a[1])
+        ctx.lineTo(b[0], b[1])
+        ctx.stroke()
+      })
+
+      projected.forEach(([px, py, pz]) => {
+        ctx.fillStyle = pz > 0 ? '#38BDF8' : '#A78BFA'
+        ctx.beginPath()
+        ctx.arc(px, py, pz > 0 ? 3.5 : 2.2, 0, Math.PI * 2)
+        ctx.fill()
+      })
+
+      // Orbiting glowing holographic light sparks
+      for (let s = 0; s < 14; s++) {
+        const a = phase * 0.45 + (s / 14) * Math.PI * 2
+        const r = 132 + Math.sin(phase * 1.2 + s) * 24
+        const sx = W / 2 + Math.cos(a) * r
+        const sy = H / 2 + Math.sin(a * 1.15 + s * 0.3) * r * 0.78
+        const alpha = 0.35 + Math.abs(Math.sin(phase * 1.6 + s)) * 0.55
+        ctx.fillStyle =
+          vState === 'speaking'
+            ? `rgba(52, 211, 153, ${alpha})`
+            : vState === 'listening'
+              ? `rgba(251, 113, 133, ${alpha})`
+              : `rgba(56, 189, 248, ${alpha})`
+        ctx.beginPath()
+        ctx.arc(sx, sy, vState === 'idle' ? 1.8 : 2.6, 0, Math.PI * 2)
+        ctx.fill()
+      }
+
+      if (!reduced) raf = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => {
+      cancelAnimationFrame(raf)
+      recognitionRef.current?.stop?.()
+      stopRajeshSpeech()
+    }
+  }, [])
+
+  const onMove = (e) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    pointer.current.rx = ((e.clientX - r.left) / r.width - 0.5) * 1.4
+    pointer.current.ry = ((e.clientY - r.top) / r.height - 0.5) * 1.4
+  }
+
+  const runCorePrompt = async (questionText, fromMic = false) => {
+    const clean = questionText.trim()
+    if (!clean || thinking) return
+    pulseRef.current = 1
+    setThinking(true)
+    stopRajeshSpeech(() => setSpeaking(false))
+
+    const res = await askRajeshAI({ message: clean, profile })
+    setThinking(false)
+    pulseRef.current = 1
+
+    speakRajeshText(res.text, {
+      onStart: () => setSpeaking(true),
+      onEnd: () => {
+        setSpeaking(false)
+        if (fromMic) {
+          setTimeout(() => beginRecognition(), 260)
+        }
+      },
+    })
+  }
+
+  const playHeroIntro = () => {
+    pulseRef.current = 1
+    const realVoice = getSavedRealVoiceUrl()
+    if (realVoice) {
+      playRealVoiceAudio(realVoice, {
+        onStart: () => setSpeaking(true),
+        onEnd: () => setSpeaking(false),
+        onFallback: () => runCorePrompt(micLangRef.current === 'hi-IN' ? 'राजेश कौन है?' : 'Who is Rajesh?', false),
+      })
+      return
+    }
+    runCorePrompt(micLangRef.current === 'hi-IN' ? 'राजेश कौन है?' : 'Who is Rajesh?', false)
+  }
+
+  const beginRecognition = () => {
+    if (typeof window === 'undefined') return
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRec) {
+      playHeroIntro()
+      return
+    }
+    try {
+      recognitionRef.current?.stop?.()
+    } catch {}
+    stopRajeshSpeech(() => setSpeaking(false))
+    const rec = new SpeechRec()
+    rec.lang = micLangRef.current
+    rec.interimResults = false
+    rec.maxAlternatives = 1
+
+    let finalTranscript = ''
+    rec.onstart = () => setListening(true)
+    rec.onresult = (ev) => {
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        if (ev.results[i].isFinal) finalTranscript += `${ev.results[i][0].transcript} `
+      }
+    }
+    rec.onerror = (ev) => {
+      setListening(false)
+      if (ev?.error !== 'aborted' && ev?.error !== 'no-speech') {
+        playHeroIntro()
+      }
+    }
+    rec.onend = () => {
+      setListening(false)
+      const spoken = finalTranscript.trim()
+      if (spoken) runCorePrompt(spoken, true)
+    }
+    recognitionRef.current = rec
+    rec.start()
+  }
+
+  const startCoreMic = (e) => {
+    e?.stopPropagation?.()
+    pulseRef.current = 1
+
+    if (speaking) {
+      stopRajeshSpeech(() => setSpeaking(false))
+      return
+    }
+    if (listening) {
+      try {
+        recognitionRef.current?.stop?.()
+      } catch {}
+      setListening(false)
+      return
+    }
+    beginRecognition()
+  }
+
+  return (
+    <div
+      onClick={startCoreMic}
+      onMouseMove={(e) => { onMove(e); trackSpotlight(e) }}
+      onMouseLeave={() => { pointer.current = { rx: 0, ry: 0 } }}
+      className="relative cursor-pointer glass-card glass-card-hover spotlight-card p-4 sm:p-6 flex items-center justify-center overflow-hidden select-none min-h-[320px] sm:min-h-[410px]"
+    >
+      {/* Pure Holographic Light Aura Backdrop */}
+      <div
         aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          display: 'block',
-          userSelect: 'none',
-          pointerEvents: 'none',
-        }}
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+          speaking
+            ? 'opacity-100 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.22),transparent_68%)]'
+            : listening
+              ? 'opacity-100 bg-[radial-gradient(circle_at_center,rgba(244,63,94,0.2),transparent_68%)]'
+              : 'opacity-70 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.14),transparent_68%)]'
+        }`}
       />
+
+      <div className="relative w-full max-w-[300px] sm:max-w-[375px] aspect-square flex items-center justify-center">
+        <canvas ref={canvasRef} className="w-full h-full block" aria-label="Interactive 3D voice hologram" />
+
+        {/* Interactive Center Photo Avatar — tap to start/stop voice */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <button
+            type="button"
+            onClick={startCoreMic}
+            aria-label={listening ? 'Stop listening' : speaking ? 'Stop speaking' : 'Tap photo to talk with Rajesh AI'}
+            className={`pointer-events-auto group relative w-28 h-28 sm:w-32 sm:h-32 rounded-full p-1 transition-all duration-300 ${
+              listening
+                ? 'bg-gradient-to-tr from-rose-500 via-sky-500 to-cyan-400 shadow-[0_0_56px_rgba(244,63,94,0.75)] scale-105'
+                : speaking
+                  ? 'bg-gradient-to-tr from-emerald-400 via-sky-400 to-cyan-300 shadow-[0_0_56px_rgba(52,211,153,0.75)] scale-105'
+                  : thinking
+                    ? 'bg-gradient-to-tr from-violet-500 via-sky-400 to-cyan-300 shadow-[0_0_50px_rgba(139,92,246,0.7)] animate-pulse'
+                    : 'bg-gradient-to-tr from-sky-500 via-violet-500 to-cyan-400 shadow-[0_0_44px_rgba(56,189,248,0.55)] hover:scale-105'
+            }`}
+          >
+            {(listening || speaking || thinking) && (
+              <span
+                aria-hidden="true"
+                className={`absolute -inset-3 rounded-full animate-ping opacity-35 ${
+                  listening ? 'bg-rose-400' : speaking ? 'bg-emerald-400' : 'bg-violet-400'
+                }`}
+              />
+            )}
+            <div className="relative w-full h-full rounded-full overflow-hidden bg-[#050814] flex items-center justify-center">
+              {!imgError ? (
+                <img
+                  src="/images/profile.jpg"
+                  alt={name}
+                  className="w-full h-full object-cover"
+                  onError={() => setImgError(true)}
+                />
+              ) : (
+                <span className="font-display font-bold text-2xl gradient-text">RP</span>
+              )}
+              <span
+                className={`absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full flex items-center justify-center text-white shadow-lg transition-colors ${
+                  listening
+                    ? 'bg-rose-500 animate-pulse'
+                    : speaking
+                      ? 'bg-emerald-500'
+                      : 'bg-sky-500/90 group-hover:bg-sky-400'
+                }`}
+              >
+                {listening ? <MicOff size={13} /> : speaking ? <Volume2 size={13} /> : <Mic size={13} />}
+              </span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Tiny Minimal Glowing Voice Light Capsule (No text clutter — pure visual light indicator) */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/15 bg-[#050814]/80 backdrop-blur-xl shadow-[0_0_24px_rgba(56,189,248,0.22)]"
+      >
+        <span
+          className={`w-2 h-2 rounded-full transition-all ${
+            listening
+              ? 'bg-rose-500 shadow-[0_0_12px_#f43f5e] animate-ping'
+              : speaking
+                ? 'bg-emerald-400 shadow-[0_0_12px_#34d399] animate-pulse'
+                : thinking
+                  ? 'bg-violet-400 shadow-[0_0_12px_#a78bfa] animate-pulse'
+                  : 'bg-sky-400 shadow-[0_0_10px_#38bdf8] animate-pulse'
+          }`}
+        />
+
+        <div className="flex items-end gap-1 h-3.5" aria-hidden="true">
+          {[45, 85, 60, 100, 70, 90, 50].map((pct, i) => (
+            <span
+              key={i}
+              style={{
+                height: speaking || listening ? `${pct}%` : `${Math.round(pct * 0.42)}%`,
+                animationDelay: `${i * 75}ms`,
+              }}
+              className={`w-0.5 rounded-full transition-all duration-200 ${
+                listening
+                  ? 'bg-rose-400 animate-pulse'
+                  : speaking
+                    ? 'bg-gradient-to-t from-sky-400 via-cyan-300 to-emerald-400 animate-bounce'
+                    : thinking
+                      ? 'bg-violet-400 animate-pulse'
+                      : 'bg-sky-400/70 animate-pulse'
+              }`}
+            />
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMicLang((l) => (l === 'hi-IN' ? 'en-IN' : 'hi-IN'))}
+          aria-label="Toggle voice language Hindi or English"
+          title="Switch mic language: Hindi / English"
+          className="focus-ring px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-sky-500/25 font-mono text-[9.5px] font-bold text-sky-300 transition-colors"
+        >
+          {micLang === 'hi-IN' ? 'हिं' : 'EN'}
+        </button>
+      </div>
     </div>
   )
 }
 
-function CodeLine({ text }) {
-  const parts = text.split(/('.*?')/g)
-  return parts.map((part, i) =>
-    part.startsWith("'") ? (
-      <span key={i} className="text-amber-500">
-        {part}
-      </span>
-    ) : (
-      <span key={i} className="text-mint-600 dark:text-mint-400">
-        {part}
-      </span>
-    )
-  )
-}
-
-export default function Hero({ onEditResume }) {
-  const [visibleLines, setVisibleLines] = useState(0)
+export default function Hero({ profile, onOpenResume }) {
+  const [phraseIdx, setPhraseIdx] = useState(0)
+  const [charCount, setCharCount] = useState(0)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
-    if (visibleLines >= CODE_LINES.length) return
-    const t = setTimeout(() => setVisibleLines((v) => v + 1), 220)
-    return () => clearTimeout(t)
-  }, [visibleLines])
+    const current = TYPING_PHRASES[phraseIdx]
+    const delay = deleting ? 24 : charCount === current.length ? 1500 : 40
 
-  const handleEditResume = () => {
-    if (typeof onEditResume === 'function') {
-      onEditResume()
-      return
-    }
-    // Uncontrolled fallback: broadcast an event so a <ResumeEditor />
-    // mounted anywhere else on the page (e.g. in App.jsx) can open
-    // itself without Hero needing to know about it directly.
-    window.dispatchEvent(new CustomEvent('open-resume-editor'))
-  }
+    const t = setTimeout(() => {
+      if (!deleting && charCount < current.length) setCharCount((c) => c + 1)
+      else if (!deleting && charCount === current.length) setDeleting(true)
+      else if (deleting && charCount > 0) setCharCount((c) => c - 1)
+      else {
+        setDeleting(false)
+        setPhraseIdx((i) => (i + 1) % TYPING_PHRASES.length)
+      }
+    }, delay)
+
+    return () => clearTimeout(t)
+  }, [phraseIdx, charCount, deleting])
 
   return (
-    <section id="top" className="relative pt-14 sm:pt-24 pb-16 sm:pb-28 bg-grid-pattern bg-grid">
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-paper-50/0 to-paper-50 dark:to-ink-950 pointer-events-none" />
-      <div className="relative max-w-6xl mx-auto px-4 sm:px-8 grid lg:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14 items-center">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-mint-500/30 bg-mint-500/5 text-mint-600 dark:text-mint-400 font-mono text-xs mb-5 sm:mb-6">
-            <Circle size={7} className="fill-mint-500 text-mint-500 animate-pulse shrink-0" />
-            <span>open to full-time &amp; freelance work</span>
-          </div>
+    <section
+      id="top"
+      className="relative lg:min-h-screen flex flex-col justify-center py-8 sm:py-14 overflow-hidden bg-grid-pattern bg-grid"
+    >
+      <ParticleBackdrop />
 
-          <h1 className="font-display font-semibold text-3xl sm:text-4xl lg:text-[3.4rem] leading-[1.12] sm:leading-[1.08] text-ink-900 dark:text-paper-50">
-            Building interfaces that
-            <span className="block" style={{ color: `rgb(var(--accent-rgb, ${ACCENT_FALLBACK}))` }}>
-              ship, scale, and behave.
-            </span>
-          </h1>
+      {/* Aurora Mesh Glows */}
+      <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-sky-500/20 blur-[120px]" />
+      <div className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 w-[500px] h-[220px] rounded-full bg-cyan-500/10 blur-[120px]" />
+      <div className="pointer-events-none absolute bottom-0 right-0 w-[440px] h-[440px] rounded-full bg-violet-500/20 blur-[130px]" />
 
-          <p className="mt-5 sm:mt-6 text-base sm:text-lg text-ink-500 dark:text-ink-300 max-w-xl leading-relaxed">
-            I'm Rajesh Panwar, a full stack developer who pairs React interfaces with
-            Node.js &amp; Express APIs — turning admin dashboards, CRMs, and
-            business tools from spec into something people actually enjoy using.
-          </p>
+      <div className="relative dev-container grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div className="lg:col-span-7 space-y-5 reveal-in">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-sky-400/35 bg-sky-500/10 text-sky-600 dark:text-sky-300 font-mono text-[11px] uppercase tracking-wider shadow-[0_0_20px_rgba(56,189,248,0.18)]">
+              <Sparkles size={12} className="text-sky-400" />
+              <span>{profile.name}</span>
+            </div>
 
-          <div className="mt-8 sm:mt-9 flex flex-wrap items-center gap-3 sm:gap-4">
-            <a
-              href="#projects"
-              className="focus-ring inline-flex items-center gap-2 px-5 h-12 rounded-lg bg-ink-900 dark:bg-mint-500 text-paper-50 dark:text-ink-950 font-medium hover:opacity-90 transition-opacity"
-            >
-              View my work
-              <ArrowDownRight size={17} />
-            </a>
             <a
               href="#contact"
-              className="focus-ring inline-flex items-center gap-2 px-5 h-12 rounded-lg border border-ink-200 dark:border-ink-700 text-ink-700 dark:text-paper-100 font-medium hover:border-mint-500/60 hover:text-mint-600 dark:hover:text-mint-400 transition-colors"
+              className="focus-ring inline-flex items-center gap-2 px-3 py-1 rounded-full border border-emerald-400/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 font-mono text-[11px] shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:bg-emerald-500/20 transition-colors"
             >
-              Let's talk
+              <span className="relative flex h-2 w-2">
+                {profile.isAvailable !== false && (
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                )}
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    profile.isAvailable !== false ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400'
+                  }`}
+                />
+              </span>
+              <span>{profile.availabilityStatus || HIRE_CONFIG.availability.status}</span>
             </a>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="font-mono text-xs sm:text-sm text-violet-500 dark:text-violet-300 font-medium">
+              {profile.roleLine}
+            </p>
+            <h1 className="font-display font-bold text-3xl sm:text-4xl lg:text-[2.95rem] leading-[1.1] tracking-tight text-ink-900 dark:text-paper-50">
+              Turning Ideas Into{' '}
+              <span className="gradient-text">Powerful Digital Experiences.</span>
+            </h1>
+          </div>
+
+          <p className="text-sm sm:text-base text-ink-500 dark:text-ink-300 max-w-xl leading-relaxed">
+            {profile.supporting}
+          </p>
+
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-paper-200 dark:border-white/10 bg-white/75 dark:bg-white/5 backdrop-blur-md font-mono text-xs text-ink-700 dark:text-cyan-200 max-w-full">
+            <span className="text-sky-400 shrink-0">&gt;_</span>
+            <span className="truncate">{TYPING_PHRASES[phraseIdx].slice(0, charCount)}</span>
+            <span className="inline-block w-1.5 h-4 bg-sky-400 animate-blink shrink-0" />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <MagneticButton
+              as="a"
+              href="#contact"
+              onClick={(e) => {
+                e.preventDefault()
+                document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })
+              }}
+              className="focus-ring inline-flex items-center gap-2 px-5 h-10 rounded-xl bg-gradient-to-r from-emerald-500 via-sky-500 to-violet-600 text-white text-xs sm:text-sm font-bold tracking-wide shadow-[0_0_26px_rgba(16,185,129,0.38)] hover:scale-[1.03]"
+            >
+              <Briefcase size={15} />
+              <span>HIRE RAJESH</span>
+            </MagneticButton>
+
+            <MagneticButton
+              as="a"
+              href="#projects"
+              className="focus-ring inline-flex items-center gap-2 px-5 h-10 rounded-xl bg-gradient-to-r from-sky-500 via-blue-600 to-violet-600 text-white text-xs sm:text-sm font-semibold shadow-[0_0_28px_rgba(56,189,248,0.35)] hover:opacity-95"
+            >
+              <span>View My Projects</span>
+              <ArrowDownRight size={16} />
+            </MagneticButton>
+
+            <MagneticButton
+              type="button"
+              onClick={onOpenResume}
+              className="focus-ring inline-flex items-center gap-2 px-4 h-10 rounded-xl border border-paper-200 dark:border-white/15 bg-white/80 dark:bg-white/5 text-xs sm:text-sm font-medium text-ink-800 dark:text-paper-50 hover:border-sky-400/60"
+            >
+              <Download size={15} className="text-sky-400" />
+              <span>Download Resume</span>
+            </MagneticButton>
+
+            <MagneticButton
+              as="a"
+              href="#contact"
+              className="focus-ring inline-flex items-center gap-2 px-4 h-10 rounded-xl border border-paper-200 dark:border-white/15 bg-white/80 dark:bg-white/5 text-xs sm:text-sm font-medium text-ink-800 dark:text-paper-50 hover:border-violet-400/60"
+            >
+              <Mail size={15} className="text-violet-400" />
+              <span>Contact Me</span>
+            </MagneticButton>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            {isConfiguredSocialUrl(profile.githubUrl) && (
+              <a
+                href={profile.githubUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="GitHub profile"
+                className="focus-ring w-9 h-9 rounded-xl border border-paper-200 dark:border-white/10 bg-white/80 dark:bg-white/5 flex items-center justify-center text-ink-600 dark:text-ink-200 hover:border-sky-400/60 hover:text-sky-400 transition-colors"
+              >
+                <Github size={16} />
+              </a>
+            )}
+            {isConfiguredSocialUrl(profile.linkedinUrl) && (
+              <a
+                href={profile.linkedinUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="LinkedIn profile"
+                className="focus-ring w-9 h-9 rounded-xl border border-paper-200 dark:border-white/10 bg-white/80 dark:bg-white/5 flex items-center justify-center text-ink-600 dark:text-ink-200 hover:border-violet-400/60 hover:text-violet-400 transition-colors"
+              >
+                <Linkedin size={16} />
+              </a>
+            )}
             <button
               type="button"
-              onClick={handleEditResume}
-              className="focus-ring inline-flex items-center gap-2 px-5 h-12 rounded-lg border border-dashed border-ink-300 dark:border-ink-600 text-ink-700 dark:text-paper-100 font-medium hover:border-mint-500/60 hover:text-mint-600 dark:hover:text-mint-400 transition-colors"
+              onClick={() => window.dispatchEvent(new CustomEvent('open-rajesh-ai'))}
+              className="focus-ring inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-violet-400/35 bg-violet-500/10 font-mono text-xs text-violet-500 dark:text-violet-300 hover:bg-violet-500/20 transition-colors"
             >
-              <FileEdit size={17} />
-              Edit résumé
+              <Bot size={14} />
+              <span>Ask Rajesh AI</span>
             </button>
-          </div>
-
-          <div className="mt-9 sm:mt-10 flex items-center gap-3 sm:gap-4">
-            {[
-              { icon: Github, href: 'https://github.com/', label: 'GitHub' },
-              { icon: Linkedin, href: 'https://linkedin.com/', label: 'LinkedIn' },
-              { icon: Mail, href: 'mailto:panwarrajesh2003@gmail.com', label: 'Email' },
-            ].map(({ icon: Icon, href, label }) => (
-              <a
-                key={label}
-                href={href}
-                aria-label={label}
-                className="focus-ring w-10 h-10 rounded-lg border border-ink-200 dark:border-ink-700 flex items-center justify-center text-ink-500 dark:text-ink-300 hover:text-mint-600 dark:hover:text-mint-400 hover:border-mint-500/50 transition-colors"
-              >
-                <Icon size={17} />
-              </a>
-            ))}
+            <span className="text-xs font-mono text-ink-400">{profile.education}</span>
           </div>
         </div>
 
-        <div className="space-y-4 sm:space-y-5">
-          {/* Dotted "R" card — an explicit aspect-ratio keeps it visible
-              (and correctly sized) at every breakpoint, including
-              phones, instead of collapsing to zero height. */}
-          {/* <div className="relative aspect-[4/3] sm:aspect-square w-full max-w-[280px] sm:max-w-none mx-auto rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 shadow-2xl shadow-ink-900/5 dark:shadow-black/40 overflow-hidden"> */}
-            <RajeshSoundText  />
-
-          {/* Small info card: name, role, tagline — single badge only */}
-          <div className="rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 shadow-lg shadow-ink-900/5 dark:shadow-black/30 px-4 sm:px-5 py-4 flex items-center justify-between gap-3 sm:gap-4">
-            <div className="min-w-0">
-              <p className="font-display font-semibold text-base sm:text-lg text-ink-900 dark:text-paper-50 truncate">
-                Rajesh Panwar
-              </p>
-              <p className="mt-1 text-xs text-ink-400 font-mono truncate">Plan → Code → Test → Repeat</p>
-            </div>
-            <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-ink-900 dark:bg-mint-500 text-paper-50 dark:text-ink-950 font-mono text-[11px] tracking-wide uppercase">
-              Software Engineer
-            </span>
-          </div>
-
-          {/* Code editor card */}
-          <div className="rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 shadow-2xl shadow-ink-900/5 dark:shadow-black/40 overflow-hidden animate-floatY">
-            <div className="flex items-center gap-2 px-4 py-3 border-b border-ink-200 dark:border-ink-700 bg-paper-100 dark:bg-ink-800">
-              <span className="w-3 h-3 rounded-full bg-[#FF5F57]" />
-              <span className="w-3 h-3 rounded-full bg-[#FEBC2E]" />
-              <span className="w-3 h-3 rounded-full bg-[#28C840]" />
-              <span className="ml-3 font-mono text-xs text-ink-400">profile.js</span>
-            </div>
-            <div className="p-4 sm:p-6 font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto">
-              {CODE_LINES.slice(0, visibleLines).map((line) => (
-                <div key={line.n} className="flex whitespace-pre">
-                  <span className="w-6 text-right pr-4 text-ink-300 dark:text-ink-600 select-none">{line.n}</span>
-                  <span className="text-ink-700 dark:text-ink-200">
-                    <CodeLine text={line.text} />
-                  </span>
-                </div>
-              ))}
-              {visibleLines >= CODE_LINES.length && (
-                <div className="flex">
-                  <span className="w-6 text-right pr-4 text-ink-300 dark:text-ink-600 select-none">&nbsp;</span>
-                  <span className="inline-block w-2 h-4 bg-mint-500 animate-blink" />
-                </div>
-              )}
-            </div>
-          </div>
+        <div className="lg:col-span-5 reveal-in">
+          <Hero3DVisual profile={profile} />
         </div>
+      </div>
+
+      <div className="relative mt-8 flex justify-center">
+        <a
+          href="#about"
+          aria-label="Scroll to About section"
+          className="focus-ring inline-flex flex-col items-center gap-1 text-[10px] font-mono uppercase tracking-widest text-ink-400 hover:text-sky-400 transition-colors"
+        >
+          <span>Scroll</span>
+          <ChevronDown size={16} className="animate-bounce text-sky-400" />
+        </a>
       </div>
     </section>
   )

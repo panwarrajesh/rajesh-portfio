@@ -1,0 +1,548 @@
+import http from 'node:http'
+import https from 'node:https'
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const DATA_DIR = path.join(__dirname, 'data')
+const STORAGE_FILE = path.join(DATA_DIR, 'inquiries.json')
+
+function parseEnvFile(filePath) {
+  const out = {}
+  if (!fs.existsSync(filePath)) return out
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/)
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+    const idx = trimmed.indexOf('=')
+    if (idx === -1) continue
+    const key = trimmed.slice(0, idx).trim()
+    let val = trimmed.slice(idx + 1).trim()
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1).trim()
+    }
+    // Strip accidental double-paste like KEY=KEY=value
+    const dupPrefix = `${key}=`
+    if (val.toUpperCase().startsWith(dupPrefix.toUpperCase())) {
+      val = val.slice(dupPrefix.length).trim()
+    }
+    if (val) out[key] = val
+  }
+  return out
+}
+
+function getEnv(key, fallback = '') {
+  if (process.env[key]) return process.env[key]
+  const rootEnv = parseEnvFile(path.join(__dirname, '..', '.env'))
+  const serverEnv = parseEnvFile(path.join(__dirname, '.env'))
+  return serverEnv[key] || rootEnv[key] || fallback
+}
+
+const MAX_BODY_BYTES = 32 * 1024
+
+// Simple in-memory rate limiter (per IP: max 6 inquiries / 10 minutes)
+const rateBuckets = new Map()
+const RATE_WINDOW_MS = 10 * 60 * 1000
+const RATE_LIMIT = 6
+
+const ALLOWED_WORK_TYPES = new Set([
+  'Full-Time Job',
+  'Part-Time Job',
+  'Freelance Project',
+  'Website Development',
+  'React.js Development',
+  'Node.js / Backend Development',
+  'Full Stack Development',
+  'Business Collaboration',
+  'Other',
+  'Hiring Inquiry Popup',
+])
+
+function isRateLimited(ip) {
+  const now = Date.now()
+  const recent = (rateBuckets.get(ip) || []).filter((ts) => now - ts < RATE_WINDOW_MS)
+  if (recent.length >= RATE_LIMIT) {
+    rateBuckets.set(ip, recent)
+    return true
+  }
+  recent.push(now)
+  rateBuckets.set(ip, recent)
+  return false
+}
+
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload)
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': getEnv('ALLOWED_ORIGIN', '*'),
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  })
+  res.end(body)
+}
+
+function readJsonBody(req) {
+  // Support serverless runtimes (e.g. Vercel) that pre-parse req.body
+  if (req.body !== undefined) {
+    if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+      return Promise.resolve(req.body)
+    }
+    if (typeof req.body === 'string' || Buffer.isBuffer(req.body)) {
+      try {
+        const str = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : req.body
+        return Promise.resolve(str ? JSON.parse(str) : {})
+      } catch {
+        return Promise.reject(Object.assign(new Error('Invalid JSON payload'), { status: 400 }))
+      }
+    }
+  }
+
+  return new Promise((resolve, reject) => {
+    let bytes = 0
+    const chunks = []
+    req.on('data', (chunk) => {
+      bytes += chunk.length
+      if (bytes > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('Request payload too large'), { status: 413 }))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8')
+        resolve(raw ? JSON.parse(raw) : {})
+      } catch {
+        reject(Object.assign(new Error('Invalid JSON payload'), { status: 400 }))
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+function validateInquiry(body) {
+  // Honeypot / bot speed trap
+  if (body.website || body._gotcha) {
+    return { error: 'Spam check failed.', status: 400 }
+  }
+  if (typeof body.submittedInMs === 'number' && body.submittedInMs >= 0 && body.submittedInMs < 800) {
+    return { error: 'Form submitted too quickly. Please try again.', status: 429 }
+  }
+
+  const name = String(body.name || '').trim()
+  const company = String(body.company || '').trim()
+  const email = String(body.email || '').trim()
+  const phone = String(body.phone || '').trim()
+  const workType = String(body.workType || body.jobRole || '').trim()
+  const jobRole = String(body.jobRole || '').trim()
+  const budget = String(body.budget || '').trim()
+  const message = String(body.message || '').trim()
+  const source = String(body.source || 'contact-form').trim()
+
+  if (name.length < 2 || name.length > 100) {
+    return { error: 'Please provide your full name (2–100 characters).', status: 400 }
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 160) {
+    return { error: 'Please provide a valid email address.', status: 400 }
+  }
+  if (source !== 'hire-popup') {
+    const digits = phone.replace(/\D/g, '')
+    if (!phone || digits.length < 7 || digits.length > 15) {
+      return { error: 'Please provide a valid phone number (7–15 digits).', status: 400 }
+    }
+  }
+  if (source === 'hire-popup' && !jobRole) {
+    return { error: 'Please specify the job role or position.', status: 400 }
+  }
+  if (source !== 'hire-popup' && !ALLOWED_WORK_TYPES.has(workType)) {
+    return { error: 'Please select a valid work type option.', status: 400 }
+  }
+  if (message.length < 10 || message.length > 4000) {
+    return { error: 'Please write at least 10 characters in your message.', status: 400 }
+  }
+
+  return {
+    cleaned: {
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      source,
+      name,
+      company: company || 'Not specified',
+      email,
+      phone: phone || 'Not provided',
+      workType: workType || jobRole,
+      jobRole: jobRole || workType,
+      budget: budget || 'Not specified',
+      message,
+    },
+  }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+}
+
+function postHttpsJson(urlString, headers, payload) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(urlString)
+    const mod = url.protocol === 'http:' ? http : https
+    const data = JSON.stringify(payload)
+    const req = mod.request(
+      {
+        hostname: url.hostname,
+        port: url.port || (url.protocol === 'http:' ? 80 : 443),
+        path: url.pathname + url.search,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(data),
+          ...headers,
+        },
+        timeout: 12000,
+      },
+      (resp) => {
+        const chunks = []
+        resp.on('data', (c) => chunks.push(c))
+        resp.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8')
+          if (resp.statusCode >= 200 && resp.statusCode < 300) {
+            resolve({ statusCode: resp.statusCode, body: text })
+          } else {
+            reject(new Error(`Upstream delivery error (${resp.statusCode}): ${text.slice(0, 180)}`))
+          }
+        })
+      }
+    )
+    req.on('timeout', () => req.destroy(new Error('Upstream delivery timed out')))
+    req.on('error', reject)
+    req.write(data)
+    req.end()
+  })
+}
+
+async function deliverEmail(inquiry) {
+  const recipientEmail = getEnv('RECIPIENT_EMAIL', 'panwarrajesh2003@gmail.com')
+  const resendKey = getEnv('RESEND_API_KEY')
+  const webhookUrl = getEnv('INQUIRY_WEBHOOK_URL')
+
+  if (resendKey) {
+    const resendEndpoint = getEnv('RESEND_API_URL', 'https://api.resend.com/emails')
+    const fromAddr = getEnv('RESEND_FROM', 'Rajesh Portfolio <onboarding@resend.dev>')
+    const html = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;padding:20px;border:1px solid #e2e8f0;border-radius:12px;">
+        <h2 style="margin:0 0 12px;color:#0f172a;">New Portfolio Inquiry: ${escapeHtml(inquiry.workType)}</h2>
+        <p style="margin:4px 0;"><strong>Name:</strong> ${escapeHtml(inquiry.name)}</p>
+        <p style="margin:4px 0;"><strong>Company:</strong> ${escapeHtml(inquiry.company)}</p>
+        <p style="margin:4px 0;"><strong>Email:</strong> ${escapeHtml(inquiry.email)}</p>
+        <p style="margin:4px 0;"><strong>Phone:</strong> ${escapeHtml(inquiry.phone)}</p>
+        <p style="margin:4px 0;"><strong>Work Type / Role:</strong> ${escapeHtml(inquiry.workType)}</p>
+        <p style="margin:4px 0;"><strong>Budget:</strong> ${escapeHtml(inquiry.budget)}</p>
+        <hr style="margin:14px 0;border:none;border-top:1px solid #cbd5e1;" />
+        <p style="margin:0 0 6px;"><strong>Message:</strong></p>
+        <p style="white-space:pre-wrap;color:#334155;">${escapeHtml(inquiry.message)}</p>
+      </div>
+    `
+    await postHttpsJson(
+      resendEndpoint,
+      { Authorization: `Bearer ${resendKey}` },
+      {
+        from: fromAddr,
+        to: [recipientEmail],
+        reply_to: inquiry.email,
+        subject: `[Portfolio Inquiry] ${inquiry.workType} — ${inquiry.name}`,
+        html,
+        text: `Name: ${inquiry.name}\nCompany: ${inquiry.company}\nEmail: ${inquiry.email}\nPhone: ${inquiry.phone}\nWork Type: ${inquiry.workType}\nBudget: ${inquiry.budget}\n\nMessage:\n${inquiry.message}`,
+      }
+    )
+    return { provider: 'resend', recipientEmail }
+  }
+
+  if (webhookUrl) {
+    await postHttpsJson(
+      webhookUrl,
+      {},
+      {
+        recipient: recipientEmail,
+        subject: `[Portfolio Inquiry] ${inquiry.workType} — ${inquiry.name}`,
+        ...inquiry,
+      }
+    )
+    return { provider: 'webhook', recipientEmail }
+  }
+
+  return null
+}
+
+function storeInquiry(record) {
+  if (getEnv('STORE_INQUIRIES', 'false') !== 'true') return
+  fs.mkdirSync(DATA_DIR, { recursive: true })
+  let existing = []
+  if (fs.existsSync(STORAGE_FILE)) {
+    try {
+      existing = JSON.parse(fs.readFileSync(STORAGE_FILE, 'utf8'))
+      if (!Array.isArray(existing)) existing = []
+    } catch {
+      existing = []
+    }
+  }
+  existing.push(record)
+  fs.writeFileSync(STORAGE_FILE, JSON.stringify(existing, null, 2), 'utf8')
+}
+
+function buildRajeshSystemPrompt(profile = {}) {
+  const name = profile.name || 'Rajesh Panwar'
+  const email = profile.email || getEnv('RECIPIENT_EMAIL', 'panwarrajesh2003@gmail.com')
+  const phone = profile.phone || '7082589114'
+  const location = profile.location || 'Badli, Palwal, Haryana'
+  const education = profile.education || 'BCA, Glocal University, 2024'
+  const exp = profile.experienceYears || '~2 Years'
+  const availability = profile.availabilityStatus || 'Open to Opportunities'
+
+  return [
+    `You are "Rajesh AI" — ${name} ji's personal interactive voice & text AI assistant, built by ${name} ji himself.`,
+    'STRICT LANGUAGE MATCHING RULE:',
+    '- If the user speaks/writes in English, respond ONLY in natural, clear English.',
+    '- If the user speaks/writes in Hindi (Devanagari) OR Hinglish (Roman Hindi like "Rajesh kaun hai", "kya karta hai", "hindi me bolo", "kisne banaya"), respond ONLY in natural Hindi using Devanagari script (हिंदी में जवाब दें) so Hindi text-to-speech speaks smoothly.',
+    '- Keep answers warm, respectful toward Rajesh Panwar ji, concise (2–4 sentences unless asked for detail), and avoid markdown symbols like ** or # so responses sound smooth when spoken aloud.',
+    'If someone asks "Who is Rajesh?", "Rajesh kaun hai?", "Where is he from?", or "Who created you / Kisne banaya?", always highlight that Rajesh Panwar ji created you, and he is from village Badli in Palwal district, Haryana, India.',
+    'ONLY state facts given below. Never invent company names, awards, fake metrics, or external URLs.',
+    `Profile Facts:`,
+    `- Name & Creator: ${name} (Rajesh Panwar ji)`,
+    `- Hometown: Badli village, Palwal, Haryana, India (${location})`,
+    `- Role: Full Stack Developer | React.js | Node.js | JavaScript | Angular`,
+    `- Availability: ${availability}`,
+    `- Education: ${education}`,
+    `- Experience: ${exp} building web apps including HRMS, CRM, and Sales Force Automation (SFA) workflows.`,
+    `- Frontend Stack: HTML5, CSS3, JavaScript, React.js, Angular, Tailwind CSS`,
+    `- Backend & DB Stack: Node.js, Express.js, REST APIs, MySQL, Prisma ORM`,
+    `- Tools: Git, GitHub, VS Code, Postman`,
+    `- Key Projects: Rajesh Video Studio (browser video/photo editor), Rajesh AI (conversational AI dev project), HRMS (Human Resource Management System), CRM / SFA (Sales & Business Automation), LocalMart (local marketplace app).`,
+    `- Portfolio Features: Interactive Resume Builder (10 templates + A4 PDF download), RAJESH ARCADE (50 playable games with 2-player mode), Hire Me inquiry form.`,
+    `- Direct Contact: Phone/WhatsApp +91 ${phone}, Email ${email}.`,
+  ].join('\n')
+}
+
+export function buildAlternatingGeminiContents(history, currentMessage) {
+  const rawTurns = Array.isArray(history)
+    ? history
+        .slice(-6)
+        .filter((m) => m && String(m.text || '').trim())
+        .map((m) => ({
+          role: m.role === 'user' ? 'user' : 'model',
+          text: String(m.text).trim().slice(0, 800),
+        }))
+    : []
+
+  while (rawTurns.length > 0 && rawTurns[0].role !== 'user') {
+    rawTurns.shift()
+  }
+
+  const alternating = []
+  for (const turn of rawTurns) {
+    if (alternating.length > 0 && alternating[alternating.length - 1].role === turn.role) {
+      alternating[alternating.length - 1].parts[0].text += `\n${turn.text}`
+    } else {
+      alternating.push({ role: turn.role, parts: [{ text: turn.text }] })
+    }
+  }
+
+  const userText = String(currentMessage || '').trim().slice(0, 1500)
+  if (alternating.length > 0 && alternating[alternating.length - 1].role === 'user') {
+    alternating.pop()
+  }
+  alternating.push({ role: 'user', parts: [{ text: userText }] })
+  return alternating
+}
+
+async function askGemini({ message, history = [], profile = {} }) {
+  const apiKey = getEnv('GEMINI_API_KEY')
+  if (!apiKey) return null
+
+  const customUrl = getEnv('GEMINI_API_URL')
+  const preferredModel = getEnv('GEMINI_MODEL')
+  const candidateModels = preferredModel
+    ? [preferredModel]
+    : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
+
+  const contents = buildAlternatingGeminiContents(history, message)
+  const payload = {
+    systemInstruction: {
+      parts: [{ text: buildRajeshSystemPrompt(profile) }],
+    },
+    contents,
+    generationConfig: {
+      temperature: 0.6,
+      maxOutputTokens: 450,
+    },
+  }
+
+  let lastErr = null
+  for (const model of candidateModels) {
+    const baseUrl =
+      customUrl ||
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+    try {
+      const res = await postHttpsJson(baseUrl, { 'x-goog-api-key': apiKey }, payload)
+      const parsed = JSON.parse(res.body || '{}')
+      const text = parsed?.candidates?.[0]?.content?.parts?.[0]?.text
+      if (!text) throw new Error('Empty response from Gemini API')
+      return { reply: text.trim(), model }
+    } catch (err) {
+      lastErr = err
+      const msg = String(err.message || '')
+      // Also support Google Cloud Vertex AI Express Mode AQ.* keys automatically
+      if (!customUrl && apiKey.startsWith('AQ.') && (msg.includes('API key not valid') || msg.includes('400') || msg.includes('403'))) {
+        try {
+          const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+          const vRes = await postHttpsJson(vertexUrl, {}, payload)
+          const vParsed = JSON.parse(vRes.body || '{}')
+          const vText = vParsed?.candidates?.[0]?.content?.parts?.[0]?.text
+          if (vText) return { reply: vText.trim(), model }
+        } catch (vErr) {
+          lastErr = vErr
+        }
+      }
+      if (msg.includes('API_KEY_INVALID') || msg.includes('401') || msg.includes('403')) {
+        throw new Error('Google Gemini API key invalid or permission denied. Check GEMINI_API_KEY in server/.env.')
+      }
+    }
+  }
+  throw lastErr || new Error('Gemini API request failed.')
+}
+
+export async function handleApiRequest(req, res) {
+  const urlPath = (req.url || '/').split('?')[0]
+  const recipientEmail = getEnv('RECIPIENT_EMAIL', 'panwarrajesh2003@gmail.com')
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': getEnv('ALLOWED_ORIGIN', '*'),
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Accept',
+    })
+    res.end()
+    return
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/health') {
+    const emailConfigured = Boolean(getEnv('RESEND_API_KEY') || getEnv('INQUIRY_WEBHOOK_URL'))
+    const aiConfigured = Boolean(getEnv('GEMINI_API_KEY'))
+    sendJson(res, 200, {
+      ok: true,
+      databaseRequired: false,
+      recipient: recipientEmail,
+      emailConfigured,
+      aiConfigured,
+    })
+    return
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/ai/chat') {
+    const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown'
+    if (isRateLimited(clientIp)) {
+      sendJson(res, 429, { ok: false, error: 'Too many AI requests. Please wait a moment.' })
+      return
+    }
+    try {
+      const body = await readJsonBody(req)
+      const userMessage = String(body.message || '').trim()
+      if (!userMessage || userMessage.length > 1500) {
+        sendJson(res, 400, { ok: false, error: 'Please provide a valid message (1–1500 chars).' })
+        return
+      }
+      const ai = await askGemini({
+        message: userMessage,
+        history: body.history,
+        profile: body.profile,
+      })
+      if (!ai) {
+        sendJson(res, 503, {
+          ok: false,
+          code: 'AI_NOT_CONFIGURED',
+          error: 'GEMINI_API_KEY is missing in server/.env.',
+        })
+        return
+      }
+      sendJson(res, 200, { ok: true, mode: 'gemini', model: ai.model, reply: ai.reply })
+    } catch (err) {
+      sendJson(res, err.status || 502, {
+        ok: false,
+        error: err.message || 'Gemini AI request failed.',
+      })
+    }
+    return
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/inquiries') {
+    const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown'
+    if (isRateLimited(clientIp)) {
+      sendJson(res, 429, {
+        ok: false,
+        delivered: false,
+        error: 'Too many requests. Please wait a few minutes or contact via WhatsApp/Phone.',
+      })
+      return
+    }
+
+    try {
+      const body = await readJsonBody(req)
+      const { error, status, cleaned } = validateInquiry(body)
+      if (error) {
+        sendJson(res, status || 400, { ok: false, delivered: false, error })
+        return
+      }
+
+      const ipHash = crypto.createHash('sha256').update(clientIp).digest('hex').slice(0, 12)
+      const delivery = await deliverEmail(cleaned)
+
+      if (!delivery) {
+        storeInquiry({ ...cleaned, ipHash, deliveryStatus: 'failed_not_configured' })
+        sendJson(res, 503, {
+          ok: false,
+          delivered: false,
+          code: 'DELIVERY_NOT_CONFIGURED',
+          error:
+            'Backend email credentials (RESEND_API_KEY or INQUIRY_WEBHOOK_URL) are not configured in server/.env yet. No email was sent — please use WhatsApp or Direct Email below.',
+        })
+        return
+      }
+
+      storeInquiry({ ...cleaned, ipHash, deliveryStatus: `sent_${delivery.provider}` })
+      sendJson(res, 200, {
+        ok: true,
+        delivered: true,
+        id: cleaned.id,
+        message: `Inquiry delivered to ${delivery.recipientEmail}. Rajesh will get back to you soon!`,
+      })
+    } catch (err) {
+      sendJson(res, err.status || 502, {
+        ok: false,
+        delivered: false,
+        error: err.message || 'Email delivery failed on the server.',
+      })
+    }
+    return
+  }
+
+  sendJson(res, 404, { ok: false, error: 'Route not found' })
+}
+
+export function createInquiryServer() {
+  return http.createServer(handleApiRequest)
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(getEnv('PORT', '5050'))
+  const recipient = getEnv('RECIPIENT_EMAIL', 'panwarrajesh2003@gmail.com')
+  const server = createInquiryServer()
+  server.listen(port, () => {
+    console.log(`Rajesh Portfolio API listening on http://localhost:${port} -> ${recipient}`)
+  })
+}

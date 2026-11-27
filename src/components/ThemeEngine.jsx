@@ -18,7 +18,7 @@ const FONT_PRESETS = [
 ]
 
 const BG_PRESETS_DARK = [
-  { name: 'Default', rgb: '10 13 20' },
+  { name: 'Default', rgb: '5 8 20' },
   { name: 'Midnight Blue', rgb: '8 12 28' },
   { name: 'Charcoal', rgb: '17 17 20' },
   { name: 'Warm Black', rgb: '18 14 12' },
@@ -26,7 +26,7 @@ const BG_PRESETS_DARK = [
 ]
 
 const BG_PRESETS_LIGHT = [
-  { name: 'Default', rgb: '248 249 251' },
+  { name: 'Default', rgb: '248 250 252' },
   { name: 'Warm White', rgb: '250 246 240' },
   { name: 'Cool White', rgb: '244 247 250' },
   { name: 'Soft Cream', rgb: '252 248 236' },
@@ -90,7 +90,7 @@ export default function ThemeEngine({ theme }) {
   }, [open])
 
   return (
-    <div className="fixed bottom-5 right-5 z-[60]" ref={panelRef}>
+    <div className="fixed bottom-16 right-3 sm:bottom-20 sm:right-5 z-[55] flex flex-col items-end" ref={panelRef}>
       {open && (
         <div className="mb-3 w-72 max-h-[75vh] overflow-y-auto rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 shadow-2xl shadow-black/10 dark:shadow-black/40 p-5">
           <div className="flex items-center justify-between mb-4">

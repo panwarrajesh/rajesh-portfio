@@ -1,24 +1,25 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
-  content: ['./index.html', './src/**/*.{js,jsx}'],
+  content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
       colors: {
         ink: {
-          950: '#0A0D14',
-          900: '#0F1420',
-          800: '#151C2C',
-          700: '#1D2637',
-          600: '#2A3548',
-          500: '#3E4B63',
-          400: '#6B7A93',
-          300: '#8B96AC',
+          950: '#050814',
+          900: '#0B1022',
+          800: '#131A33',
+          700: '#1C2545',
+          600: '#2A355C',
+          500: '#42507A',
+          400: '#7685AC',
+          300: '#9BA8CA',
+          200: '#D5DCE6',
         },
         paper: {
-          50: '#F8F9FB',
-          100: '#F1F3F7',
-          200: '#E4E8EF',
+          50: '#F8FAFC',
+          100: '#F1F5F9',
+          200: '#E2E8F0',
         },
         mint: {
           400: 'rgb(var(--accent-rgb) / <alpha-value>)',
@@ -38,10 +39,11 @@ export default {
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       backgroundImage: {
-        'grid-pattern': 'linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)',
+        'grid-pattern':
+          'linear-gradient(rgba(99,102,241,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.06) 1px, transparent 1px)',
       },
       backgroundSize: {
-        'grid': '32px 32px',
+        grid: '36px 36px',
       },
       keyframes: {
         blink: {
@@ -52,14 +54,21 @@ export default {
           '0%, 100%': { transform: 'translateY(0px)' },
           '50%': { transform: 'translateY(-8px)' },
         },
-        typeIn: {
-          '0%': { width: '0%' },
-          '100%': { width: '100%' },
+        marquee: {
+          '0%': { transform: 'translateX(0%)' },
+          '100%': { transform: 'translateX(-50%)' },
+        },
+        shimmer: {
+          '0%': { backgroundPosition: '0% 50%' },
+          '50%': { backgroundPosition: '100% 50%' },
+          '100%': { backgroundPosition: '0% 50%' },
         },
       },
       animation: {
         blink: 'blink 1s step-end infinite',
-        floatY: 'floatY 4s ease-in-out infinite',
+        floatY: 'floatY 4.5s ease-in-out infinite',
+        marquee: 'marquee 30s linear infinite',
+        shimmer: 'shimmer 6s ease infinite',
       },
     },
   },

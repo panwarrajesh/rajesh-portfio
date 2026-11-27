@@ -373,7 +373,7 @@ function mountRajeshSound(canvas, opts) {
 }
 
 
-export default function RajeshSoundText({ text = 'Rajesh' }) {
+export default function RajeshSoundText({ text = 'RAJESH' }) {
   const canvasRef = useRef(null)
   const api = useRef(null)
   const [style, setStyle] = useState('guitar')

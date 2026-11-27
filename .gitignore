@@ -3,6 +3,8 @@ dist
 dist-ssr
 .env
 .env.local
+server/.env
+server/data/
 .DS_Store
 *.local
 npm-debug.log*

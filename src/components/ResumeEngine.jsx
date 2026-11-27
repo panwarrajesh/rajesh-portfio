@@ -28,24 +28,33 @@ const STORAGE_KEY = 'rp-resume-data-v2'
 
 const DEFAULT_DATA = {
   name: 'Rajesh Panwar',
-  title: 'Full Stack Web Developer',
-  photo: '',
+  title: 'Full Stack Developer | React.js · Node.js · JavaScript',
+  photo: '/images/profile.jpg',
   email: 'panwarrajesh2003@gmail.com',
   phone: '+91 7082589114',
   location: 'India',
   summary:
-    'Full Stack Web Developer pursuing a BCA at Global University, specializing in React.js and Node.js. I build responsive, scalable web applications — from admin dashboards and CRM systems to authentication flows and REST-API-driven tools — with clean code and intuitive interfaces.',
+    'Full Stack Developer (BCA, Glocal University, 2024) with ~2 years of experience building modern, scalable web applications with React.js, Angular, Node.js, Express.js, MySQL, and Prisma ORM across HRMS, CRM, and SFA systems.',
   skills: [
-    'React.js', 'Angular', 'JavaScript (ES6+)', 'TypeScript', 'Node.js',
-    'Express.js', 'MongoDB', 'MySQL', 'Redux Toolkit', 'Tailwind CSS', 'Git & GitHub',
+    'HTML5', 'CSS3', 'JavaScript', 'React.js', 'Angular', 'Tailwind CSS',
+    'Node.js', 'Express.js', 'REST APIs', 'MySQL', 'Prisma ORM',
+    'Git', 'GitHub', 'VS Code', 'Postman',
   ],
-  education: [{ degree: 'Bachelor of Computer Applications (BCA)', institute: 'Global University' }],
-  experience: [],
+  education: [{ degree: 'Bachelor of Computer Applications (BCA)', institute: 'Glocal University · 2024' }],
+  experience: [
+    {
+      role: 'Full Stack / Frontend Developer',
+      company: 'Organization (Editable)',
+      duration: 'Approx. 2 Years',
+      desc: 'Built responsive UIs with React.js & Angular and integrated Node.js / Express REST APIs with MySQL & Prisma ORM for HRMS, CRM, and SFA workflows.',
+    },
+  ],
   projects: [
-    { title: 'CRM Management System', desc: 'Lead tracking, activity logs, and role-based access built with React and Node.js.' },
-    { title: 'Admin Dashboard', desc: 'Data-dense dashboard with charts, tables, and reusable UI components.' },
-    { title: 'Employee Management System', desc: 'Employee records, attendance, and CRUD operations on MongoDB.' },
-    { title: 'Authentication System', desc: 'Token-based sessions with protected, role-based routes.' },
+    { title: 'Rajesh Video Studio', desc: 'Interactive browser-based video and photo editing application.' },
+    { title: 'Rajesh AI', desc: 'Personal AI assistant & prompt workflow web application.' },
+    { title: 'HRMS', desc: 'Human Resource Management System with attendance, leave, and employee modules.' },
+    { title: 'CRM / SFA', desc: 'Business pipeline and Sales Force Automation applications.' },
+    { title: 'LocalMart', desc: 'Local marketplace web app with product discovery and cart flows.' },
   ],
   languages: ['Hindi', 'English'],
   declaration:
@@ -298,9 +307,10 @@ function parseResumeText(rawText) {
 
 /* ---------------------------------------------------------------- */
 
-export default function ResumeEngine({ open, onClose }) {
+export default function ResumeEngine({ open, onClose, initialMode = 'landing' }) {
   const [stage, setStage] = useState('landing')
   const [template, setTemplate] = useState('modern')
+  const [mobileTab, setMobileTab] = useState('edit') // 'edit' | 'preview'
   const [data, setData] = useState(DEFAULT_DATA)
   const [saved, setSaved] = useState(false)
   const [downloading, setDownloading] = useState(false)
@@ -313,14 +323,38 @@ export default function ResumeEngine({ open, onClose }) {
   const previewRef = useRef(null)
   const fileInputRef = useRef(null)
   const photoInputRef = useRef(null)
+  const skipNextAutoSaveRef = useRef(false)
   const hasSaved = !!getSaved()
 
   useEffect(() => {
     if (open) {
-      setStage('landing')
       setUploadError('')
+      setDownloadError('')
+      setMobileTab('edit')
+      if (initialMode === 'blank') {
+        skipNextAutoSaveRef.current = true
+        setData(EMPTY_DATA)
+        setImportBanner(false)
+        setStage('editor')
+      } else {
+        setStage('landing')
+      }
     }
-  }, [open])
+  }, [open, initialMode])
+
+  useEffect(() => {
+    if (!open || stage !== 'editor') return
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false
+      return
+    }
+    const timer = setTimeout(() => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+      } catch {}
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [data, open, stage])
 
   useEffect(() => {
     if (!open) return
@@ -332,14 +366,21 @@ export default function ResumeEngine({ open, onClose }) {
   }, [open, onClose])
 
   const startWithSaved = () => {
+    skipNextAutoSaveRef.current = true
     setData(getSaved() || DEFAULT_DATA)
     setImportBanner(false)
     setStage('editor')
   }
   const startBlank = () => {
+    skipNextAutoSaveRef.current = true
     setData(EMPTY_DATA)
     setImportBanner(false)
     setStage('editor')
+  }
+  const loadSample = () => {
+    skipNextAutoSaveRef.current = true
+    setData(DEFAULT_DATA)
+    setImportBanner(false)
   }
 
   const triggerUpload = () => fileInputRef.current?.click()
@@ -537,6 +578,25 @@ export default function ResumeEngine({ open, onClose }) {
         useCORS: true,
         allowTaint: true,
         imageTimeout: 15000,
+        windowWidth: 1200,
+        scrollX: 0,
+        scrollY: 0,
+        onclone: (clonedDoc, clonedEl) => {
+          const pane = clonedDoc.querySelector('[data-resume-pane="true"]')
+          if (pane) {
+            pane.style.position = 'static'
+            pane.style.left = '0'
+            pane.style.top = '0'
+            pane.style.width = 'auto'
+            pane.style.display = 'block'
+          }
+          // Ensure crisp desktop A4 width (794px) even when exported from a phone screen
+          clonedEl.style.width = '794px'
+          clonedEl.style.maxWidth = '794px'
+          clonedEl.style.minWidth = '794px'
+          clonedEl.style.boxShadow = 'none'
+          clonedEl.style.borderRadius = '0'
+        },
       })
       const imgData = canvas.toDataURL('image/png')
 
@@ -568,27 +628,27 @@ export default function ResumeEngine({ open, onClose }) {
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[100] bg-paper-50 dark:bg-ink-950 flex flex-col overflow-x-hidden">
+    <div className="fixed inset-0 z-[120] bg-paper-50 dark:bg-[#050814] flex flex-col overflow-x-hidden">
       <input ref={fileInputRef} type="file" accept=".pdf,.docx,.txt" className="hidden" onChange={handleFile} />
       <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
 
-      <div className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 h-14 sm:h-16 border-b border-ink-200 dark:border-ink-700 shrink-0">
+      <div className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 h-14 sm:h-16 border-b border-paper-200 dark:border-white/10 bg-white/85 dark:bg-[#080C1D]/90 backdrop-blur-xl shrink-0">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           {stage === 'editor' && (
             <button
               onClick={() => setStage('landing')}
               aria-label="Back"
-              className="focus-ring w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-ink-200 dark:border-ink-700 flex items-center justify-center text-ink-500 dark:text-ink-300 shrink-0"
+              className="focus-ring w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-paper-200 dark:border-white/15 flex items-center justify-center text-ink-500 dark:text-ink-300 shrink-0 hover:border-sky-400"
             >
               <ArrowLeft size={15} />
             </button>
           )}
           <div className="min-w-0">
-            <h2 className="font-display font-semibold text-sm sm:text-lg text-ink-900 dark:text-paper-50 truncate">
-              Resume Engine
+            <h2 className="font-display font-bold text-sm sm:text-lg text-ink-900 dark:text-paper-50 truncate">
+              Pro Resume Studio
             </h2>
             <p className="text-xs text-ink-400 font-mono hidden sm:block">
-              {stage === 'landing' ? 'templates · upload · build from scratch' : 'edit anything · add sections · export PDF'}
+              {stage === 'landing' ? '10 ATS & modern templates · import PDF/DOCX · live editor' : 'edit fields · switch templates · export crisp A4 PDF'}
             </p>
           </div>
         </div>
@@ -596,31 +656,79 @@ export default function ResumeEngine({ open, onClose }) {
           {stage === 'editor' && (
             <>
               <button
-                onClick={handleSave}
-                className="focus-ring inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-8 sm:h-9 rounded-lg border border-ink-200 dark:border-ink-700 text-ink-600 dark:text-paper-100 text-sm hover:border-accent/50 hover:text-accent transition-colors"
+                type="button"
+                onClick={startBlank}
+                title="Clear fields and start a blank resume"
+                className="focus-ring hidden md:inline-flex items-center gap-1.5 px-2.5 h-9 rounded-lg border border-paper-200 dark:border-white/15 text-ink-600 dark:text-paper-100 text-xs font-mono hover:border-sky-400 transition-colors"
               >
-                {saved ? <Check size={14} className="text-accent" /> : <Save size={14} />}
+                <FilePlus2 size={13} />
+                <span>New Blank</span>
+              </button>
+              <button
+                type="button"
+                onClick={loadSample}
+                title="Load Rajesh sample resume"
+                className="focus-ring hidden md:inline-flex items-center gap-1.5 px-2.5 h-9 rounded-lg border border-paper-200 dark:border-white/15 text-ink-600 dark:text-paper-100 text-xs font-mono hover:border-sky-400 transition-colors"
+              >
+                <Sparkles size={13} />
+                <span>Sample</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                className="focus-ring inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-8 sm:h-9 rounded-lg border border-paper-200 dark:border-white/15 text-ink-600 dark:text-paper-100 text-xs font-mono hover:border-sky-400 transition-colors"
+              >
+                {saved ? <Check size={14} className="text-sky-400" /> : <Save size={14} />}
                 <span className="hidden sm:inline">{saved ? 'Saved' : 'Save'}</span>
               </button>
               <button
+                type="button"
                 onClick={handleDownload}
                 disabled={downloading}
-                className="focus-ring inline-flex items-center gap-1.5 px-2.5 sm:px-4 h-8 sm:h-9 rounded-lg bg-ink-900 dark:bg-mint-500 text-paper-50 dark:text-ink-950 text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-60"
+                className="focus-ring inline-flex items-center gap-1.5 px-3 sm:px-4 h-8 sm:h-9 rounded-lg bg-gradient-to-r from-sky-500 to-violet-500 text-white text-xs sm:text-sm font-semibold hover:opacity-95 transition-opacity disabled:opacity-60 shadow-[0_0_20px_rgba(56,189,248,0.3)]"
               >
                 {downloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                <span className="hidden sm:inline">{downloading ? 'Preparing…' : 'Download PDF'}</span>
+                <span>{downloading ? 'Preparing…' : 'Download PDF'}</span>
               </button>
             </>
           )}
           <button
             onClick={onClose}
             aria-label="Close resume engine"
-            className="focus-ring w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-ink-200 dark:border-ink-700 flex items-center justify-center text-ink-500 dark:text-ink-300 hover:text-ink-900 dark:hover:text-paper-50"
+            className="focus-ring w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-paper-200 dark:border-white/15 flex items-center justify-center text-ink-500 dark:text-ink-300 hover:text-ink-900 dark:hover:text-paper-50"
           >
             <X size={15} />
           </button>
         </div>
       </div>
+
+      {/* Mobile Edit / Preview Switcher */}
+      {stage === 'editor' && (
+        <div className="lg:hidden px-4 py-2 border-b border-paper-200 dark:border-white/10 bg-paper-100/70 dark:bg-[#060916] flex gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileTab('edit')}
+            className={`flex-1 h-8 rounded-lg font-mono text-xs transition-colors ${
+              mobileTab === 'edit'
+                ? 'bg-gradient-to-r from-sky-500 to-violet-500 text-white font-semibold'
+                : 'border border-paper-200 dark:border-white/10 text-ink-500 dark:text-ink-300'
+            }`}
+          >
+            Edit Fields
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab('preview')}
+            className={`flex-1 h-8 rounded-lg font-mono text-xs transition-colors ${
+              mobileTab === 'preview'
+                ? 'bg-gradient-to-r from-sky-500 to-violet-500 text-white font-semibold'
+                : 'border border-paper-200 dark:border-white/10 text-ink-500 dark:text-ink-300'
+            }`}
+          >
+            Live A4 Preview
+          </button>
+        </div>
+      )}
 
       {stage === 'landing' && (
         <div className="flex-1 overflow-y-auto">
@@ -681,8 +789,8 @@ export default function ResumeEngine({ open, onClose }) {
       )}
 
       {stage === 'editor' && (
-        <div className="flex-1 min-h-0 grid lg:grid-cols-[1fr_1fr] overflow-hidden">
-          <div className="min-w-0 overflow-y-auto p-4 sm:p-6 space-y-7 sm:space-y-8 border-b lg:border-b-0 lg:border-r border-ink-200 dark:border-ink-700">
+        <div className="flex-1 min-h-0 grid lg:grid-cols-[1fr_1.05fr] overflow-hidden">
+          <div className={`${mobileTab === 'edit' ? 'block' : 'hidden'} lg:block min-w-0 overflow-y-auto p-4 sm:p-6 space-y-7 sm:space-y-8 border-b lg:border-b-0 lg:border-r border-paper-200 dark:border-white/10`}>
             {downloadError && (
               <div className="flex items-start gap-2 rounded-lg border border-red-300/50 bg-red-500/5 p-3.5 text-sm text-red-600 dark:text-red-400">
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
@@ -900,7 +1008,31 @@ export default function ResumeEngine({ open, onClose }) {
             </Field>
           </div>
 
-          <div className="min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-6 bg-paper-100/60 dark:bg-ink-900/30">
+          <div
+            data-resume-pane="true"
+            className={`${
+              mobileTab === 'preview'
+                ? 'block min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-6 bg-paper-100/60 dark:bg-[#070B1A] space-y-4'
+                : 'fixed -left-[9999px] top-0 w-[794px] pointer-events-none lg:static lg:block lg:w-auto lg:min-w-0 lg:overflow-y-auto lg:overflow-x-hidden lg:p-6 lg:bg-paper-100/60 lg:dark:bg-[#070B1A] lg:space-y-4 lg:pointer-events-auto'
+            }`}
+          >
+            {/* Live Template Switcher in Preview Pane */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTemplate(t.id)}
+                  className={`focus-ring px-2.5 py-1 rounded-lg font-mono text-[11px] whitespace-nowrap transition-colors ${
+                    template === t.id
+                      ? 'bg-gradient-to-r from-sky-500 to-violet-500 text-white font-semibold'
+                      : 'border border-paper-200 dark:border-white/10 bg-white/80 dark:bg-white/5 text-ink-600 dark:text-slate-300'
+                  }`}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
             <ResumePreview data={data} template={template} previewRef={previewRef} />
           </div>
         </div>
