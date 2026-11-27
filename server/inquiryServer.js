@@ -296,7 +296,7 @@ function storeInquiry(record) {
   fs.writeFileSync(STORAGE_FILE, JSON.stringify(existing, null, 2), 'utf8')
 }
 
-function buildRajeshSystemPrompt(profile = {}) {
+function buildRajeshSystemPrompt(profile = {}, memories = []) {
   const name = profile.name || 'Rajesh Panwar'
   const email = profile.email || getEnv('RECIPIENT_EMAIL', 'panwarrajesh2003@gmail.com')
   const phone = profile.phone || '7082589114'
@@ -304,6 +304,15 @@ function buildRajeshSystemPrompt(profile = {}) {
   const education = profile.education || 'BCA, Glocal University, 2024'
   const exp = profile.experienceYears || '~2 Years'
   const availability = profile.availabilityStatus || 'Open to Opportunities'
+
+  const memoryLines =
+    Array.isArray(memories) && memories.length > 0
+      ? [
+          '',
+          `Personal Dated Notes saved by ${name} ji (if Rajesh asks what he told you earlier or forgets something, answer from these notes WITH the exact date):`,
+          ...memories.slice(0, 15).map((m) => `- [${m.date || 'Saved'}]: ${String(m.text || '').slice(0, 300)}`),
+        ]
+      : []
 
   return [
     `You are "Rajesh AI" — a helpful, intelligent voice & text AI assistant built by ${name} ji.`,
@@ -329,8 +338,9 @@ function buildRajeshSystemPrompt(profile = {}) {
     `- Backend & DB Stack: Node.js, Express.js, REST APIs, MySQL, Prisma ORM`,
     `- Tools: Git, GitHub, VS Code, Postman`,
     `- Key Projects: Rajesh Video Studio (browser video/photo editor), Rajesh AI (conversational AI dev project), HRMS (Human Resource Management System), CRM / SFA (Sales & Business Automation), LocalMart (local marketplace app).`,
-    `- Portfolio Features: Interactive Resume Builder (10 templates + A4 PDF download), RAJESH ARCADE (50 playable games with 2-player mode), Hire Me inquiry form.`,
+    `- Portfolio Sections & Features: Interactive 3D Voice AI Hero Orb (English & Hindi voice chat), Collapsible Light/Dark Side Navigation & Theme Engine, About Me & 3D Skills, 5 Projects Showcase, Experience Timeline, 7 Engineering Services, Interactive Code Playground, RAJESH ARCADE (50+ playable games with 2-player mode), Pro Resume Studio (10 templates + A4 PDF builder/download for anyone), and Hire Me system (WhatsApp, Phone, Email, Inquiry form).`,
     `- Direct Contact: Phone/WhatsApp +91 ${phone}, Email ${email}.`,
+    ...memoryLines,
   ].join('\n')
 }
 
@@ -366,7 +376,7 @@ export function buildAlternatingGeminiContents(history, currentMessage) {
   return alternating
 }
 
-async function askGemini({ message, history = [], profile = {} }) {
+async function askGemini({ message, history = [], profile = {}, memories = [] }) {
   const apiKey = getEnv('GEMINI_API_KEY')
   if (!apiKey) return null
 
@@ -379,7 +389,7 @@ async function askGemini({ message, history = [], profile = {} }) {
   const contents = buildAlternatingGeminiContents(history, message)
   const payload = {
     systemInstruction: {
-      parts: [{ text: buildRajeshSystemPrompt(profile) }],
+      parts: [{ text: buildRajeshSystemPrompt(profile, memories) }],
     },
     contents,
     generationConfig: {
@@ -466,6 +476,7 @@ export async function handleApiRequest(req, res) {
         message: userMessage,
         history: body.history,
         profile: body.profile,
+        memories: body.memories,
       })
       if (!ai) {
         sendJson(res, 503, {

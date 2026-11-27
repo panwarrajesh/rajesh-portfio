@@ -5,6 +5,7 @@
  */
 
 export const VOICE_INTRO_STORAGE_KEY = 'rp-rajesh-voice-intro-v1'
+export const MEMORY_STORAGE_KEY = 'rp-rajesh-personal-memories-v1'
 
 let activeAudioPlayer = null
 let activeSessionId = 0
@@ -22,7 +23,7 @@ export function cleanForSpeech(text) {
 export function isHindiPrompt(text) {
   const raw = String(text || '')
   if (/[\u0900-\u097F]/.test(raw)) return true
-  return /\b(kaun|kon|kya|kaise|kahan|kab|batao|btao|bolo|bolna|bol|bhai|yaar|mera|meri|mere|naam|kaam|chahiye|chaiye|sakta|skta|karo|baare|bare|hindi|namaste|shukriya|dhanyavaad|hoon|hain|batana|btana|samjhao|karta|karte|karti|milga|milega|gaon|palwal|haryana|badli|kisne|banaya)\b/i.test(
+  return /\b(kaun|kon|kya|kaise|kahan|kab|batao|btao|bata|bolo|bolna|bol|bhai|yaar|mera|meri|mere|naam|kaam|chahiye|chaiye|sakta|sakte|skta|karo|karna|baare|bare|hindi|namaste|shukriya|dhanyavaad|hai|hoon|hain|ho|tha|thi|the|batana|btana|samjhao|karta|karte|karti|milga|milega|gaon|palwal|haryana|badli|kisne|banaya|yaad|rakhna|bhool|bhul|maine|tujhe|tumhe|mujhe|baat|kal|aaj|subah|shaam|baje)\b/i.test(
     raw
   )
 }
@@ -361,6 +362,125 @@ function trySafeMath(text) {
   return `${a} ${op === 'x' ? '×' : op} ${b} = ${res}`
 }
 
+export function loadMemories() {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(MEMORY_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function saveMemoryNote(rawText) {
+  const clean = String(rawText || '').trim()
+  if (!clean) return null
+  const now = new Date()
+  const entry = {
+    id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
+    text: clean,
+    dateStr: now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+    dateHi: now.toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
+    timeStr: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+    iso: now.toISOString(),
+  }
+  const existing = loadMemories()
+  const updated = [entry, ...existing].slice(0, 60)
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(updated))
+      window.dispatchEvent(new CustomEvent('rajesh-memory-updated'))
+    } catch {}
+  }
+  return entry
+}
+
+export function deleteMemoryNote(id) {
+  const updated = loadMemories().filter((m) => m.id !== id)
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(updated))
+      window.dispatchEvent(new CustomEvent('rajesh-memory-updated'))
+    } catch {}
+  }
+  return updated
+}
+
+function extractMemoryContent(raw) {
+  let cleaned = String(raw || '').trim()
+  cleaned = cleaned
+    .replace(
+      /^(main rajesh hoon|mai rajesh hu|me rajesh hu|i am rajesh|hello|hi|namaste|suno|listen|bhai|yaar)[,\s]*/i,
+      ''
+    )
+    .replace(
+      /^(aur|and|tujhe|to you|apne bare me|apni baat|meri baat|meri bat)[,\s]*/i,
+      ''
+    )
+    .replace(
+      /\b(meri baat yaad rakhna|meri bat yaad rakhna|yaad rakhna ki|yaad rakhna|yaar rakhna|yaar raha|yaad rakh|yaad rakho|note kar lo|note karo|note this|save note|save this|remember that|remember this|bhool mat jaana|bhool na jao)\b[:\s-]*/gi,
+      ''
+    )
+    .replace(/^(की|कि|याद रखना कि|याद रखना|याद रख|नोट कर लो|नोट करो)[:\s-]*/i, '')
+    .trim()
+  return cleaned
+}
+
+export function handleMemoryIntent(raw) {
+  const q = String(raw || '').toLowerCase()
+  const hi = isHindiPrompt(raw)
+
+  const wantsRecall =
+    /\b(kya bataya|kya btaya|main bhool|mai bhool|me bhool|bhul gaya|bhool gaya|yaad dilao|yaad dila|meri yaad|purani baat|purani bat|saved note|my notes|my memories|what did i tell|remind me|maine kya kaha|meri baatein|show.*notes|read.*notes)\b/i.test(
+      raw
+    ) || /क्या बताया|भूल गया|याद दिला|मेरी बातें|नोट्स दिखा/.test(raw)
+
+  if (wantsRecall) {
+    const notes = loadMemories()
+    if (!notes.length) {
+      return {
+        text: hi
+          ? 'अभी आपने कोई निजी बात सेव नहीं की है। बोलिए "याद रखना ..." तो मैं आज की तारीख़ के साथ उसे सुरक्षित रख लूँगा।'
+          : 'You have not saved any personal memory notes yet. Say "Remember that..." and I will save it with today’s date.',
+      }
+    }
+    const items = notes
+      .slice(0, 5)
+      .map((m) => (hi ? `${m.dateHi} को आपने बताया था: ${m.text}` : `On ${m.dateStr}, you noted: ${m.text}`))
+      .join('। ')
+    return {
+      text: hi
+        ? `राजेश जी, आपकी सेव की हुई बातें ये हैं। ${items}।`
+        : `Here is what you asked me to remember, Rajesh: ${items}.`,
+    }
+  }
+
+  const wantsSave =
+    /\b(yaad rakhna|yaad rakh|yaar rakhna|yaar raha|yaad rakho|note kar|note karo|save note|save this|remember that|remember this|bhool mat|bhool na|apne bare me bta raha|apni bar me.*bta raha|yaad.*date)\b/i.test(
+      raw
+    ) || /याद रखना|याद रख|नोट कर|भूल मत/.test(raw)
+
+  if (wantsSave) {
+    const content = extractMemoryContent(raw)
+    if (!content || content.length < 3) {
+      return {
+        text: hi
+          ? 'जी राजेश जी, बताइए कौन-सी बात तारीख़ के साथ याद रखनी है? जैसे बोलें: "याद रखना कल सुबह मीटिंग है"।'
+          : 'Sure Rajesh ji! Tell me what note you want me to remember with today’s date.',
+      }
+    }
+    const saved = saveMemoryNote(content)
+    return {
+      text: hi
+        ? `जी राजेश जी! मैंने आज ${saved.dateHi} (${saved.timeStr}) को यह बात याद रख ली है: ${saved.text}। जब भी आप भूलें, मुझसे पूछ लीजिएगा।`
+        : `Got it Rajesh ji! Saved with date ${saved.dateStr} (${saved.timeStr}): "${saved.text}". Ask me anytime if you forget!`,
+    }
+  }
+
+  return null
+}
+
 export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpenGames, onOpenResume } = {}) {
   const q = raw.toLowerCase()
   const hi = isHindiPrompt(raw)
@@ -378,6 +498,9 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
         : 'Mind your language! Respect goes both ways — speak politely and I will gladly help with your questions.',
     }
   }
+
+  const memReply = handleMemoryIntent(raw)
+  if (memReply) return memReply
 
   if (q.includes('game') || q.includes('arcade') || q.includes('खेल') || q.includes('गेम')) {
     onOpenGames?.()
@@ -430,7 +553,26 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
       ...getActionForPrompt(raw, { onOpenGames, onOpenResume }),
     }
   }
-  if (q.includes('service') || q.includes('क्या कर') || q.includes('बना सकते') || q.includes('website')) {
+  if (
+    /\b(portfolio|portfio|this website|this site|site features|website features|feature|features|section|sections)\b/i.test(
+      raw
+    ) ||
+    q.includes('पोर्टफोलियो') ||
+    (q.includes('वेबसाइट') && !q.includes('बनानी') && !q.includes('बनवानी'))
+  ) {
+    return {
+      text: hi
+        ? `इस पोर्टफोलियो में बोलने वाला 3D वॉइस एआई कोर, डार्क और लाइट मोड साइडबार, 3D स्किल्स, 5 रियल प्रोजेक्ट्स, 50 से ज़्यादा गेम्स वाला राजेश आर्केड, 10 टेम्पलेट्स वाला प्रो रिज़्यूमे पीडीएफ बिल्डर, और हायर मी व व्हाट्सऐप संपर्क सिस्टम शामिल हैं।`
+        : `This portfolio features an interactive 3D Voice AI hologram, Light and Dark mode side navigation, 3D skills showcase, 5 full-stack projects, RAJESH ARCADE with over 50 playable games, a 10-template PDF Resume Studio, and a Hire Me inquiry system.`,
+      actionLabel: hi ? 'प्रोजेक्ट्स देखें' : 'Explore Projects',
+      action: () => document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }),
+    }
+  }
+  if (
+    /\b(service|services|website development|build.*website|create.*website|website banani|banwani)\b/i.test(raw) ||
+    q.includes('क्या कर') ||
+    q.includes('बना सकते')
+  ) {
     return {
       text: hi
         ? 'राजेश जी वेबसाइट, मोबाइल फ्रेंडली वेब ऐप, Backend API और डेटाबेस से जुड़े सभी तरह के फुल स्टैक प्रोजेक्ट्स बनाते हैं।'
@@ -630,6 +772,17 @@ export async function askRajeshAI({ message, history = [], profile = {}, project
     return { ...buildLocalRajeshReply(clean, { profile, projects, onOpenGames, onOpenResume }), mode: 'local' }
   }
 
+  // Always save / recall Rajesh's personal dated notes immediately with localStorage persistence
+  const memoryOutcome = handleMemoryIntent(clean)
+  if (memoryOutcome) {
+    return { ...memoryOutcome, mode: 'memory' }
+  }
+
+  const memories = loadMemories().slice(0, 15).map((m) => ({
+    date: `${m.dateStr} ${m.timeStr}`,
+    text: m.text,
+  }))
+
   try {
     const res = await fetch('/api/ai/chat', {
       method: 'POST',
@@ -637,6 +790,7 @@ export async function askRajeshAI({ message, history = [], profile = {}, project
       body: JSON.stringify({
         message: clean,
         history,
+        memories,
         profile: {
           name: profile.name,
           email: profile.email,

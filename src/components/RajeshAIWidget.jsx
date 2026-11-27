@@ -14,12 +14,17 @@ import {
   Play,
   Trash2,
   Repeat,
+  Bookmark,
+  Plus,
 } from 'lucide-react'
 import {
   VOICE_INTRO_STORAGE_KEY,
   askRajeshAI,
+  deleteMemoryNote,
   getSavedRealVoiceUrl,
+  loadMemories,
   playRealVoiceAudio,
+  saveMemoryNote,
   speakRajeshText,
   stopRajeshSpeech,
 } from '../utils/rajeshVoiceAI.js'
@@ -44,6 +49,9 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   const [listening, setListening] = useState(false)
   const [speakingIdx, setSpeakingIdx] = useState(null)
   const [showVoiceStudio, setShowVoiceStudio] = useState(false)
+  const [showMemories, setShowMemories] = useState(false)
+  const [memories, setMemories] = useState(loadMemories)
+  const [newMemoryText, setNewMemoryText] = useState('')
   const [recordingIntro, setRecordingIntro] = useState(false)
   const [savedVoiceUrl, setSavedVoiceUrl] = useState(getSavedRealVoiceUrl)
   const [voiceStatus, setVoiceStatus] = useState('')
@@ -82,8 +90,13 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
 
   useEffect(() => {
     const onOpen = () => setOpen(true)
+    const onMemUpdate = () => setMemories(loadMemories())
     window.addEventListener('open-rajesh-ai', onOpen)
-    return () => window.removeEventListener('open-rajesh-ai', onOpen)
+    window.addEventListener('rajesh-memory-updated', onMemUpdate)
+    return () => {
+      window.removeEventListener('open-rajesh-ai', onOpen)
+      window.removeEventListener('rajesh-memory-updated', onMemUpdate)
+    }
   }, [])
 
   useEffect(() => {
@@ -333,7 +346,27 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
 
               <button
                 type="button"
-                onClick={() => setShowVoiceStudio((s) => !s)}
+                onClick={() => {
+                  setShowMemories((m) => !m)
+                  setShowVoiceStudio(false)
+                }}
+                title="Rajesh Personal Dated Notes"
+                className={`focus-ring inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] transition-colors ${
+                  showMemories
+                    ? 'border-amber-400 bg-amber-500/15 text-amber-400'
+                    : 'border-paper-200 dark:border-white/10 text-ink-400 hover:text-amber-400'
+                }`}
+              >
+                <Bookmark size={10} />
+                <span>{memories.length}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowVoiceStudio((s) => !s)
+                  setShowMemories(false)
+                }}
                 title="Record my real voice intro"
                 className={`focus-ring px-2 py-1 rounded-lg border font-mono text-[10px] transition-colors ${
                   showVoiceStudio
@@ -354,6 +387,80 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
               </button>
             </div>
           </div>
+
+          {showMemories && (
+            <div className="px-3.5 py-2.5 border-b border-paper-200 dark:border-white/10 bg-amber-500/10 space-y-2 shrink-0 max-h-48 overflow-y-auto">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10.5px] font-semibold text-amber-500 dark:text-amber-300">
+                  Rajesh Dated Notes (No DB)
+                </span>
+                {memories.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => send('Meri yaad ki hui baatein bata')}
+                    className="font-mono text-[10px] text-sky-400 hover:underline"
+                  >
+                    Hear All 🔊
+                  </button>
+                )}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (!newMemoryText.trim()) return
+                  saveMemoryNote(newMemoryText.trim())
+                  setNewMemoryText('')
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={newMemoryText}
+                  onChange={(e) => setNewMemoryText(e.target.value)}
+                  placeholder="Yaad rakhne ke liye note likhein..."
+                  className="flex-1 min-w-0 h-7 px-2 rounded-lg border border-paper-200 dark:border-white/15 bg-white/80 dark:bg-[#050814]/80 text-[11px] text-ink-900 dark:text-paper-50"
+                />
+                <button
+                  type="submit"
+                  aria-label="Save note"
+                  className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0"
+                >
+                  <Plus size={12} />
+                </button>
+              </form>
+
+              {memories.length === 0 ? (
+                <p className="font-mono text-[10px] text-ink-400">
+                  Bolein &quot;Yaad rakhna ...&quot; ya upar likhein — date ke saath save ho jayega!
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {memories.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-start justify-between gap-2 rounded-lg bg-white/70 dark:bg-[#050814]/70 border border-paper-200 dark:border-white/10 px-2.5 py-1.5 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono text-[9.5px] text-amber-500 dark:text-amber-300">
+                          {m.dateStr} · {m.timeStr}
+                        </div>
+                        <div className="text-ink-800 dark:text-slate-200 break-words">{m.text}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteMemoryNote(m.id)}
+                        aria-label="Delete note"
+                        className="text-rose-400 hover:text-rose-300 p-0.5 shrink-0"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {showVoiceStudio && (
             <div className="px-3.5 py-2.5 border-b border-paper-200 dark:border-white/10 bg-violet-500/10 space-y-2 shrink-0">
