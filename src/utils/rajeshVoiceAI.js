@@ -339,6 +339,28 @@ export function getActionForPrompt(raw, { onOpenGames, onOpenResume } = {}) {
   return {}
 }
 
+function isAbusivePrompt(text) {
+  return /\b(bc|mc|bkl|madarchod|behenchod|bhosdike|chutiya|chutiye|gandu|harami|kamina|kamine|kutta|kutte|saale|sala|ullu|fuck|fucking|shit|bitch|asshole|bastard|idiot|stupid)\b|गाली|मादरचोद|बहनचोद|भोसड़ी|चूतिया|हरामी|कमीना|कुत्ता/i.test(
+    String(text || '')
+  )
+}
+
+function trySafeMath(text) {
+  const m = String(text || '').match(/(-?\d+(?:\.\d+)?)\s*([+\-*/x×÷])\s*(-?\d+(?:\.\d+)?)/i)
+  if (!m) return null
+  const a = parseFloat(m[1])
+  const op = m[2].toLowerCase()
+  const b = parseFloat(m[3])
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null
+  if ((op === '/' || op === '÷') && b === 0) return 'divide-zero'
+  let res
+  if (op === '+') res = a + b
+  else if (op === '-') res = a - b
+  else if (op === '*' || op === 'x' || op === '×') res = a * b
+  else if (op === '/' || op === '÷') res = Number((a / b).toFixed(4))
+  return `${a} ${op === 'x' ? '×' : op} ${b} = ${res}`
+}
+
 export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpenGames, onOpenResume } = {}) {
   const q = raw.toLowerCase()
   const hi = isHindiPrompt(raw)
@@ -348,6 +370,14 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
   const phone = profile.phone || '7082589114'
   const email = profile.email || 'panwarrajesh2003@gmail.com'
   const availability = profile.availabilityStatus || 'Open to Opportunities'
+
+  if (isAbusivePrompt(raw)) {
+    return {
+      text: hi
+        ? 'ज़ुबान संभाल कर बात कीजिए! आपकी भाषा आपकी सोच दिखाती है — इज़्ज़त से बात करेंगे तो मैं आपके हर सही सवाल का जवाब दूँगा।'
+        : 'Mind your language! Respect goes both ways — speak politely and I will gladly help with your questions.',
+    }
+  }
 
   if (q.includes('game') || q.includes('arcade') || q.includes('खेल') || q.includes('गेम')) {
     onOpenGames?.()
@@ -480,9 +510,10 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
     }
   }
   if (
-    /\b(who|kaun|kon|about|intro|introduction|poora|pura|sab kuch)\b/i.test(raw) ||
-    q.includes('कौन') ||
-    q.includes('परिचय')
+    /\b(who (is|are) (rajesh|you|he)|rajesh (kaun|kon|about|intro|introduction)|tum (kaun|kon)|aap (kaun|kon)|apne (bare|baare)|rajesh.*(bare|baare)|tell me about (rajesh|yourself|him)|full intro)\b/i.test(
+      raw
+    ) ||
+    /राजेश\s*(कौन|के\s*बारे|परिचय)|तुम\s*कौन|आप\s*कौन|अपना\s*परिचय/.test(raw)
   ) {
     return {
       text: hi
@@ -499,10 +530,96 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
         : `Hello! How can I help you today?`,
     }
   }
+  if (/\b(kaise ho|kya haal|how are you|how r u|कैसे हो|क्या हाल)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `मैं बिल्कुल बढ़िया हूँ, धन्यवाद! बताइए आप कैसे हैं और क्या जानना चाहते हैं?`
+        : `I am doing great, thank you! How can I help you today?`,
+    }
+  }
+  if (/\b(thank|thanks|shukriya|dhanyavaad|धन्यवाद|शुक्रिया)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `आपका बहुत-बहुत स्वागत है! और कुछ पूछना हो तो बताइए।`
+        : `You are most welcome! Let me know if you need anything else.`,
+    }
+  }
+
+  // Safe general math calculation
+  const mathAns = trySafeMath(raw)
+  if (mathAns) {
+    if (mathAns === 'divide-zero') {
+      return {
+        text: hi ? 'किसी भी संख्या को शून्य से भाग नहीं दिया जा सकता।' : 'A number cannot be divided by zero.',
+      }
+    }
+    return {
+      text: hi ? `इसका उत्तर है ${mathAns}` : `The answer is ${mathAns}`,
+    }
+  }
+
+  // Live date / day / time
+  if (/\b(time|clock|baje|samay|समय|टाइम|बजे)\b/i.test(raw)) {
+    const now = new Date()
+    const timeStr = now.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })
+    return {
+      text: hi ? `अभी समय ${timeStr} हो रहा है।` : `The current time is ${timeStr}.`,
+    }
+  }
+  if (/\b(date|today|day|din|tarikh|तारीख|दिन|आज)\b/i.test(raw)) {
+    const now = new Date()
+    const dateStr = now.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+    return {
+      text: hi ? `आज ${dateStr} है।` : `Today is ${dateStr}.`,
+    }
+  }
+
+  // General web-dev & GK topics
+  if (/\b(react|reactjs|react\.js)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? 'React एक लोकप्रिय JavaScript लाइब्रेरी है जिसका उपयोग तेज़, इंटरैक्टिव और कंपोनेंट-आधारित वेब यूज़र इंटरफेस बनाने के लिए किया जाता है।'
+        : 'React is a popular JavaScript library for building fast, interactive, component-based user interfaces.',
+    }
+  }
+  if (/\b(node|nodejs|node\.js)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? 'Node.js एक JavaScript रनटाइम है जिसकी मदद से ब्राउज़र के बाहर सर्वर, REST API और बैकएंड एप्लिकेशन बनाए जाते हैं।'
+        : 'Node.js is a JavaScript runtime used to build scalable servers, REST APIs, and backend applications outside the browser.',
+    }
+  }
+  if (/\b(javascript|js)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? 'JavaScript वेब की मुख्य प्रोग्रामिंग भाषा है जो वेबसाइट्स में इंटरैक्टिविटी, लॉजिक और बैकएंड फंक्शनैलिटी जोड़ती है।'
+        : 'JavaScript is the core programming language of the web, powering interactive frontends and Node.js backends.',
+    }
+  }
+  if (/\b(mysql|sql|database|prisma)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? 'MySQL एक रिलेशनल डेटाबेस सिस्टम है जो डेटा को टेबल्स में सुरक्षित रखता है, और Prisma ORM कोड से डेटाबेस क्वेरी आसान बनाता है।'
+        : 'MySQL is a relational database for structured data, and Prisma ORM provides clean, type-safe database access from Node.js.',
+    }
+  }
+  if (/\b(rajdhani|capital of india|pm of india|bharat)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? 'भारत की राजधानी नई दिल्ली है।'
+        : 'The capital of India is New Delhi.',
+    }
+  }
+
   return {
     text: hi
-      ? `मैं आपका सवाल सुन रहा हूँ — पूरी दुनिया या किसी भी विषय पर सीधा जवाब पाने के लिए कृपया अपना Google Gemini API key सक्रिय करें, या मुझसे राजेश जी के स्किल्स, प्रोजेक्ट्स, पढ़ाई या संपर्क के बारे में पूछें।`
-      : `I'm listening! Ask me directly about Rajesh's skills, projects, education, hometown, or contact — or connect your Google Gemini API key to answer any general question worldwide.`,
+      ? `यह सवाल बहुत अच्छा है! इस विषय पर पूरा विस्तार से जवाब देने के लिए कृपया अपने Vercel या server/.env में Google Gemini API key सक्रिय करें, या आप मुझसे अभी राजेश जी, समय, गणित या वेब टेक्नोलॉजी के बारे में भी पूछ सकते हैं।`
+      : `Great question! Connect your Google Gemini API key in server/.env or Vercel Environment Variables for full worldwide AI answers — or ask me about Rajesh, today's date/time, math, or web technologies right now.`,
   }
 }
 
