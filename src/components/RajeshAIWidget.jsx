@@ -16,11 +16,13 @@ import {
   Repeat,
   Bookmark,
   Plus,
+  Download,
 } from 'lucide-react'
 import {
   VOICE_INTRO_STORAGE_KEY,
   askRajeshAI,
   deleteMemoryNote,
+  exportMemoriesJson,
   getSavedRealVoiceUrl,
   loadMemories,
   playRealVoiceAudio,
@@ -32,7 +34,7 @@ import {
 const SUGGESTIONS = [
   'Rajesh kaun hai?',
   'Who is Rajesh?',
-  'Tech stack & skills?',
+  'Meri notes dikhao',
   'Show 5 projects',
   'Hire / Contact Rajesh',
   '🎮 PLAY GAMES',
@@ -50,6 +52,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   const [speakingIdx, setSpeakingIdx] = useState(null)
   const [showVoiceStudio, setShowVoiceStudio] = useState(false)
   const [showMemories, setShowMemories] = useState(false)
+  const [rememberMode, setRememberMode] = useState(false)
   const [memories, setMemories] = useState(loadMemories)
   const [newMemoryText, setNewMemoryText] = useState('')
   const [recordingIntro, setRecordingIntro] = useState(false)
@@ -149,6 +152,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
       projects: data.projects,
       onOpenGames,
       onOpenResume,
+      forceRemember: rememberMode,
     })
     if (res.mode === 'gemini') setAiMode('gemini')
 
@@ -395,13 +399,23 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                   Rajesh Dated Notes (No DB)
                 </span>
                 {memories.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => send('Meri yaad ki hui baatein bata')}
-                    className="font-mono text-[10px] text-sky-400 hover:underline"
-                  >
-                    Hear All 🔊
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={exportMemoriesJson}
+                      title="Download notes backup JSON"
+                      className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-400 hover:underline"
+                    >
+                      <Download size={10} /> Backup
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => send('Meri yaad ki hui baatein bata')}
+                      className="font-mono text-[10px] text-sky-400 hover:underline"
+                    >
+                      Hear All 🔊
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -592,6 +606,20 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
           >
             <button
               type="button"
+              onClick={() => setRememberMode((r) => !r)}
+              title="Turn ON to save every voice or typed sentence directly with date"
+              className={`focus-ring px-1.5 h-8 rounded-lg border font-mono text-[10px] font-semibold flex items-center gap-1 shrink-0 transition-colors ${
+                rememberMode
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-400'
+                  : 'border-paper-200 dark:border-white/10 text-ink-400 hover:text-amber-400'
+              }`}
+            >
+              <Bookmark size={11} />
+              <span className="hidden sm:inline">{rememberMode ? 'Saving' : 'Save'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMicLang((l) => (l === 'en-IN' ? 'hi-IN' : 'en-IN'))}
               title="Switch Voice Language (English / Hindi)"
               className="focus-ring px-2 h-8 rounded-lg border border-violet-400/35 bg-violet-500/10 font-mono text-[10.5px] font-semibold text-violet-400 hover:bg-violet-500/20 shrink-0"
@@ -617,7 +645,13 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={listening ? 'Listening... boliye...' : 'Boliye ya type karein...'}
+              placeholder={
+                listening
+                  ? 'Listening... boliye...'
+                  : rememberMode
+                    ? 'Jo bolenge/likhenge save ho jayega...'
+                    : 'Boliye ya type karein...'
+              }
               className="w-full min-w-0 bg-transparent outline-none text-xs text-ink-900 dark:text-paper-50 placeholder:text-ink-400"
             />
 

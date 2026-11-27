@@ -415,24 +415,71 @@ function extractMemoryContent(raw) {
       ''
     )
     .replace(
-      /^(aur|and|tujhe|to you|apne bare me|apni baat|meri baat|meri bat)[,\s]*/i,
+      /^(aur|and|tujhe|to you|apne bare me|apni baat|meri baat|meri bat|meri boli)[,\s]*/i,
       ''
     )
     .replace(
-      /\b(meri baat yaad rakhna|meri bat yaad rakhna|yaad rakhna ki|yaad rakhna|yaar rakhna|yaar raha|yaad rakh|yaad rakho|note kar lo|note karo|note this|save note|save this|remember that|remember this|bhool mat jaana|bhool na jao)\b[:\s-]*/gi,
+      /\b(meri baat yaad rakhna|meri bat yaad rakhna|yaad rakhna ki|yaad rakhna|yaar rakhna|yaar raha|yaad rakh|yaad rakho|store kar le|store karo|store kar|store this|save kar le|save karo|save kar|likh le|likh lo|rakh le|note kar lo|note karo|note kar|note this|save note|save this|remember that|remember this|bhool mat jaana|bhool na jao)\b[:\s-]*/gi,
       ''
     )
-    .replace(/^(की|कि|याद रखना कि|याद रखना|याद रख|नोट कर लो|नोट करो)[:\s-]*/i, '')
+    .replace(/^(की|कि|याद रखना कि|याद रखना|याद रख|स्टोर कर|सेव कर|लिख ले|नोट कर लो|नोट करो)[:\s-]*/i, '')
     .trim()
   return cleaned
 }
 
-export function handleMemoryIntent(raw) {
-  const q = String(raw || '').toLowerCase()
+const STOP_WORDS = new Set([
+  'kya', 'hai', 'hain', 'kab', 'tha', 'thi', 'the', 'mera', 'meri', 'mere',
+  'maine', 'kaun', 'kahan', 'kaise', 'bataya', 'btaya', 'bola', 'likha', 'save',
+  'baje', 'kitne', 'rehta', 'rehti', 'jaana', 'jana', 'din', 'date', 'time',
+  'what', 'when', 'where', 'who', 'how', 'tell', 'did', 'about', 'with', 'this',
+  'that', 'from', 'have', 'was', 'were', 'for', 'and', 'the', 'you', 'your',
+  'क्या', 'है', 'कब', 'था', 'थी', 'मेरा', 'मेरी', 'मैंने', 'बताया', 'बोला',
+])
+
+export function findMatchingMemories(query) {
+  const notes = loadMemories()
+  if (!notes.length) return []
+
+  const rawTokens = String(query || '')
+    .toLowerCase()
+    .replace(/[?!.,।]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w))
+
+  if (!rawTokens.length) return []
+
+  const scored = notes
+    .map((m) => {
+      const hay = `${m.text} ${m.dateStr} ${m.dateHi}`.toLowerCase()
+      let hits = 0
+      for (const tok of rawTokens) {
+        if (hay.includes(tok)) hits += 1
+      }
+      return { note: m, hits }
+    })
+    .filter((x) => x.hits > 0)
+    .sort((a, b) => b.hits - a.hits)
+
+  return scored.slice(0, 3).map((x) => x.note)
+}
+
+export function handleMemoryIntent(raw, { forceRemember = false } = {}) {
   const hi = isHindiPrompt(raw)
 
+  if (forceRemember) {
+    const content = extractMemoryContent(raw) || String(raw || '').trim()
+    if (content.length >= 2) {
+      const saved = saveMemoryNote(content)
+      return {
+        text: hi
+          ? `जी राजेश जी! मैंने आज ${saved.dateHi} (${saved.timeStr}) को यह बात सेव कर ली है: ${saved.text}।`
+          : `Saved in your notes with date ${saved.dateStr} (${saved.timeStr}): "${saved.text}".`,
+      }
+    }
+  }
+
   const wantsRecall =
-    /\b(kya bataya|kya btaya|main bhool|mai bhool|me bhool|bhul gaya|bhool gaya|yaad dilao|yaad dila|meri yaad|purani baat|purani bat|saved note|my notes|my memories|what did i tell|remind me|maine kya kaha|meri baatein|show.*notes|read.*notes)\b/i.test(
+    /\b(kya bataya|kya btaya|main bhool|mai bhool|me bhool|bhul gaya|bhool gaya|yaad dilao|yaad dila|meri yaad|purani baat|purani bat|saved note|saved notes|my notes|my memories|what did i tell|what did i save|remind me|maine kya kaha|meri baatein|show.*notes|read.*notes)\b/i.test(
       raw
     ) || /क्या बताया|भूल गया|याद दिला|मेरी बातें|नोट्स दिखा/.test(raw)
 
@@ -441,44 +488,56 @@ export function handleMemoryIntent(raw) {
     if (!notes.length) {
       return {
         text: hi
-          ? 'अभी आपने कोई निजी बात सेव नहीं की है। बोलिए "याद रखना ..." तो मैं आज की तारीख़ के साथ उसे सुरक्षित रख लूँगा।'
-          : 'You have not saved any personal memory notes yet. Say "Remember that..." and I will save it with today’s date.',
+          ? 'अभी आपने कोई निजी बात सेव नहीं की है। बोलिए "याद रखना ..." या "स्टोर करो ..." तो मैं आज की तारीख़ के साथ सेव कर लूँगा।'
+          : 'You have not saved any personal notes yet. Say "Remember that..." or "Save note..." and I will store it with today’s date.',
       }
     }
     const items = notes
-      .slice(0, 5)
+      .slice(0, 6)
       .map((m) => (hi ? `${m.dateHi} को आपने बताया था: ${m.text}` : `On ${m.dateStr}, you noted: ${m.text}`))
       .join('। ')
     return {
       text: hi
         ? `राजेश जी, आपकी सेव की हुई बातें ये हैं। ${items}।`
-        : `Here is what you asked me to remember, Rajesh: ${items}.`,
+        : `Here is what you saved, Rajesh: ${items}.`,
     }
   }
 
   const wantsSave =
-    /\b(yaad rakhna|yaad rakh|yaar rakhna|yaar raha|yaad rakho|note kar|note karo|save note|save this|remember that|remember this|bhool mat|bhool na|apne bare me bta raha|apni bar me.*bta raha|yaad.*date)\b/i.test(
+    /\b(yaad rakhna|yaad rakh|yaar rakhna|yaar raha|yaad rakho|store kar|store karo|store this|save kar|save karo|likh le|likh lo|rakh le|note kar|note karo|save note|save this|remember that|remember this|bhool mat|bhool na|apne bare me bta raha|apni bar me.*bta raha)\b/i.test(
       raw
-    ) || /याद रखना|याद रख|नोट कर|भूल मत/.test(raw)
+    ) || /याद रखना|याद रख|स्टोर कर|सेव कर|लिख ले|नोट कर|भूल मत/.test(raw)
 
   if (wantsSave) {
     const content = extractMemoryContent(raw)
     if (!content || content.length < 3) {
       return {
         text: hi
-          ? 'जी राजेश जी, बताइए कौन-सी बात तारीख़ के साथ याद रखनी है? जैसे बोलें: "याद रखना कल सुबह मीटिंग है"।'
-          : 'Sure Rajesh ji! Tell me what note you want me to remember with today’s date.',
+          ? 'जी राजेश जी, बताइए कौन-सी बात तारीख़ के साथ सेव करनी है? जैसे बोलें: "याद रखना कल सुबह मीटिंग है"।'
+          : 'Sure Rajesh ji! Tell me what note you want me to store with today’s date.',
       }
     }
     const saved = saveMemoryNote(content)
     return {
       text: hi
-        ? `जी राजेश जी! मैंने आज ${saved.dateHi} (${saved.timeStr}) को यह बात याद रख ली है: ${saved.text}। जब भी आप भूलें, मुझसे पूछ लीजिएगा।`
-        : `Got it Rajesh ji! Saved with date ${saved.dateStr} (${saved.timeStr}): "${saved.text}". Ask me anytime if you forget!`,
+        ? `जी राजेश जी! मैंने आज ${saved.dateHi} (${saved.timeStr}) को यह बात याद रख ली है: ${saved.text}। जब भी जरूरत हो, पूछ लीजिएगा।`
+        : `Got it Rajesh ji! Saved with date ${saved.dateStr} (${saved.timeStr}): "${saved.text}". Ask me anytime you need it!`,
     }
   }
 
   return null
+}
+
+export function exportMemoriesJson() {
+  if (typeof window === 'undefined') return
+  const data = loadMemories()
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'rajesh-ai-dated-notes.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpenGames, onOpenResume } = {}) {
@@ -687,6 +746,17 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
     }
   }
 
+  // Recall specific saved dated memories matching the user's question before generic clock/date/fallback
+  const matchedNotes = findMatchingMemories(raw)
+  if (matchedNotes.length > 0) {
+    const summary = matchedNotes
+      .map((m) => (hi ? `${m.dateHi} (${m.timeStr}) को आपने बताया था: ${m.text}` : `On ${m.dateStr}, you saved: ${m.text}`))
+      .join('। ')
+    return {
+      text: summary,
+    }
+  }
+
   // Safe general math calculation
   const mathAns = trySafeMath(raw)
   if (mathAns) {
@@ -765,7 +835,15 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
   }
 }
 
-export async function askRajeshAI({ message, history = [], profile = {}, projects = [], onOpenGames, onOpenResume }) {
+export async function askRajeshAI({
+  message,
+  history = [],
+  profile = {},
+  projects = [],
+  onOpenGames,
+  onOpenResume,
+  forceRemember = false,
+}) {
   const clean = String(message || '').trim()
   const q = clean.toLowerCase()
   if (q === '🎮 play games' || q === 'download resume') {
@@ -773,7 +851,7 @@ export async function askRajeshAI({ message, history = [], profile = {}, project
   }
 
   // Always save / recall Rajesh's personal dated notes immediately with localStorage persistence
-  const memoryOutcome = handleMemoryIntent(clean)
+  const memoryOutcome = handleMemoryIntent(clean, { forceRemember })
   if (memoryOutcome) {
     return { ...memoryOutcome, mode: 'memory' }
   }
