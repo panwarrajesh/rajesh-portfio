@@ -49,28 +49,98 @@ export function pickBestVoice(voices, text) {
   if (!voices?.length) return null
   const wantsHindi = /[\u0900-\u097F]/.test(text)
 
-  const scoreVoice = (v) => {
-    const lang = (v.lang || '').toLowerCase()
-    const name = (v.name || '').toLowerCase()
-    let s = 0
-    if (wantsHindi) {
-      if (lang === 'hi-in' || lang.startsWith('hi')) s += 120
-      else if (lang === 'en-in') s += 40
-    } else {
-      if (lang === 'en-in') s += 120
-      else if (lang === 'en-us' || lang === 'en-gb' || lang.startsWith('en')) s += 85
-      if (lang.startsWith('hi')) s -= 120
+  const hiVoices = voices.filter((v) => (v.lang || '').toLowerCase().startsWith('hi'))
+  const enVoices = voices.filter((v) => (v.lang || '').toLowerCase().startsWith('en'))
+
+  if (wantsHindi) {
+    // Strictly select from Hindi (hi-IN) voices first so English voices never swallow Devanagari
+    if (hiVoices.length > 0) {
+      return [...hiVoices].sort((a, b) => {
+        const score = (v) => {
+          const lang = (v.lang || '').toLowerCase()
+          const name = (v.name || '').toLowerCase()
+          let s = lang === 'hi-in' ? 100 : 60
+          if (MALE_VOICE_HINTS.some((w) => name.includes(w))) s += 200
+          if (FEMALE_VOICE_HINTS.some((w) => name.includes(w))) s -= 120
+          if (name.includes('google') || name.includes('natural') || name.includes('neural')) s += 40
+          return s
+        }
+        return score(b) - score(a)
+      })[0]
     }
-    if (FEMALE_VOICE_HINTS.some((w) => name.includes(w))) s -= 240
-    if (MALE_VOICE_HINTS.some((w) => name.includes(w))) s += 240
-    if (name.includes('natural') || name.includes('google') || name.includes('neural')) s += 15
-    return s
+    // No hi-IN voice installed on system: fall back to Indian English voice (used with Hinglish transliteration)
+    const inEn = enVoices.filter((v) => (v.lang || '').toLowerCase() === 'en-in')
+    const pool = inEn.length ? inEn : enVoices.length ? enVoices : voices
+    return [...pool].sort((a, b) => (isLabeledMale(b) ? 1 : 0) - (isLabeledMale(a) ? 1 : 0))[0] || null
   }
 
-  return [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] || null
+  // English output: strictly prioritize Indian English (en-IN) first, then male preference within pool
+  const pool = enVoices.length ? enVoices : voices
+  return [...pool].sort((a, b) => {
+    const score = (v) => {
+      const lang = (v.lang || '').toLowerCase()
+      const name = (v.name || '').toLowerCase()
+      let s = 0
+      if (lang === 'en-in') s += 300
+      else if (lang === 'en-gb' || lang === 'en-us' || lang.startsWith('en')) s += 120
+      if (MALE_VOICE_HINTS.some((w) => name.includes(w))) s += 160
+      if (FEMALE_VOICE_HINTS.some((w) => name.includes(w))) s -= 140
+      if (name.includes('natural') || name.includes('google') || name.includes('neural')) s += 25
+      return s
+    }
+    return score(b) - score(a)
+  })[0] || null
 }
 
-function splitSpeechChunks(text, maxLen = 175) {
+const DEVA_CONS = {
+  क: 'k', ख: 'kh', ग: 'g', घ: 'gh', ङ: 'n',
+  च: 'ch', छ: 'chh', ज: 'j', झ: 'jh', ञ: 'n',
+  ट: 't', ठ: 'th', ड: 'd', ढ: 'dh', ण: 'n',
+  त: 't', थ: 'th', द: 'd', ध: 'dh', न: 'n',
+  प: 'p', फ: 'ph', ब: 'b', भ: 'bh', म: 'm',
+  य: 'y', र: 'r', ल: 'l', व: 'v', श: 'sh', ष: 'sh', स: 's', ह: 'h',
+  क़: 'q', ख़: 'kh', ग़: 'gh', ज़: 'z', ड़: 'r', ढ़: 'rh', फ़: 'f',
+}
+const DEVA_VOWEL = {
+  अ: 'a', आ: 'aa', इ: 'i', ई: 'ee', उ: 'u', ऊ: 'oo',
+  ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au', ऋ: 'ri',
+}
+const DEVA_MATRA = {
+  'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo',
+  'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ृ': 'ri',
+}
+
+export function devanagariToRoman(text) {
+  let out = ''
+  const chars = Array.from(String(text || ''))
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i]
+    if (DEVA_VOWEL[ch]) {
+      out += DEVA_VOWEL[ch]
+      continue
+    }
+    if (DEVA_CONS[ch]) {
+      const next = chars[i + 1]
+      out += DEVA_CONS[ch]
+      if (next === '्') {
+        i += 1
+      } else if (DEVA_MATRA[next]) {
+        out += DEVA_MATRA[next]
+        i += 1
+      } else if (next && next !== ' ' && next !== '।' && !/[.,!?]/.test(next)) {
+        out += 'a'
+      }
+      continue
+    }
+    if (ch === 'ं' || ch === 'ँ') out += 'n'
+    else if (ch === 'ः') out += 'h'
+    else if (ch === '।') out += '.'
+    else out += ch
+  }
+  return out
+}
+
+function splitSpeechChunks(text, maxLen = 140) {
   const parts = String(text || '')
     .split(/(?<=[।.!?])\s+/)
     .map((p) => p.trim())
@@ -139,23 +209,35 @@ export function speakRajeshText(rawText, { onStart, onEnd } = {}) {
         onEnd?.()
         return
       }
-      const chunk = chunks[index++]
-      const utter = new SpeechSynthesisUtterance(chunk)
+      const rawChunk = chunks[index++]
+      const voices = synth.getVoices?.() || []
+      const hasHindiText = /[\u0900-\u097F]/.test(rawChunk)
+      const hasHiVoice = voices.some((v) => (v.lang || '').toLowerCase().startsWith('hi'))
+
+      // If browser has no Hindi (hi-IN) TTS installed, transliterate cleanly so en-IN voice still speaks it
+      const speakChunk = hasHindiText && !hasHiVoice ? devanagariToRoman(rawChunk) : rawChunk
+      const utter = new SpeechSynthesisUtterance(speakChunk)
       retainedUtterances.push(utter)
 
-      const voices = synth.getVoices?.() || []
-      const chosen = pickBestVoice(voices, chunk)
+      const chosen = pickBestVoice(voices, rawChunk)
       if (chosen) {
         utter.voice = chosen
         utter.lang = chosen.lang
       } else {
-        utter.lang = /[\u0900-\u097F]/.test(chunk) ? 'hi-IN' : 'en-IN'
+        utter.lang = hasHindiText && hasHiVoice ? 'hi-IN' : 'en-IN'
       }
       utter.rate = 0.94
-      // Keep pitch slightly deeper on unlabeled voices without distorting Hindi syllables
       utter.pitch = chosen && isLabeledMale(chosen) ? 0.95 : 0.88
-      utter.onend = () => speakNext()
-      utter.onerror = () => speakNext()
+
+      let settled = false
+      const advance = () => {
+        if (settled) return
+        settled = true
+        setTimeout(speakNext, 40)
+      }
+      utter.onend = advance
+      utter.onerror = advance
+      synth.resume?.()
       synth.speak(utter)
     }
 
