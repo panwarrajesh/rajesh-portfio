@@ -17,26 +17,44 @@ import {
   Bookmark,
   Plus,
   Download,
+  Check,
+  RotateCcw,
+  Lock,
+  Unlock,
 } from 'lucide-react'
 import {
   VOICE_INTRO_STORAGE_KEY,
   askRajeshAI,
+  clearChatHistory,
+  clearPrivacyPin,
   deleteMemoryNote,
   exportMemoriesJson,
   getSavedRealVoiceUrl,
+  hasPrivacyPin,
+  loadChatHistory,
   loadMemories,
   playRealVoiceAudio,
+  saveChatHistory,
   saveMemoryNote,
+  setPrivacyPin,
   speakRajeshText,
   stopRajeshSpeech,
+  summarizeFinanceLedger,
+  toggleMemoryDone,
+  verifyPrivacyPin,
 } from '../utils/rajeshVoiceAI.js'
 
+const DEFAULT_WELCOME_MSG = {
+  role: 'bot',
+  text: `Namaste! Main aapka Personal Life Memory Assistant & dost hoon. Bolein "Main Rajesh hoon" — aapki zindagi, family, hisab, timeline aur adhoore kaam sab yahan surakshit rahenge!`,
+}
+
 const SUGGESTIONS = [
-  'Rajesh kaun hai?',
-  'Who is Rajesh?',
-  'Meri notes dikhao',
-  'Show 5 projects',
-  'Hire / Contact Rajesh',
+  'Main Rajesh hoon',
+  'Mere adhoore kaam',
+  'Mera hisab',
+  'Meri timeline',
+  'Aaj ka summary',
   '🎮 PLAY GAMES',
 ]
 
@@ -54,7 +72,12 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   const [showMemories, setShowMemories] = useState(false)
   const [rememberMode, setRememberMode] = useState(false)
   const [memories, setMemories] = useState(loadMemories)
+  const [memoryTab, setMemoryTab] = useState('all') // 'all' | 'pending' | 'finance' | 'timeline'
+  const [pinProtected, setPinProtected] = useState(hasPrivacyPin)
+  const [pinUnlocked, setPinUnlocked] = useState(() => !hasPrivacyPin())
+  const [pinInput, setPinInput] = useState('')
   const [newMemoryText, setNewMemoryText] = useState('')
+  const [memoryError, setMemoryError] = useState('')
   const [recordingIntro, setRecordingIntro] = useState(false)
   const [savedVoiceUrl, setSavedVoiceUrl] = useState(getSavedRealVoiceUrl)
   const [voiceStatus, setVoiceStatus] = useState('')
@@ -64,12 +87,14 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
     continuousRef.current = continuousTalk
   }, [continuousTalk])
 
-  const [msgs, setMsgs] = useState([
-    {
-      role: 'bot',
-      text: `Namaste! Mujhe Rajesh Panwar ji (Badli, Palwal, Haryana) ne banaya hai. English ya Hindi mein bolein — main usi bhasha mein bol kar jawab dunga!`,
-    },
-  ])
+  const [msgs, setMsgs] = useState(() => {
+    const saved = loadChatHistory()
+    return saved.length > 0 ? saved : [DEFAULT_WELCOME_MSG]
+  })
+
+  useEffect(() => {
+    saveChatHistory(msgs)
+  }, [msgs])
 
   const endRef = useRef(null)
   const recognitionRef = useRef(null)
@@ -153,6 +178,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
       onOpenGames,
       onOpenResume,
       forceRemember: rememberMode,
+      isPersonalUnlocked: pinUnlocked,
     })
     if (res.mode === 'gemini') setAiMode('gemini')
 
@@ -393,85 +419,280 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
           </div>
 
           {showMemories && (
-            <div className="px-3.5 py-2.5 border-b border-paper-200 dark:border-white/10 bg-amber-500/10 space-y-2 shrink-0 max-h-48 overflow-y-auto">
+            <div className="px-3.5 py-2.5 border-b border-paper-200 dark:border-white/10 bg-amber-500/10 space-y-2 shrink-0 max-h-56 overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10.5px] font-semibold text-amber-500 dark:text-amber-300">
-                  Rajesh Dated Notes (No DB)
+                  Rajesh Life Memory ({memories.length}/300)
                 </span>
-                {memories.length > 0 && (
-                  <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
+                  {pinProtected && (
                     <button
                       type="button"
-                      onClick={exportMemoriesJson}
-                      title="Download notes backup JSON"
-                      className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-400 hover:underline"
+                      onClick={() => {
+                        if (pinUnlocked) {
+                          setPinUnlocked(false)
+                        }
+                      }}
+                      title={pinUnlocked ? 'Tap to Lock private notes' : 'Locked with PIN'}
+                      className="inline-flex items-center gap-1 font-mono text-[10px] text-violet-400 hover:underline"
                     >
-                      <Download size={10} /> Backup
+                      {pinUnlocked ? <Unlock size={10} /> : <Lock size={10} />}
+                      <span>{pinUnlocked ? 'Lock' : 'Locked'}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => send('Meri yaad ki hui baatein bata')}
-                      className="font-mono text-[10px] text-sky-400 hover:underline"
-                    >
-                      Hear All 🔊
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (!newMemoryText.trim()) return
-                  saveMemoryNote(newMemoryText.trim())
-                  setNewMemoryText('')
-                }}
-                className="flex items-center gap-1.5"
-              >
-                <input
-                  type="text"
-                  value={newMemoryText}
-                  onChange={(e) => setNewMemoryText(e.target.value)}
-                  placeholder="Yaad rakhne ke liye note likhein..."
-                  className="flex-1 min-w-0 h-7 px-2 rounded-lg border border-paper-200 dark:border-white/15 bg-white/80 dark:bg-[#050814]/80 text-[11px] text-ink-900 dark:text-paper-50"
-                />
-                <button
-                  type="submit"
-                  aria-label="Save note"
-                  className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0"
-                >
-                  <Plus size={12} />
-                </button>
-              </form>
-
-              {memories.length === 0 ? (
-                <p className="font-mono text-[10px] text-ink-400">
-                  Bolein &quot;Yaad rakhna ...&quot; ya upar likhein — date ke saath save ho jayega!
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {memories.map((m) => (
-                    <div
-                      key={m.id}
-                      className="flex items-start justify-between gap-2 rounded-lg bg-white/70 dark:bg-[#050814]/70 border border-paper-200 dark:border-white/10 px-2.5 py-1.5 text-[11px]"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-mono text-[9.5px] text-amber-500 dark:text-amber-300">
-                          {m.dateStr} · {m.timeStr}
-                        </div>
-                        <div className="text-ink-800 dark:text-slate-200 break-words">{m.text}</div>
-                      </div>
+                  )}
+                  {pinUnlocked && memories.length > 0 && (
+                    <>
                       <button
                         type="button"
-                        onClick={() => deleteMemoryNote(m.id)}
-                        aria-label="Delete note"
-                        className="text-rose-400 hover:text-rose-300 p-0.5 shrink-0"
+                        onClick={exportMemoriesJson}
+                        title="Download notes backup JSON"
+                        className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-400 hover:underline"
                       >
-                        <Trash2 size={11} />
+                        <Download size={10} /> Backup
                       </button>
-                    </div>
-                  ))}
+                      <button
+                        type="button"
+                        onClick={() => send('Meri yaad ki hui baatein bata')}
+                        className="font-mono text-[10px] text-sky-400 hover:underline"
+                      >
+                        Hear All 🔊
+                      </button>
+                    </>
+                  )}
                 </div>
+              </div>
+
+              {pinProtected && !pinUnlocked ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (verifyPrivacyPin(pinInput)) {
+                      setPinUnlocked(true)
+                      setPinInput('')
+                      setMemoryError('')
+                    } else {
+                      setMemoryError('Galat PIN — dobara koshish karein.')
+                    }
+                  }}
+                  className="space-y-1.5"
+                >
+                  <p className="font-mono text-[10px] text-ink-500 dark:text-slate-300">
+                    Privacy Lock ON hai. Apne private/hisab records dekhne ke liye PIN dalein:
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="password"
+                      value={pinInput}
+                      onChange={(e) => setPinInput(e.target.value)}
+                      placeholder="PIN dalein..."
+                      className="flex-1 min-w-0 h-7 px-2 rounded-lg border border-paper-200 dark:border-white/15 bg-white/80 dark:bg-[#050814]/80 text-[11px] text-ink-900 dark:text-paper-50"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2.5 h-7 rounded-lg bg-violet-500 text-white font-mono text-[10px]"
+                    >
+                      Unlock
+                    </button>
+                  </div>
+                  {memoryError && <p className="font-mono text-[10px] text-rose-400">{memoryError}</p>}
+                </form>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-1 flex-wrap">
+                    <div className="flex items-center gap-1">
+                      {[
+                        ['all', 'All'],
+                        ['pending', 'Pending'],
+                        ['finance', 'Hisab ₹'],
+                        ['timeline', 'Timeline'],
+                      ].map(([k, label]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setMemoryTab(k)}
+                          className={`px-1.5 py-0.5 rounded font-mono text-[9.5px] border transition-colors ${
+                            memoryTab === k
+                              ? 'border-amber-400 bg-amber-500/20 text-amber-400'
+                              : 'border-paper-200 dark:border-white/10 text-ink-400'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {!pinProtected ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          const res = setPrivacyPin(pinInput)
+                          if (!res.ok) {
+                            setMemoryError(res.errorReason)
+                            return
+                          }
+                          setPinProtected(true)
+                          setPinUnlocked(true)
+                          setPinInput('')
+                          setMemoryError('')
+                        }}
+                        className="flex items-center gap-1"
+                      >
+                        <input
+                          type="password"
+                          value={pinInput}
+                          onChange={(e) => setPinInput(e.target.value)}
+                          placeholder="4+ digit PIN"
+                          className="w-20 h-6 px-1.5 rounded border border-paper-200 dark:border-white/15 bg-white/70 dark:bg-[#050814]/70 font-mono text-[9.5px] text-ink-900 dark:text-paper-50"
+                        />
+                        <button
+                          type="submit"
+                          title="Private notes par PIN lagayein"
+                          className="px-1.5 h-6 rounded bg-violet-500/20 border border-violet-400/40 font-mono text-[9.5px] text-violet-300"
+                        >
+                          Set PIN
+                        </button>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearPrivacyPin()
+                          setPinProtected(false)
+                          setPinUnlocked(true)
+                        }}
+                        className="font-mono text-[9.5px] text-rose-400 hover:underline"
+                      >
+                        Remove PIN
+                      </button>
+                    )}
+                  </div>
+
+                  {memoryTab === 'finance' && (() => {
+                    const { sums, unverifiedCount } = summarizeFinanceLedger(memories)
+                    return (
+                      <div className="rounded-lg bg-emerald-500/10 border border-emerald-400/30 px-2.5 py-1.5 font-mono text-[9.5px] text-emerald-300 space-y-0.5">
+                        <div className="flex flex-wrap gap-2">
+                          <span>Lena: ₹{sums.receivable}</span>
+                          <span>Dena: ₹{sums.payable}</span>
+                          <span>EMI: ₹{sums.emi}</span>
+                          <span>Kharch: ₹{sums.expense}</span>
+                          <span>Kamai: ₹{sums.income}</span>
+                        </div>
+                        {unverifiedCount > 0 && (
+                          <div className="text-[9px] text-amber-300">
+                            {unverifiedCount} record bina ₹ rakam ke alag rakhe hain (bina proof nahi jode).
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })()}
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (!newMemoryText.trim()) return
+                      const saved = saveMemoryNote(newMemoryText.trim())
+                      if (saved && !saved.ok) {
+                        setMemoryError(saved.errorReason || 'Memory save nahi ho payi.')
+                        return
+                      }
+                      setMemoryError('')
+                      setNewMemoryText('')
+                    }}
+                    className="flex items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={newMemoryText}
+                      onChange={(e) => setNewMemoryText(e.target.value)}
+                      placeholder="Yaad rakhne ke liye baat, hisab (₹) ya plan likhein..."
+                      className="flex-1 min-w-0 h-7 px-2 rounded-lg border border-paper-200 dark:border-white/15 bg-white/80 dark:bg-[#050814]/80 text-[11px] text-ink-900 dark:text-paper-50"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Save note"
+                      className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0"
+                    >
+                      <Plus size={12} />
+                    </button>
+                  </form>
+
+                  {memoryError && <p className="font-mono text-[10px] text-rose-400">{memoryError}</p>}
+
+                  {(() => {
+                    const base = memoryTab === 'timeline' ? [...memories].reverse() : memories
+                    const shown =
+                      memoryTab === 'pending'
+                        ? base.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal' || m.category === 'finance'))
+                        : memoryTab === 'finance'
+                          ? base.filter((m) => m.category === 'finance')
+                          : base
+
+                    if (!shown.length) {
+                      return (
+                        <p className="font-mono text-[10px] text-ink-400">
+                          Is view mein abhi koi entry nahi hai — bol kar ya likh kar add karein!
+                        </p>
+                      )
+                    }
+                    return (
+                      <div className="space-y-1.5">
+                        {shown.map((m) => (
+                          <div
+                            key={m.id}
+                            className="flex items-start justify-between gap-2 rounded-lg bg-white/70 dark:bg-[#050814]/70 border border-paper-200 dark:border-white/10 px-2.5 py-1.5 text-[11px]"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleMemoryDone(m.id)}
+                              title={m.done ? 'Mark as pending' : 'Mark as completed/settled'}
+                              aria-label={m.done ? 'Mark as pending' : 'Mark as completed'}
+                              className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                                m.done
+                                  ? 'bg-emerald-500 border-emerald-500 text-white'
+                                  : 'border-amber-400/50 text-transparent hover:border-amber-400'
+                              }`}
+                            >
+                              <Check size={10} />
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 font-mono text-[9.5px] text-amber-500 dark:text-amber-300 flex-wrap">
+                                <span>{m.dateStr} · {m.timeStr}</span>
+                                {m.category && (
+                                  <span className="px-1 rounded bg-amber-500/15 text-[8.5px] uppercase">
+                                    {m.category}
+                                  </span>
+                                )}
+                                {typeof m.amount === 'number' && (
+                                  <span className="px-1 rounded bg-emerald-500/15 text-emerald-400 text-[8.5px]">
+                                    ₹{m.amount}
+                                  </span>
+                                )}
+                              </div>
+                              <div
+                                className={`break-words ${
+                                  m.done
+                                    ? 'line-through text-ink-400 dark:text-slate-500'
+                                    : 'text-ink-800 dark:text-slate-200'
+                                }`}
+                              >
+                                {m.text}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => deleteMemoryNote(m.id)}
+                              aria-label="Delete note"
+                              className="text-rose-400 hover:text-rose-300 p-0.5 shrink-0"
+                            >
+                              <Trash2 size={11} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  })()}
+                </>
               )}
             </div>
           )}
@@ -584,7 +805,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
             <div ref={endRef} />
           </div>
 
-          <div className="px-3 pb-2 flex flex-wrap gap-1 shrink-0">
+          <div className="px-3 pb-2 flex flex-wrap items-center gap-1 shrink-0">
             {SUGGESTIONS.map((s) => (
               <button
                 key={s}
@@ -595,6 +816,19 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                 {s}
               </button>
             ))}
+            {msgs.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearChatHistory()
+                  setMsgs([DEFAULT_WELCOME_MSG])
+                }}
+                title="Clear chat display (keeps your saved Memories)"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-paper-200 dark:border-white/10 text-ink-400 hover:text-rose-400 font-mono text-[10px]"
+              >
+                <RotateCcw size={9} /> Reset
+              </button>
+            )}
           </div>
 
           <form

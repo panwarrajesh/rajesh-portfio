@@ -6,6 +6,15 @@
 
 export const VOICE_INTRO_STORAGE_KEY = 'rp-rajesh-voice-intro-v1'
 export const MEMORY_STORAGE_KEY = 'rp-rajesh-personal-memories-v1'
+export const CHAT_HISTORY_STORAGE_KEY = 'rp-rajesh-chat-history-v1'
+export const PRIVACY_PIN_STORAGE_KEY = 'rp-rajesh-privacy-pin-v1'
+
+export const RAJESH_PERSONAL_PROFILE = {
+  name: 'Rajesh Panwar',
+  hometown: 'Badli, Palwal, Haryana, India',
+  learningFocus: 'Frontend & Backend Development (React, Angular, Node.js, PHP)',
+  goal: 'Apne career, projects aur future ko behtar banana',
+}
 
 let activeAudioPlayer = null
 let activeSessionId = 0
@@ -23,7 +32,7 @@ export function cleanForSpeech(text) {
 export function isHindiPrompt(text) {
   const raw = String(text || '')
   if (/[\u0900-\u097F]/.test(raw)) return true
-  return /\b(kaun|kon|kya|kaise|kahan|kab|batao|btao|bata|bolo|bolna|bol|bhai|yaar|mera|meri|mere|naam|kaam|chahiye|chaiye|sakta|sakte|skta|karo|karna|baare|bare|hindi|namaste|shukriya|dhanyavaad|hai|hoon|hain|ho|tha|thi|the|batana|btana|samjhao|karta|karte|karti|milga|milega|gaon|palwal|haryana|badli|kisne|banaya|yaad|rakhna|bhool|bhul|maine|tujhe|tumhe|mujhe|baat|kal|aaj|subah|shaam|baje)\b/i.test(
+  return /\b(kaun|kon|kya|kaise|kaisa|kahan|kab|batao|btao|bata|bolo|bolna|bol|bhai|yaar|dost|mera|meri|mere|naam|kaam|chahiye|chaiye|sakta|sakte|skta|karo|karna|baare|bare|hindi|hinglish|namaste|shukriya|dhanyavaad|hai|hoon|hu|hain|ho|tha|thi|the|batana|btana|samjhao|samjha|karta|karte|karti|milga|milega|gaon|palwal|haryana|badli|kisne|banaya|yaad|rakhna|bhool|bhul|maine|tujhe|tumhe|mujhe|baat|kal|aaj|subah|shaam|baje|sapna|lakshya|yojana|adhoora|adhoore|pasand|napasand|madad|seekh|padhai|example|matlab|galat|sahi)\b/i.test(
     raw
   )
 }
@@ -362,6 +371,181 @@ function trySafeMath(text) {
   return `${a} ${op === 'x' ? '×' : op} ${b} = ${res}`
 }
 
+export function loadChatHistory() {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(CHAT_HISTORY_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function saveChatHistory(msgs) {
+  if (typeof window === 'undefined') return { ok: false, errorReason: 'Browser storage unavailable' }
+  try {
+    const serializable = (Array.isArray(msgs) ? msgs : [])
+      .slice(-16)
+      .filter((m) => m && m.text)
+      .map((m) => ({ role: m.role === 'user' ? 'user' : 'bot', text: String(m.text) }))
+    window.localStorage.setItem(CHAT_HISTORY_STORAGE_KEY, JSON.stringify(serializable))
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, errorReason: err?.message || 'Storage full' }
+  }
+}
+
+export function clearChatHistory() {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(CHAT_HISTORY_STORAGE_KEY)
+  } catch {}
+}
+
+export function hasPrivacyPin() {
+  if (typeof window === 'undefined') return false
+  try {
+    return Boolean(window.localStorage.getItem(PRIVACY_PIN_STORAGE_KEY))
+  } catch {
+    return false
+  }
+}
+
+export function setPrivacyPin(pin) {
+  const clean = String(pin || '').trim()
+  if (clean.length < 4) return { ok: false, errorReason: 'Kam se kam 4 digits ka PIN rakhein.' }
+  if (typeof window === 'undefined') return { ok: false, errorReason: 'Browser storage unavailable.' }
+  try {
+    window.localStorage.setItem(PRIVACY_PIN_STORAGE_KEY, clean)
+    return { ok: true }
+  } catch {
+    return { ok: false, errorReason: 'PIN save nahi ho paya (storage blocked).' }
+  }
+}
+
+export function verifyPrivacyPin(pin) {
+  if (typeof window === 'undefined') return false
+  try {
+    const saved = window.localStorage.getItem(PRIVACY_PIN_STORAGE_KEY)
+    return !saved || String(pin || '').trim() === saved
+  } catch {
+    return false
+  }
+}
+
+export function clearPrivacyPin() {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(PRIVACY_PIN_STORAGE_KEY)
+  } catch {}
+}
+
+export function parseFinanceDetails(text) {
+  const raw = String(text || '')
+  const s = raw.toLowerCase()
+
+  const amountMatch =
+    raw.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)/i) ||
+    raw.match(/([\d,]+(?:\.\d+)?)\s*(?:rupaye|rupee|rupees|rs\.?|₹|\/-)/i) ||
+    raw.match(
+      /(?<!\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s+)\b([\d,]+(?:\.\d+)?)\b(?!\s*(?:baje|am|pm|tarikh|tareekh|saal|year|th|st|nd|rd|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i
+    )
+  let amount = null
+  if (amountMatch) {
+    const numStr = (amountMatch[1] || amountMatch[2] || '').replace(/,/g, '')
+    const parsed = parseFloat(numStr)
+    if (Number.isFinite(parsed) && parsed > 0) amount = parsed
+  }
+
+  let financeType = 'general'
+  if (/\b(emi|installment|kist|किस्त)\b/i.test(s)) financeType = 'emi'
+  else if (/\b(lena|lene|udhar diya|udhaar diya|bakaya|लेना|लेने)\b/i.test(s)) financeType = 'receivable'
+  else if (/\b(dena|dene|udhar liya|udhaar liya|loan|karz|देना|देने|कर्ज़)\b/i.test(s)) financeType = 'payable'
+  else if (/\b(mil gaye|wapas mile|received|मिल गए)\b/i.test(s)) financeType = 'received'
+  else if (/\b(de diye|chukaya|bhara|paid|दे दिए|चुकाया)\b/i.test(s)) financeType = 'paid'
+  else if (/\b(salary|kamai|income|aayi|कमाई|आमदनी|सैलरी)\b/i.test(s)) financeType = 'income'
+  else if (/\b(bachat|saving|saved|बचत)\b/i.test(s)) financeType = 'saving'
+  else if (/\b(kharch|kharcha|expense|spent|खर्च)\b/i.test(s)) financeType = 'expense'
+
+  return { amount, financeType }
+}
+
+export function detectMemoryCategory(text) {
+  const s = String(text || '').toLowerCase()
+  if (
+    /\b(paise|paisa|rupee|rupaye|rs|emi|loan|udhar|udhaar|kharch|kharcha|expense|kamai|income|salary|bachat|saving|hisab|bakaya|lena hai|lene hain|dena hai|dene hain|kist)\b|₹|पैस|रुपय|हिसाब|खर्च|कमाई|बचत|किस्त|लोन|उधार/.test(
+      s
+    )
+  ) {
+    return 'finance'
+  }
+  if (
+    /\b(parivar|family|rishte|mummy|papa|maa|baap|bhai|behen|sister|brother|wife|biwi|beta|beti|chacha|mama|dada|dadi)\b|परिवार|रिश्ते|मम्मी|पापा|भाई|बहन/.test(
+      s
+    )
+  ) {
+    return 'family'
+  }
+  if (/\b(mera dost|meri dost|dost|friend|mitra)\b|दोस्त|मित्र/.test(s)) {
+    return 'friends'
+  }
+  if (/\b(padhai|exam|pariksha|college|university|course|study|test|result|semester|bca)\b|पढ़ाई|परीक्षा|एग्जाम/.test(s)) {
+    return 'study'
+  }
+  if (
+    /\b(pareshani|problem|stress|tension|health|tabiyat|bimari|anubhav|experience|incident|ghatna)\b|परेशानी|तबीयत|अनुभव|घटना/.test(
+      s
+    )
+  ) {
+    return 'experience'
+  }
+  if (
+    /\b(goal|sapna|target|aim|future|career|banna|banunga|seekhna|learning|improve|shuru kiya)\b|सपना|लक्ष्य|करियर|बनना|सीख|शुरू किया/.test(
+      s
+    )
+  ) {
+    return 'goal'
+  }
+  if (
+    /\b(kaam|task|plan|yojana|adhoora|adhoore|pending|todo|karna hai|jaana hai|kal|aaj|subah|shaam|meeting|baje)\b|अधूरा|काम|योजना|प्लान|करना है/.test(
+      s
+    )
+  ) {
+    return 'task'
+  }
+  if (/\b(naukri|job|office|company|client|business|project|work)\b|नौकरी|ऑफिस|बिजनेस|प्रोजेक्ट/.test(s)) {
+    return 'work'
+  }
+  if (/\b(pasand|napasand|like|dislike|love|hate|favourite|favorite|interest|ruchi)\b|पसंद|नापसंद|रुचि/.test(s)) {
+    return 'preference'
+  }
+  return 'personal'
+}
+
+function findPotentialConflict(cleanText, existingNotes) {
+  const s = cleanText.toLowerCase()
+  const tokens = s
+    .replace(/[?!.,।]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
+  if (!tokens.length) return null
+
+  const polarityNeg = /\b(nahi|nhi|napasand|dislike|hate|chhod|cancel|band|skip)\b|नहीं|नापसंद/.test(s)
+  for (const note of existingNotes) {
+    const nt = String(note.text || '').toLowerCase()
+    if (nt === s) continue
+    const shared = tokens.filter((t) => nt.includes(t))
+    if (shared.length >= 2) {
+      const oldNeg = /\b(nahi|nhi|napasand|dislike|hate|chhod|cancel|band|skip)\b|नहीं|नापसंद/.test(nt)
+      if (oldNeg !== polarityNeg || note.category === 'goal' || note.category === 'preference') {
+        return note
+      }
+    }
+  }
+  return null
+}
+
 export function loadMemories() {
   if (typeof window === 'undefined') return []
   try {
@@ -373,27 +557,69 @@ export function loadMemories() {
   }
 }
 
-export function saveMemoryNote(rawText) {
+export function saveMemoryNote(rawText, explicitCategory = null) {
   const clean = String(rawText || '').trim()
   if (!clean) return null
+
+  const existing = loadMemories()
+  const duplicate = existing.find((m) => String(m.text || '').toLowerCase() === clean.toLowerCase())
+  if (duplicate) {
+    return { ...duplicate, ok: true, alreadySaved: true }
+  }
+
   const now = new Date()
+  const category = explicitCategory || detectMemoryCategory(clean)
+  const financeMeta = category === 'finance' ? parseFinanceDetails(clean) : {}
+  const previousConflict = findPotentialConflict(clean, existing)
   const entry = {
     id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
     text: clean,
+    category,
+    ...(category === 'finance'
+      ? { amount: financeMeta.amount, financeType: financeMeta.financeType }
+      : {}),
+    done: false,
     dateStr: now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
     dateHi: now.toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
     timeStr: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
     iso: now.toISOString(),
   }
-  const existing = loadMemories()
-  const updated = [entry, ...existing].slice(0, 60)
+
+  const updated = [entry, ...existing].slice(0, 300)
+  if (typeof window !== 'undefined') {
+    try {
+      if (!window.localStorage) {
+        return {
+          ok: false,
+          attemptedText: clean,
+          errorReason: 'Browser localStorage uplabdh nahi hai (private mode ho sakta hai).',
+        }
+      }
+      window.localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(updated))
+      window.dispatchEvent(new CustomEvent('rajesh-memory-updated'))
+    } catch (err) {
+      return {
+        ok: false,
+        attemptedText: clean,
+        errorReason:
+          err?.name === 'QuotaExceededError'
+            ? 'Browser Memory full ho chuki hai — kuch purane notes delete karein ya Backup download karein.'
+            : 'Browser storage block hai — isliye yeh baat save nahi ho payi.',
+      }
+    }
+  }
+  return { ...entry, ok: true, previousConflict, capReached: existing.length >= 300 }
+}
+
+export function toggleMemoryDone(id) {
+  const updated = loadMemories().map((m) => (m.id === id ? { ...m, done: !m.done } : m))
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(updated))
       window.dispatchEvent(new CustomEvent('rajesh-memory-updated'))
     } catch {}
   }
-  return entry
+  return updated
 }
 
 export function deleteMemoryNote(id) {
@@ -431,9 +657,10 @@ const STOP_WORDS = new Set([
   'kya', 'hai', 'hain', 'kab', 'tha', 'thi', 'the', 'mera', 'meri', 'mere',
   'maine', 'kaun', 'kahan', 'kaise', 'bataya', 'btaya', 'bola', 'likha', 'save',
   'baje', 'kitne', 'rehta', 'rehti', 'jaana', 'jana', 'din', 'date', 'time',
+  'yaad', 'tumhe', 'tujhe', 'baare', 'bare', 'mein', 'me', 'koi', 'purani',
   'what', 'when', 'where', 'who', 'how', 'tell', 'did', 'about', 'with', 'this',
-  'that', 'from', 'have', 'was', 'were', 'for', 'and', 'the', 'you', 'your',
-  'क्या', 'है', 'कब', 'था', 'थी', 'मेरा', 'मेरी', 'मैंने', 'बताया', 'बोला',
+  'that', 'from', 'have', 'was', 'were', 'for', 'and', 'the', 'you', 'your', 'remember',
+  'क्या', 'है', 'कब', 'था', 'थी', 'मेरा', 'मेरी', 'मैंने', 'बताया', 'बोला', 'याद', 'तुम्हें', 'बारे',
 ])
 
 export function findMatchingMemories(query) {
@@ -463,65 +690,330 @@ export function findMatchingMemories(query) {
   return scored.slice(0, 3).map((x) => x.note)
 }
 
-export function handleMemoryIntent(raw, { forceRemember = false } = {}) {
+export function summarizeFinanceLedger(notes = loadMemories()) {
+  const fin = notes.filter((m) => m.category === 'finance')
+  const sums = { receivable: 0, payable: 0, emi: 0, expense: 0, income: 0, saving: 0 }
+  let unverifiedCount = 0
+
+  for (const item of fin) {
+    if (typeof item.amount !== 'number' || !Number.isFinite(item.amount)) {
+      unverifiedCount += 1
+      continue
+    }
+    if (item.done && (item.financeType === 'receivable' || item.financeType === 'payable' || item.financeType === 'emi')) {
+      continue
+    }
+    if (item.financeType in sums) {
+      sums[item.financeType] += item.amount
+    }
+  }
+  return { entries: fin, sums, unverifiedCount }
+}
+
+export function buildConversationRecap(notes = loadMemories(), hi = true) {
+  const todayStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  const todayNotes = notes.filter((m) => m.dateStr === todayStr)
+  const pending = notes.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal' || m.category === 'finance'))
+  const latest = todayNotes[0] || notes[0]
+
+  if (!notes.length) {
+    return hi
+      ? 'राजेश, आज अभी तक कोई नई निजी जानकारी या अधूरा काम Memory में सेव नहीं हुआ है।'
+      : 'Rajesh, no new personal notes or pending tasks have been saved in Memory yet today.'
+  }
+
+  return hi
+    ? [
+        `आज का सारांश (${todayStr}):`,
+        `1. आज नई बात: ${todayNotes.length ? todayNotes.slice(0, 2).map((n) => n.text).join('; ') : 'आज अभी कोई नई एंट्री नहीं'}`,
+        `2. ज़रूरी जानकारी (${latest.category || 'personal'}): ${latest.text}`,
+        `3. अधूरा काम: ${pending.length ? pending.slice(0, 2).map((n) => n.text).join('; ') : 'कोई पेंडिंग काम नहीं'}`,
+        `4. याद रखने योग्य कुल रिकॉर्ड: ${notes.length} बातें Memory में सुरक्षित हैं।`,
+      ].join('\n')
+    : [
+        `Today Recap (${todayStr}):`,
+        `1. New today: ${todayNotes.length ? todayNotes.slice(0, 2).map((n) => n.text).join('; ') : 'None yet'}`,
+        `2. Key info (${latest.category || 'personal'}): ${latest.text}`,
+        `3. Pending work: ${pending.length ? pending.slice(0, 2).map((n) => n.text).join('; ') : 'None'}`,
+        `4. Worth remembering: ${notes.length} life record(s) stored in Memory.`,
+      ].join('\n')
+}
+
+function formatSavedConfirmation(saved, hi, existingNotes = loadMemories()) {
+  if (!saved?.ok) {
+    const failedText = saved?.attemptedText ? `"${saved.attemptedText}"` : 'यह बात'
+    return hi
+      ? `राजेश, मैं झूठ नहीं बोलूँगा — यह बात Memory में सेव नहीं हो पाई: ${failedText}। कारण: ${saved?.errorReason || 'Storage उपलब्ध नहीं है'}।`
+      : `Rajesh, I will not falsely claim it saved — "${saved?.attemptedText || 'this note'}" could not be stored. Reason: ${saved?.errorReason || 'Storage unavailable'}.`
+  }
+
+  if (saved.alreadySaved) {
+    return hi
+      ? `राजेश, मैंने समझा: "${saved.text}"। यह पहले से ही ${saved.dateHi} की Memory (${saved.category}) में सुरक्षित है।`
+      : `Rajesh, I understood: "${saved.text}". This is already stored in your Memory from ${saved.dateStr}.`
+  }
+
+  const conflictLine = saved.previousConflict
+    ? hi
+      ? ` तुलना: पहले (${saved.previousConflict.dateHi}) आपने कहा था "${saved.previousConflict.text}" — नया रिकॉर्ड जोड़कर अपडेट कर दिया है।`
+      : ` Comparison: earlier (${saved.previousConflict.dateStr}) you said "${saved.previousConflict.text}" — updated with your latest info.`
+    : ''
+
+  const missingAmountLine =
+    saved.category === 'finance' && saved.amount == null
+      ? hi
+        ? ' (जानकारी अधूरी लगी: कृपया सही रकम ₹ में बता दें ताकि बिना अंदाज़ के पक्का हिसाब जुड़ सके!)'
+        : ' (Incomplete detail: please tell me the exact ₹ amount so your ledger stays accurate without guessing!)'
+      : ''
+
+  const capLine = saved.capReached
+    ? hi
+      ? ' ध्यान दें: Browser Memory की 300 नोट्स की सीमा पूरी हो गई है — कृपया Backup डाउनलोड करें।'
+      : ' Note: Browser Memory reached its 300-note limit — please download a JSON backup.'
+    : ''
+
+  const pending = existingNotes.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal')).slice(0, 1)
+  const pendingHint = pending.length ? pending[0].text : 'कोई नहीं'
+
+  return hi
+    ? `राजेश, मैंने समझा (${saved.category}): "${saved.text}" — और इसे आज ${saved.dateHi} (${saved.timeStr}) की Memory में सेव कर लिया है।${conflictLine}${missingAmountLine}${capLine}\nसारांश: नई बात सेव हुई | ज़रूरी (${saved.category}) | अधूरा काम: ${pendingHint} | भविष्य के लिए याद रखा गया।`
+    : `Rajesh, understood (${saved.category}): "${saved.text}" — saved to Memory on ${saved.dateStr} (${saved.timeStr}).${conflictLine}${missingAmountLine}${capLine}`
+}
+
+export function handleMemoryIntent(raw, { forceRemember = false, isPersonalUnlocked = !hasPrivacyPin() } = {}) {
   const hi = isHindiPrompt(raw)
+  const cleanRaw = String(raw || '').trim()
+
+  const isPrivateCommand =
+    forceRemember ||
+    /\b(main|mai|me)\s+rajesh\b|\brajesh\s+(hoon|hu)\b|मैं राजेश/i.test(cleanRaw) ||
+    /\b(hisab|udhar|udhaar|emi|loan|paise lene|paise dene|kamai|kharch|bachat|timeline|adhoore kaam|pending|mera plan|meri yojana|kya bataya|meri baatein|my notes|my memories|summary|saaransh|recap|yaad rakhna|store kar|save kar|likh le|note kar|remember that)\b|याद रखना|हिसाब|उधार|अधूरा|सारांश|टाइमलाइन/i.test(
+      cleanRaw
+    )
+
+  if (hasPrivacyPin() && !isPersonalUnlocked && isPrivateCommand) {
+    return {
+      text: hi
+        ? 'राजेश, आपकी निजी Memory लॉक (PIN से सुरक्षित) है ताकि कोई दूसरा व्यक्ति आपकी व्यक्तिगत या आर्थिक बातें न देख सके। कृपया ऊपर Bookmark आइकन में PIN डालकर अनलॉक करें।'
+        : 'Rajesh, your Personal Memory is locked with a Privacy PIN to protect your private & financial records. Please unlock it in the Bookmark drawer first.',
+    }
+  }
 
   if (forceRemember) {
-    const content = extractMemoryContent(raw) || String(raw || '').trim()
+    const content = extractMemoryContent(cleanRaw) || cleanRaw
     if (content.length >= 2) {
       const saved = saveMemoryNote(content)
+      return { text: formatSavedConfirmation(saved, hi) }
+    }
+  }
+
+  const isPureQuestion =
+    cleanRaw.endsWith('?') ||
+    /^(kya|kaun|kon|kab|kahan|kaise|kitne|kyon|kyu|kis|kisko|kisse|what|when|where|who|how|why|did|do|can|should|is|are)\b/i.test(
+      cleanRaw
+    )
+
+  // Summary / Conversation Recap request (Rule #9)
+  if (/\b(aaj ka summary|aaj ka saaransh|conversation summary|today recap|recap batao|saaransh batao)\b/i.test(cleanRaw) || /आज का सारांश/.test(cleanRaw)) {
+    return { text: buildConversationRecap(loadMemories(), hi) }
+  }
+
+  // Life Timeline recall (Rule #6)
+  if (/\b(timeline|kab shuru kiya|jeevan ki ghatna|life events|history dikhao)\b/i.test(cleanRaw) || /टाइमलाइन|कब शुरू किया|जीवन की घटना/.test(cleanRaw)) {
+    const chrono = [...loadMemories()].reverse()
+    if (!chrono.length) {
       return {
         text: hi
-          ? `जी राजेश जी! मैंने आज ${saved.dateHi} (${saved.timeStr}) को यह बात सेव कर ली है: ${saved.text}।`
-          : `Saved in your notes with date ${saved.dateStr} (${saved.timeStr}): "${saved.text}".`,
+          ? 'राजेश, अभी आपकी Life Timeline में कोई तारीख़ वाली घटना सेव नहीं है। जब आप कोई काम, प्रोजेक्ट या लक्ष्य शुरू करने की बात बताएँगे, मैं तारीख़ से जोड़ दूँगा!'
+          : 'Rajesh, your Life Timeline has no saved milestones yet. Share when you started a project, goal, or event and I will organize it by date!',
       }
+    }
+    const items = chrono.slice(-7).map((m) => `${m.dateStr} [${m.category}]: ${m.text}`).join(' → ')
+    return {
+      text: hi
+        ? `राजेश, आपकी Life Timeline इस प्रकार है: ${items}।`
+        : `Here is your chronological Life Timeline, Rajesh: ${items}.`,
+    }
+  }
+
+  // Finance Ledger / Hisab query (Rule #5)
+  const wantsFinanceSummary =
+    isPureQuestion &&
+    (/\b(hisab|paise lene|paise dene|kitne paise|udhar|udhaar|emi|loan|kharch|kharcha|kamai|income|bachat|saving)\b/i.test(
+      cleanRaw
+    ) ||
+      /हिसाब|कितने पैसे|लेने हैं|देने हैं|उधार|खर्च|कमाई|बचत/.test(cleanRaw))
+
+  if (wantsFinanceSummary) {
+    const { entries, sums, unverifiedCount } = summarizeFinanceLedger()
+    if (!entries.length) {
+      return {
+        text: hi
+          ? 'राजेश, अभी Memory में पैसों का कोई रिकॉर्ड सेव नहीं है (मैं बिना सबूत कोई रकम नहीं जोड़ता)। बोलें "अमित से 5000 रुपये लेने हैं" या "1500 EMI भरी", तो मैं तारीख़ के साथ हिसाब रख लूँगा।'
+          : 'Rajesh, you have no saved financial entries in Memory yet. Tell me an exact amount and person/expense to track it with today’s date.',
+      }
+    }
+    const recent = entries
+      .slice(0, 5)
+      .map((m) => `${m.dateStr}: ${m.text}${m.done ? ' [Settled]' : ''}`)
+      .join('। ')
+    const totals = [
+      sums.receivable ? `लेने हैं ₹${sums.receivable}` : '',
+      sums.payable ? `देने हैं ₹${sums.payable}` : '',
+      sums.emi ? `EMI ₹${sums.emi}` : '',
+      sums.expense ? `खर्च ₹${sums.expense}` : '',
+      sums.income ? `आमदनी ₹${sums.income}` : '',
+      sums.saving ? `बचत ₹${sums.saving}` : '',
+    ]
+      .filter(Boolean)
+      .join(', ')
+    const unverifiedNote = unverifiedCount
+      ? hi
+        ? ` (${unverifiedCount} बिना रकम वाले रिकॉर्ड जोड़े बिना अलग रखे हैं)`
+        : ` (${unverifiedCount} entries without an explicit ₹ number excluded from totals)`
+      : ''
+    return {
+      text: hi
+        ? `राजेश, आपका आर्थिक हिसाब — ${totals || 'रकम वाले रिकॉर्ड देखें'}${unverifiedNote}। हाल के रिकॉर्ड: ${recent}।`
+        : `Rajesh, your exact financial ledger — ${totals || 'check entries below'}${unverifiedNote}. Recent: ${recent}.`,
+    }
+  }
+
+  // Check if Rajesh specifically asks about pending / unfinished tasks or plans
+  const wantsPending =
+    /\b(adhoora|adhoore|pending|baaki|baki|unfinished|incomplete|mere kaam|my tasks|my plans|meri yojana|mera plan)\b/i.test(
+      cleanRaw
+    ) || /अधूरा|अधूरे|बाकी काम|पेंडिंग|मेरी योजना|मेरा प्लान/.test(cleanRaw)
+
+  if (wantsPending && isPureQuestion) {
+    const notes = loadMemories()
+    const pending = notes.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal'))
+    if (!pending.length) {
+      return {
+        text: notes.length
+          ? hi
+            ? 'अच्छी बात है राजेश! अभी आपकी Memory में कोई अधूरा काम या पेंडिंग प्लान नहीं दिख रहा। अगर कोई नया लक्ष्य जोड़ना हो तो बताइए!'
+            : 'Great Rajesh! You have no pending tasks or goals in Memory right now.'
+          : hi
+            ? 'राजेश, अभी तक Memory में कोई अधूरा काम या प्लान सेव नहीं है। जैसे ही आप बताएँगे, मैं तारीख़ के साथ याद रख लूँगा!'
+            : 'Rajesh, you have no saved tasks or plans in Memory yet. Tell me one anytime and I will track it!',
+      }
+    }
+    const items = pending
+      .slice(0, 5)
+      .map((m) => `${m.text} (${m.dateStr})`)
+      .join(', ')
+    return {
+      text: hi
+        ? `दोस्त राजेश, आपके ये अधूरे काम और प्लान अभी बाकी हैं: ${items}। चलिए आज इनमें से एक पूरा करते हैं!`
+        : `Rajesh, here are your pending plans and tasks: ${items}. Let’s tackle one today!`,
+    }
+  }
+
+  const isRajeshCheckIn =
+    /^(hi|hello|hey|namaste|haan|han|suno|bhai|dost)?[,\s]*(main|mai|me)\s+rajesh\b/i.test(cleanRaw) ||
+    /^(rajesh hoon|rajesh hu|मैं राजेश हूँ|मैं राजेश|राजेश बोल रहा)/.test(cleanRaw)
+
+  const wantsSave =
+    /\b(yaad rakhna|yaad rakh|yaar rakhna|yaar raha|yaad rakho|store kar|store karo|store this|save kar|save karo|likh le|likh lo|rakh le|note kar|note karo|save note|save this|remember that|remember this|bhool mat|bhool na|apne bare me bta raha|apni bar me.*bta raha)\b/i.test(
+      cleanRaw
+    ) || /याद रखना|याद रख|स्टोर कर|सेव कर|लिख ले|नोट कर|भूल मत/.test(cleanRaw)
+
+  const autoPersonalStatement =
+    !isPureQuestion &&
+    (/\b(mujhe .* (pasand|napasand|achha|bura|karna hai|seekhna hai|banana hai)|mera (goal|sapna|target|plan|adhoora kaam|family|parivar|dost|exam|business|project)|meri (yojana|ruchi|pasand|pariksha|emi|salary)|.* (lene hain|lena hai|dene hain|dena hai|udhar|emi bhari|salary aayi|kharch hue|bachat hui|shuru kiya))\b/i.test(
+      cleanRaw
+    ) ||
+      /मेरा (सपना|लक्ष्य|प्लान|अधूरा काम|परिवार|दोस्त)|मुझे .* (पसंद|नापसंद|करना है|सीखना है)|लेने हैं|देने हैं|उधार|शुरू किया/.test(
+        cleanRaw
+      ))
+
+  if (isRajeshCheckIn && !wantsSave && !autoPersonalStatement && cleanRaw.split(/\s+/).length <= 8) {
+    const notes = loadMemories()
+    const pending = notes.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal'))
+    if (pending.length > 0) {
+      const top = pending
+        .slice(0, 2)
+        .map((m) => `"${m.text}" (${m.dateStr})`)
+        .join(' और ')
+      return {
+        text: hi
+          ? `अरे स्वागत है मेरे दोस्त राजेश! पलवल वाले अपने Full Stack सफर (React, Angular, Node.js, PHP) में आप बढ़िया कर रहे हो। आपकी Memory में ${notes.length} बातें सुरक्षित हैं और ये अधूरे काम बाकी हैं: ${top}। बताइए आज किस चीज़ पर बात करनी है?`
+          : `Welcome back, my friend Rajesh! You have ${notes.length} saved Memory entries and ${pending.length} pending item(s): ${top}. How can I help you today?`,
+      }
+    }
+    return {
+      text: hi
+        ? `नमस्ते मेरे दोस्त राजेश! बिल्कुल मैं आपको जानता हूँ — राजेश पंवार, पलवल, हरियाणा (React, Angular, Node.js, PHP)। ${notes.length ? `आपकी ${notes.length} जीवन की बातें Memory में सुरक्षित हैं।` : 'आप जब भी कोई परिवार, करियर, पैसे का हिसाब या लक्ष्य बताएँगे, मैं Memory में सेव रखूँगा।'} बताइए आज क्या नया है?`
+        : `Hey Rajesh! Good to see you again. ${notes.length ? `I have ${notes.length} saved notes in your Personal Memory.` : 'Share any life update, finance record, or plan anytime!'} How can I help today?`,
     }
   }
 
   const wantsRecall =
     /\b(kya bataya|kya btaya|main bhool|mai bhool|me bhool|bhul gaya|bhool gaya|yaad dilao|yaad dila|meri yaad|purani baat|purani bat|saved note|saved notes|my notes|my memories|what did i tell|what did i save|remind me|maine kya kaha|meri baatein|show.*notes|read.*notes)\b/i.test(
-      raw
-    ) || /क्या बताया|भूल गया|याद दिला|मेरी बातें|नोट्स दिखा/.test(raw)
+      cleanRaw
+    ) || /क्या बताया|भूल गया|याद दिला|मेरी बातें|नोट्स दिखा/.test(cleanRaw)
 
   if (wantsRecall) {
+    const matched = findMatchingMemories(cleanRaw)
+    if (matched.length > 0 && !/\b(all|saari|sari|sab|meri baatein|my notes|my memories|notes dikhao)\b/i.test(cleanRaw)) {
+      const items = matched
+        .map((m) => (hi ? `${m.dateHi} [${m.category}] को आपने बताया था: ${m.text}` : `On ${m.dateStr} [${m.category}], you noted: ${m.text}`))
+        .join('। ')
+      return {
+        text: hi ? `हाँ राजेश, मुझे याद है! ${items}।` : `Yes Rajesh, I remember! ${items}.`,
+      }
+    }
+
     const notes = loadMemories()
     if (!notes.length) {
       return {
         text: hi
-          ? 'अभी आपने कोई निजी बात सेव नहीं की है। बोलिए "याद रखना ..." या "स्टोर करो ..." तो मैं आज की तारीख़ के साथ सेव कर लूँगा।'
-          : 'You have not saved any personal notes yet. Say "Remember that..." or "Save note..." and I will store it with today’s date.',
+          ? 'राजेश, अभी आपकी Memory में कोई बात सेव नहीं है और मैं झूठ नहीं बोलूँगा। जब आप कोई बात, हिसाब या प्लान बताएँगे, तो मैं तारीख़ के साथ सेव कर लूँगा।'
+          : 'Rajesh, honestly I do not have any saved personal notes in Memory yet. Share any plan, finance entry, or detail and I will store it with today’s date.',
       }
     }
     const items = notes
       .slice(0, 6)
-      .map((m) => (hi ? `${m.dateHi} को आपने बताया था: ${m.text}` : `On ${m.dateStr}, you noted: ${m.text}`))
+      .map((m) => {
+        const tag = m.done ? ' [Done]' : m.category === 'task' || m.category === 'goal' ? ' [Pending]' : ''
+        return hi ? `${m.dateHi} (${m.category}): ${m.text}${tag}` : `${m.dateStr} (${m.category}): ${m.text}${tag}`
+      })
       .join('। ')
     return {
       text: hi
-        ? `राजेश जी, आपकी सेव की हुई बातें ये हैं। ${items}।`
-        : `Here is what you saved, Rajesh: ${items}.`,
+        ? `दोस्त राजेश, आपकी Memory में ये बातें सेव हैं: ${items}।`
+        : `Here is what is saved in your Memory, Rajesh: ${items}.`,
     }
   }
 
-  const wantsSave =
-    /\b(yaad rakhna|yaad rakh|yaar rakhna|yaar raha|yaad rakho|store kar|store karo|store this|save kar|save karo|likh le|likh lo|rakh le|note kar|note karo|save note|save this|remember that|remember this|bhool mat|bhool na|apne bare me bta raha|apni bar me.*bta raha)\b/i.test(
-      raw
-    ) || /याद रखना|याद रख|स्टोर कर|सेव कर|लिख ले|नोट कर|भूल मत/.test(raw)
-
-  if (wantsSave) {
-    const content = extractMemoryContent(raw)
+  if (wantsSave || autoPersonalStatement) {
+    const content = extractMemoryContent(cleanRaw) || cleanRaw
     if (!content || content.length < 3) {
       return {
         text: hi
-          ? 'जी राजेश जी, बताइए कौन-सी बात तारीख़ के साथ सेव करनी है? जैसे बोलें: "याद रखना कल सुबह मीटिंग है"।'
-          : 'Sure Rajesh ji! Tell me what note you want me to store with today’s date.',
+          ? 'बताइए राजेश, कौन-सी बात तारीख़ के साथ Memory में सेव करनी है?'
+          : 'Sure Rajesh! Tell me what personal, financial, or task detail you want me to store.',
       }
     }
     const saved = saveMemoryNote(content)
+    return { text: formatSavedConfirmation(saved, hi) }
+  }
+
+  if (/\b(tumhe .* yaad|tujhe .* yaad|yaad hai kya|do you remember)\b/i.test(cleanRaw) || /याद है क्या|तुम्हें .* याद/.test(cleanRaw)) {
+    const matched = findMatchingMemories(cleanRaw)
+    if (matched.length > 0) {
+      const m = matched[0]
+      return {
+        text: hi
+          ? `हाँ राजेश, मुझे याद है! ${m.dateHi} (${m.category}) को आपने बताया था: ${m.text}।`
+          : `Yes Rajesh, I remember from ${m.dateStr} (${m.category}): "${m.text}".`,
+      }
+    }
     return {
       text: hi
-        ? `जी राजेश जी! मैंने आज ${saved.dateHi} (${saved.timeStr}) को यह बात याद रख ली है: ${saved.text}। जब भी जरूरत हो, पूछ लीजिएगा।`
-        : `Got it Rajesh ji! Saved with date ${saved.dateStr} (${saved.timeStr}): "${saved.text}". Ask me anytime you need it!`,
+        ? 'राजेश, मैं झूठ नहीं बोलूँगा — मुझे इस बारे में कोई पुरानी बात Memory में सेव नहीं मिली। अगर आप अभी बता देंगे तो मैं तारीख़ के साथ याद रख लूँगा!'
+        : 'Honestly Rajesh, I do not have that saved in my Memory yet — I won’t make anything up. Tell me now and I will store it for next time!',
     }
   }
 
@@ -540,7 +1032,10 @@ export function exportMemoriesJson() {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpenGames, onOpenResume } = {}) {
+export function buildLocalRajeshReply(
+  raw,
+  { profile = {}, projects = [], onOpenGames, onOpenResume, isPersonalUnlocked = !hasPrivacyPin() } = {}
+) {
   const q = raw.toLowerCase()
   const hi = isHindiPrompt(raw)
   const name = profile.name || 'Rajesh Panwar'
@@ -558,7 +1053,7 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
     }
   }
 
-  const memReply = handleMemoryIntent(raw)
+  const memReply = handleMemoryIntent(raw, { isPersonalUnlocked })
   if (memReply) return memReply
 
   if (q.includes('game') || q.includes('arcade') || q.includes('खेल') || q.includes('गेम')) {
@@ -642,8 +1137,8 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
   if (q.includes('stack') || q.includes('skill') || q.includes('tech') || q.includes('स्किल') || q.includes('टेक्नोलॉजी')) {
     return {
       text: hi
-        ? `राजेश जी की मुख्य स्किल्स React, Angular, JavaScript, HTML, CSS, Tailwind, Node JS, Express, MySQL और Prisma हैं।`
-        : `${name}'s core tech stack includes React.js, Angular, JavaScript, HTML5, CSS3, Tailwind CSS, Node.js, Express.js, REST APIs, MySQL, and Prisma ORM.`,
+        ? `राजेश की मुख्य स्किल्स React, Angular, Node JS, PHP, JavaScript, HTML, CSS, Tailwind, Express, MySQL और Prisma हैं।`
+        : `${name}'s core tech stack includes React.js, Angular, Node.js, PHP, JavaScript, HTML5, CSS3, Tailwind CSS, Express.js, MySQL, and Prisma ORM.`,
       ...getActionForPrompt(raw, { onOpenGames, onOpenResume }),
     }
   }
@@ -746,8 +1241,8 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
     }
   }
 
-  // Recall specific saved dated memories matching the user's question before generic clock/date/fallback
-  const matchedNotes = findMatchingMemories(raw)
+  // Recall specific saved dated memories matching the user's question (only when owner privacy allows)
+  const matchedNotes = isPersonalUnlocked ? findMatchingMemories(raw) : []
   if (matchedNotes.length > 0) {
     const summary = matchedNotes
       .map((m) => (hi ? `${m.dateHi} (${m.timeStr}) को आपने बताया था: ${m.text}` : `On ${m.dateStr}, you saved: ${m.text}`))
@@ -791,33 +1286,54 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
     }
   }
 
-  // General web-dev & GK topics
+  // General web-dev, study, career & GK topics (explained like a friend with simple examples)
   if (/\b(react|reactjs|react\.js)\b/i.test(raw)) {
     return {
       text: hi
-        ? 'React एक लोकप्रिय JavaScript लाइब्रेरी है जिसका उपयोग तेज़, इंटरैक्टिव और कंपोनेंट-आधारित वेब यूज़र इंटरफेस बनाने के लिए किया जाता है।'
-        : 'React is a popular JavaScript library for building fast, interactive, component-based user interfaces.',
+        ? 'आसान भाषा में समझें दोस्त: React लेगो ब्लॉक्स की तरह काम करता है — एक बार Button या Card जैसा छोटा कंपोनेंट बना लो, फिर पूरी वेबसाइट में कहीं भी इस्तेमाल करो।'
+        : 'React works like Lego blocks — you build reusable UI components like a Button or Card once and use them everywhere cleanly.',
+    }
+  }
+  if (/\b(angular)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? 'Angular गूगल का पूरा तैयार फ्रेमवर्क है, जिसमें Routing, Forms और API calls सब पहले से बने मिलते हैं — बड़े एंटरप्राइज़ प्रोजेक्ट्स (जैसे HRMS/CRM) के लिए शानदार है।'
+        : 'Angular is a complete batteries-included framework by Google with built-in Routing, Forms, and HTTP tools — great for structured enterprise apps.',
+    }
+  }
+  if (/\b(php)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? 'PHP एक बहुत पॉपुलर सर्वर-साइड भाषा है — जैसे रेस्टोरेंट में किचन ऑर्डर संभालता है, वैसे PHP सर्वर पर डेटाबेस से डेटा लाकर वेब पेज तैयार करता है।'
+        : 'PHP is a classic server-side backend language that talks to databases like MySQL and generates dynamic web pages cleanly.',
     }
   }
   if (/\b(node|nodejs|node\.js)\b/i.test(raw)) {
     return {
       text: hi
-        ? 'Node.js एक JavaScript रनटाइम है जिसकी मदद से ब्राउज़र के बाहर सर्वर, REST API और बैकएंड एप्लिकेशन बनाए जाते हैं।'
-        : 'Node.js is a JavaScript runtime used to build scalable servers, REST APIs, and backend applications outside the browser.',
+        ? 'Node.js से आप उसी JavaScript से बैकएंड और REST API बना सकते हैं — मतलब फ्रंटएंड और बैकएंड दोनों के लिए एक ही भाषा!'
+        : 'Node.js lets you build fast backend servers and REST APIs using JavaScript, so one language powers both frontend and backend.',
     }
   }
   if (/\b(javascript|js)\b/i.test(raw)) {
     return {
       text: hi
-        ? 'JavaScript वेब की मुख्य प्रोग्रामिंग भाषा है जो वेबसाइट्स में इंटरैक्टिविटी, लॉजिक और बैकएंड फंक्शनैलिटी जोड़ती है।'
-        : 'JavaScript is the core programming language of the web, powering interactive frontends and Node.js backends.',
+        ? 'JavaScript वेबसाइट का दिमाग है — HTML ढाँचा है, CSS सजावट है, और बटन क्लिक करने पर क्या होगा यह JavaScript तय करता है।'
+        : 'Think of HTML as the skeleton, CSS as the design, and JavaScript as the brain that makes your website interactive.',
     }
   }
   if (/\b(mysql|sql|database|prisma)\b/i.test(raw)) {
     return {
       text: hi
-        ? 'MySQL एक रिलेशनल डेटाबेस सिस्टम है जो डेटा को टेबल्स में सुरक्षित रखता है, और Prisma ORM कोड से डेटाबेस क्वेरी आसान बनाता है।'
-        : 'MySQL is a relational database for structured data, and Prisma ORM provides clean, type-safe database access from Node.js.',
+        ? 'MySQL एक अलमारी की तरह है जहाँ डेटा अलग-अलग टेबल्स में सुरक्षित रहता है, और Prisma ORM कोड से डेटा निकालना बहुत आसान बना देता है।'
+        : 'MySQL is like an organized cabinet storing data in tables, and Prisma ORM makes reading and writing from Node.js safe and easy.',
+    }
+  }
+  if (/\b(career|future|study|padhai|job tip|advice|salah|karna chahiye|seekhu)\b/i.test(raw) || /करियर|भविष्य|सलाह|सीखूँ/.test(raw)) {
+    return {
+      text: hi
+        ? 'राजेश दोस्त, आपका React, Angular, Node.js और PHP का कॉम्बो बहुत मजबूत है! रोज़ 1 छोटा फीचर या प्रोजेक्ट GitHub पर पुश करो और सिस्टम डिज़ाइन के बेसिक्स समझो — आपका भविष्य बहुत उज्ज्वल रहेगा।'
+        : 'Rajesh, your React, Angular, Node.js, and PHP combination is super practical! Build one real project feature consistently, push to GitHub, and explain your architecture clearly in interviews.',
     }
   }
   if (/\b(rajdhani|capital of india|pm of india|bharat)\b/i.test(raw)) {
@@ -830,8 +1346,8 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
 
   return {
     text: hi
-      ? `यह सवाल बहुत अच्छा है! इस विषय पर पूरा विस्तार से जवाब देने के लिए कृपया अपने Vercel या server/.env में Google Gemini API key सक्रिय करें, या आप मुझसे अभी राजेश जी, समय, गणित या वेब टेक्नोलॉजी के बारे में भी पूछ सकते हैं।`
-      : `Great question! Connect your Google Gemini API key in server/.env or Vercel Environment Variables for full worldwide AI answers — or ask me about Rajesh, today's date/time, math, or web technologies right now.`,
+      ? `अच्छा सवाल है दोस्त राजेश! अगर इसे याद रखना है तो बोलें "याद रखना ..."। बाकी पूरी दुनिया के गहरे जवाब के लिए Vercel या server/.env में Gemini API key जोड़ें, या मुझसे React, Angular, Node.js, PHP, करियर और अपने प्लान के बारे में पूछें!`
+      : `Good question, Rajesh! To save a personal note, just say "Remember that...". For deep open-ended topics, enable your Gemini API key in server/.env or Vercel — or ask me about React, Angular, Node.js, PHP, your career, or saved plans anytime!`,
   }
 }
 
@@ -843,23 +1359,33 @@ export async function askRajeshAI({
   onOpenGames,
   onOpenResume,
   forceRemember = false,
+  isPersonalUnlocked = !hasPrivacyPin(),
 }) {
   const clean = String(message || '').trim()
   const q = clean.toLowerCase()
   if (q === '🎮 play games' || q === 'download resume') {
-    return { ...buildLocalRajeshReply(clean, { profile, projects, onOpenGames, onOpenResume }), mode: 'local' }
+    return {
+      ...buildLocalRajeshReply(clean, { profile, projects, onOpenGames, onOpenResume, isPersonalUnlocked }),
+      mode: 'local',
+    }
   }
 
   // Always save / recall Rajesh's personal dated notes immediately with localStorage persistence
-  const memoryOutcome = handleMemoryIntent(clean, { forceRemember })
+  const memoryOutcome = handleMemoryIntent(clean, { forceRemember, isPersonalUnlocked })
   if (memoryOutcome) {
     return { ...memoryOutcome, mode: 'memory' }
   }
 
-  const memories = loadMemories().slice(0, 15).map((m) => ({
-    date: `${m.dateStr} ${m.timeStr}`,
-    text: m.text,
-  }))
+  // Never send Rajesh's private memories to AI when Privacy PIN is locked!
+  const memories = isPersonalUnlocked
+    ? loadMemories().slice(0, 30).map((m) => ({
+        date: `${m.dateStr} ${m.timeStr}`,
+        category: m.category || 'personal',
+        ...(typeof m.amount === 'number' ? { amount: m.amount, financeType: m.financeType } : {}),
+        done: Boolean(m.done),
+        text: m.text,
+      }))
+    : []
 
   try {
     const res = await fetch('/api/ai/chat', {
@@ -869,6 +1395,7 @@ export async function askRajeshAI({
         message: clean,
         history,
         memories,
+        isPersonalUnlocked,
         profile: {
           name: profile.name,
           email: profile.email,
@@ -888,7 +1415,13 @@ export async function askRajeshAI({
       }
     }
     if (body?.error && body?.code !== 'AI_NOT_CONFIGURED') {
-      const local = buildLocalRajeshReply(clean, { profile, projects, onOpenGames, onOpenResume })
+      const local = buildLocalRajeshReply(clean, {
+        profile,
+        projects,
+        onOpenGames,
+        onOpenResume,
+        isPersonalUnlocked,
+      })
       return {
         text: local.text,
         notice: body.error,
@@ -901,5 +1434,8 @@ export async function askRajeshAI({
     // Graceful fallback when backend is unreachable
   }
 
-  return { ...buildLocalRajeshReply(clean, { profile, projects, onOpenGames, onOpenResume }), mode: 'local' }
+  return {
+    ...buildLocalRajeshReply(clean, { profile, projects, onOpenGames, onOpenResume, isPersonalUnlocked }),
+    mode: 'local',
+  }
 }
