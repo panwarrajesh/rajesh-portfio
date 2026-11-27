@@ -417,60 +417,92 @@ export function buildLocalRajeshReply(raw, { profile = {}, projects = [], onOpen
     }
   }
   if (
-    q.includes('edu') ||
-    q.includes('exp') ||
-    q.includes('bca') ||
-    q.includes('glocal') ||
-    q.includes('who') ||
-    q.includes('bare') ||
-    q.includes('kaun') ||
-    q.includes('kon') ||
-    q.includes('कौन') ||
-    q.includes('intro') ||
-    q.includes('hello') ||
-    q.includes('hi') ||
-    q.includes('namaste') ||
-    q.includes('नमस्ते') ||
-    q.includes('palwal') ||
-    q.includes('badli') ||
-    q.includes('haryana') ||
-    q.includes('kisne') ||
-    q.includes('banaya') ||
-    q.includes('created') ||
-    q.includes('where') ||
-    q.includes('kahan')
+    /\b(kisne banaya|who created|who made|who built|creator|banaya hai)\b/i.test(raw) ||
+    q.includes('किसने बनाया')
   ) {
     return {
       text: hi
-        ? `नमस्ते! मुझे राजेश पंवार जी ने बनाया है। राजेश जी हरियाणा के पलवल ज़िले के बदली गाँव से हैं। उन्होंने 2024 में ग्लोकल यूनिवर्सिटी से बीसीए किया है और लगभग दो साल से React, Node JS, Angular और MySQL पर फुल स्टैक डेवलपर के रूप में काम कर रहे हैं।`
-        : `Hello! I was created by Rajesh Panwar, a passionate Full Stack Developer from ${location}. He completed his ${education} and has around two years of experience building scalable applications with React.js, Node.js, Angular, MySQL, and enterprise HRMS, CRM, and SFA workflows.`,
+        ? `मुझे ${name} जी ने बनाया है।`
+        : `I was created by ${name}.`,
+    }
+  }
+  if (
+    /\b(palwal|badli|haryana|gaon|village|kahan se|kahan ke|where.*from|live|rehte|hometown|address|शहर|गाँव|कहाँ)\b/i.test(
+      raw
+    )
+  ) {
+    return {
+      text: hi
+        ? `राजेश पंवार जी हरियाणा के पलवल ज़िले के बदली गाँव से हैं।`
+        : `${name} is from Badli village in Palwal district, Haryana.`,
+    }
+  }
+  if (/\b(edu|education|bca|glocal|college|university|degree|study|padhai|पढ़ाई|डिग्री|कॉलेज)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `राजेश जी ने 2024 में ग्लोकल यूनिवर्सिटी से बीसीए की डिग्री पूरी की है।`
+        : `${name} completed his ${education}.`,
       actionLabel: hi ? 'एक्सपीरियंस देखें' : 'View Experience',
       action: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
     }
   }
+  if (/\b(experience|exp|saal|year|years|अनुभव)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `राजेश जी को लगभग दो साल का फुल स्टैक डेवलपमेंट अनुभव है, जिसमें उन्होंने React, Node.js, Angular, MySQL, HRMS, CRM और SFA पर काम किया है।`
+        : `${name} has around two years of development experience across React.js, Node.js, Angular, MySQL, HRMS, CRM, and SFA applications.`,
+      actionLabel: hi ? 'एक्सपीरियंस देखें' : 'View Experience',
+      action: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
+    }
+  }
+  if (/\b(phone|number|mobile|call|whatsapp|नंबर|फ़ोन|कॉल)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `राजेश जी का फ़ोन और व्हाट्सऐप नंबर ${phone} है।`
+        : `${name}'s phone and WhatsApp number is ${phone}.`,
+      ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
+    }
+  }
+  if (/\b(email|mail|gmail|ईमेल)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `राजेश जी का ईमेल ${email} है।`
+        : `${name}'s email address is ${email}.`,
+      ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
+    }
+  }
+  if (/\b(contact|hire|job|available|availability|नौकरी|संपर्क)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `राजेश जी अभी ${availability === 'Open to Opportunities' ? 'नए अवसरों के लिए उपलब्ध हैं' : availability}। आप ${phone} या ${email} पर संपर्क कर सकते हैं।`
+        : `${name} is currently ${availability}. You can reach him at ${phone} or ${email}.`,
+      ...getActionForPrompt('hire', { onOpenGames, onOpenResume }),
+    }
+  }
   if (
-    q.includes('contact') ||
-    q.includes('hire') ||
-    q.includes('email') ||
-    q.includes('phone') ||
-    q.includes('whatsapp') ||
-    q.includes('job') ||
-    q.includes('number') ||
-    q.includes('संपर्क') ||
-    q.includes('नंबर') ||
-    q.includes('नौकरी')
+    /\b(who|kaun|kon|about|intro|introduction|poora|pura|sab kuch)\b/i.test(raw) ||
+    q.includes('कौन') ||
+    q.includes('परिचय')
   ) {
     return {
       text: hi
-        ? `राजेश जी अभी नए अवसरों के लिए उपलब्ध हैं। आप उनसे ${phone} पर कॉल या व्हाट्सऐप के ज़रिए, या ${email} पर ईमेल से संपर्क कर सकते हैं।`
-        : `${name} is currently ${availability}. You can reach him by call or WhatsApp at ${phone}, or email him at ${email}.`,
-      ...getActionForPrompt(raw, { onOpenGames, onOpenResume }),
+        ? `नमस्ते! मुझे राजेश पंवार जी ने बनाया है। राजेश जी बदली गाँव, पलवल, हरियाणा से एक फुल स्टैक डेवलपर हैं। उन्होंने 2024 में ग्लोकल यूनिवर्सिटी से बीसीए किया है और React, Node.js, Angular और MySQL पर काम करते हैं।`
+        : `Hello! ${name} is a Full Stack Developer from ${location}. He completed his ${education} and has around two years of experience building applications with React.js, Node.js, Angular, MySQL, and Prisma ORM.`,
+      actionLabel: hi ? 'एक्सपीरियंस देखें' : 'View Experience',
+      action: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
+    }
+  }
+  if (/^(hi|hello|hey|namaste|नमस्ते|हेलो)[\s!?.]*$/i.test(raw.trim())) {
+    return {
+      text: hi
+        ? `नमस्ते! बताइए, मैं आपकी क्या मदद कर सकता हूँ?`
+        : `Hello! How can I help you today?`,
     }
   }
   return {
     text: hi
-      ? `मैं राजेश पंवार जी द्वारा बनाया गया एआई असिस्टेंट हूँ। राजेश जी बदली, पलवल, हरियाणा से एक फुल स्टैक डेवलपर हैं जो रिएक्ट, नोड जेएस, एंगुलर और मायएसक्यूएल पर काम करते हैं।`
-      : `I am an AI assistant created by Rajesh Panwar from ${location}. He is a Full Stack Developer (${education}) specializing in React.js, Node.js, Angular, MySQL, and Prisma ORM. Feel free to ask about his skills, projects, or hiring!`,
+      ? `मैं आपका सवाल सुन रहा हूँ — पूरी दुनिया या किसी भी विषय पर सीधा जवाब पाने के लिए कृपया अपना Google Gemini API key सक्रिय करें, या मुझसे राजेश जी के स्किल्स, प्रोजेक्ट्स, पढ़ाई या संपर्क के बारे में पूछें।`
+      : `I'm listening! Ask me directly about Rajesh's skills, projects, education, hometown, or contact — or connect your Google Gemini API key to answer any general question worldwide.`,
   }
 }
 
