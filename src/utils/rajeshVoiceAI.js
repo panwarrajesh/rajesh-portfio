@@ -9,6 +9,11 @@ export const MEMORY_STORAGE_KEY = 'rp-rajesh-personal-memories-v1'
 export const CHAT_HISTORY_STORAGE_KEY = 'rp-rajesh-chat-history-v1'
 export const PRIVACY_PIN_STORAGE_KEY = 'rp-rajesh-privacy-pin-v1'
 
+export const UNCLEAR_TEXT_REPLY =
+  'पंवार जी, आपकी बात मुझे ठीक से समझ नहीं आई। एक बार फिर थोड़ा आसान तरीके से बता दीजिए।'
+export const UNCLEAR_VOICE_REPLY =
+  'पंवार जी, आपकी आवाज में यह शब्द ठीक से सुनाई नहीं दिया। एक बार फिर बोल दीजिए।'
+
 export const RAJESH_PERSONAL_PROFILE = {
   name: 'Rajesh Panwar',
   hometown: 'Badli, Palwal, Haryana, India',
@@ -32,7 +37,7 @@ export function cleanForSpeech(text) {
 export function isHindiPrompt(text) {
   const raw = String(text || '')
   if (/[\u0900-\u097F]/.test(raw)) return true
-  return /\b(kaun|kon|kya|kaise|kaisa|kahan|kab|batao|btao|bata|bolo|bolna|bol|bhai|yaar|dost|mera|meri|mere|naam|kaam|chahiye|chaiye|sakta|sakte|skta|karo|karna|baare|bare|hindi|hinglish|namaste|shukriya|dhanyavaad|hai|hoon|hu|hain|ho|tha|thi|the|batana|btana|samjhao|samjha|karta|karte|karti|milga|milega|gaon|palwal|haryana|badli|kisne|banaya|yaad|rakhna|bhool|bhul|maine|tujhe|tumhe|mujhe|baat|kal|aaj|subah|shaam|baje|sapna|lakshya|yojana|adhoora|adhoore|pasand|napasand|madad|seekh|padhai|example|matlab|galat|sahi)\b/i.test(
+  return /\b(kaun|kon|kya|kaise|kaisa|kese|kahan|kha|kab|batao|btao|bata|bolo|bolna|bol|bhai|yaar|dost|jaan|mera|meri|mere|naam|kaam|chahiye|chaiye|sakta|sakte|skta|karo|karna|baare|bare|hindi|hinglish|namaste|shukriya|dhanyavaad|hai|hoon|hu|hain|ho|tha|thi|the|batana|btana|samjhao|samjha|karta|karte|karti|milga|milega|gaon|palwal|haryana|badli|kisne|banaya|yaad|rakhna|bhool|bhul|maine|tujhe|tumhe|mujhe|baat|kal|aaj|subah|shaam|baje|sapna|lakshya|yojana|adhoora|adhoore|pasand|napasand|madad|seekh|padhai|example|matlab|galat|sahi|pareshan|pareshn|problm|parblem|dikkat|tensn|tension|khush|sarkari|bharti|doori|duri|rasta)\b/i.test(
     raw
   )
 }
@@ -356,7 +361,17 @@ function isAbusivePrompt(text) {
 }
 
 function trySafeMath(text) {
-  const m = String(text || '').match(/(-?\d+(?:\.\d+)?)\s*([+\-*/x×÷])\s*(-?\d+(?:\.\d+)?)/i)
+  const s = String(text || '')
+  // Support multi-number addition (e.g. "500 + 1200 + 300") for accurate itemized totals
+  const multiAdd = s.match(/-?\d+(?:\.\d+)?(?:\s*\+\s*-?\d+(?:\.\d+)?){2,}/)
+  if (multiAdd) {
+    const nums = multiAdd[0].split('+').map((n) => parseFloat(n.trim())).filter(Number.isFinite)
+    if (nums.length >= 3) {
+      const sum = Number(nums.reduce((acc, v) => acc + v, 0).toFixed(4))
+      return `${nums.join(' + ')} = ${sum}`
+    }
+  }
+  const m = s.match(/(-?\d+(?:\.\d+)?)\s*([+\-*/x×÷])\s*(-?\d+(?:\.\d+)?)/i)
   if (!m) return null
   const a = parseFloat(m[1])
   const op = m[2].toLowerCase()
@@ -388,7 +403,12 @@ export function saveChatHistory(msgs) {
     const serializable = (Array.isArray(msgs) ? msgs : [])
       .slice(-16)
       .filter((m) => m && m.text)
-      .map((m) => ({ role: m.role === 'user' ? 'user' : 'bot', text: String(m.text) }))
+      .map((m) => ({
+        role: m.role === 'user' ? 'user' : 'bot',
+        text: String(m.text),
+        ...(Array.isArray(m.sources) && m.sources.length ? { sources: m.sources.slice(0, 4) } : {}),
+        ...(Array.isArray(m.images) && m.images.length ? { images: m.images.slice(0, 2) } : {}),
+      }))
     window.localStorage.setItem(CHAT_HISTORY_STORAGE_KEY, JSON.stringify(serializable))
     return { ok: true }
   } catch (err) {
@@ -623,14 +643,110 @@ export function toggleMemoryDone(id) {
 }
 
 export function deleteMemoryNote(id) {
-  const updated = loadMemories().filter((m) => m.id !== id)
+  const existing = loadMemories()
+  const updated = existing.filter((m) => m.id !== id)
   if (typeof window !== 'undefined') {
     try {
+      if (!window.localStorage) {
+        return { ok: false, errorReason: 'Browser localStorage uplabdh nahi hai.', list: existing }
+      }
       window.localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(updated))
       window.dispatchEvent(new CustomEvent('rajesh-memory-updated'))
-    } catch {}
+    } catch {
+      return { ok: false, errorReason: 'Browser storage error — delete nahi ho paya.', list: existing }
+    }
   }
   return updated
+}
+
+export function deleteAllMemories() {
+  const existing = loadMemories()
+  const count = existing.length
+  if (typeof window !== 'undefined') {
+    try {
+      if (!window.localStorage) {
+        return { ok: false, errorReason: 'Browser localStorage uplabdh nahi hai.' }
+      }
+      window.localStorage.removeItem(MEMORY_STORAGE_KEY)
+      if (window.localStorage.getItem(MEMORY_STORAGE_KEY) !== null) {
+        return { ok: false, errorReason: 'Browser ne Memory remove karne ki anumati nahi di.' }
+      }
+      window.dispatchEvent(new CustomEvent('rajesh-memory-updated'))
+    } catch (err) {
+      return {
+        ok: false,
+        errorReason: err?.message || 'Storage block hone ke kaaran Memory saaf nahi ho payi.',
+      }
+    }
+  }
+  return { ok: true, count }
+}
+
+function extractForgetTopic(raw) {
+  return String(raw || '')
+    .replace(
+      /\b(ab|yeh|ye|woh|wo|meri|mera|mere|koi|ek|wala|wali|wale|baat|bat|baatein|jaankari|jankari|memory|memories|note|notes|ke|ki|ka|ko|se|baare|bare|mein|me|about|this|that|please|plz|yaad|mat|rakhna|rakho|rakh|bhool|bhul|jao|ja|forget|delete|remove|clear|hata|hatao|saaf|kar|karo|do|de|mat|no|not)\b/gi,
+      ' '
+    )
+    .replace(
+      /(?:अब|यह|ये|वो|मेरी|मेरा|मेरे|कोई|एक|वाली|वाला|बात|बातें|जानकारी|याद|मत|रखना|रखो|भूल|जाओ|हटा|साफ|डिलीट|कर|दो|दे)/g,
+      ' '
+    )
+    .replace(/[?!.,।]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function deleteMemoriesByTopic(topicQuery) {
+  const topic = extractForgetTopic(topicQuery) || String(topicQuery || '').trim()
+  const existing = loadMemories()
+  if (!topic || topic.length < 2) {
+    return { ok: false, missingTopic: true }
+  }
+
+  const tokens = topic
+    .toLowerCase()
+    .replace(/[?!.,।]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w))
+
+  if (!tokens.length) {
+    return { ok: false, missingTopic: true }
+  }
+
+  const matched = existing.filter((m) => {
+    const hayWords = `${m.text} ${m.dateStr} ${m.dateHi}`
+      .toLowerCase()
+      .replace(/[?!.,।]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+    return tokens.some((tok) => {
+      const isNum = /^\d+$/.test(tok)
+      return hayWords.some((hw) => hw === tok || (!isNum && hw.startsWith(tok)))
+    })
+  })
+
+  if (!matched.length) {
+    return { ok: false, notFound: true, topic }
+  }
+
+  const removeIds = new Set(matched.map((m) => m.id))
+  const updated = existing.filter((m) => !removeIds.has(m.id))
+  if (typeof window !== 'undefined') {
+    try {
+      if (!window.localStorage) {
+        return { ok: false, errorReason: 'Browser localStorage uplabdh nahi hai.' }
+      }
+      window.localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(updated))
+      window.dispatchEvent(new CustomEvent('rajesh-memory-updated'))
+    } catch (err) {
+      return {
+        ok: false,
+        errorReason: err?.message || 'Storage error ke kaaran delete nahi ho paya.',
+      }
+    }
+  }
+  return { ok: true, removedNotes: matched, remainingCount: updated.length, topic }
 }
 
 function extractMemoryContent(raw) {
@@ -658,6 +774,7 @@ const STOP_WORDS = new Set([
   'maine', 'kaun', 'kahan', 'kaise', 'bataya', 'btaya', 'bola', 'likha', 'save',
   'baje', 'kitne', 'rehta', 'rehti', 'jaana', 'jana', 'din', 'date', 'time',
   'yaad', 'tumhe', 'tujhe', 'baare', 'bare', 'mein', 'me', 'koi', 'purani',
+  'today', 'weather', 'news', 'latest', 'breaking', 'live', 'aaj', 'abhi',
   'what', 'when', 'where', 'who', 'how', 'tell', 'did', 'about', 'with', 'this',
   'that', 'from', 'have', 'was', 'were', 'for', 'and', 'the', 'you', 'your', 'remember',
   'क्या', 'है', 'कब', 'था', 'थी', 'मेरा', 'मेरी', 'मैंने', 'बताया', 'बोला', 'याद', 'तुम्हें', 'बारे',
@@ -671,16 +788,21 @@ export function findMatchingMemories(query) {
     .toLowerCase()
     .replace(/[?!.,।]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w))
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
 
   if (!rawTokens.length) return []
 
   const scored = notes
     .map((m) => {
-      const hay = `${m.text} ${m.dateStr} ${m.dateHi}`.toLowerCase()
+      const hayWords = `${m.text} ${m.dateStr} ${m.dateHi}`
+        .toLowerCase()
+        .replace(/[?!.,।]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean)
       let hits = 0
       for (const tok of rawTokens) {
-        if (hay.includes(tok)) hits += 1
+        const isNum = /^\d+$/.test(tok)
+        if (hayWords.some((hw) => hw === tok || (!isNum && hw.startsWith(tok)))) hits += 1
       }
       return { note: m, hits }
     })
@@ -739,54 +861,111 @@ export function buildConversationRecap(notes = loadMemories(), hi = true) {
       ].join('\n')
 }
 
-function formatSavedConfirmation(saved, hi, existingNotes = loadMemories()) {
+function formatSavedConfirmation(saved, hi) {
   if (!saved?.ok) {
     const failedText = saved?.attemptedText ? `"${saved.attemptedText}"` : 'यह बात'
     return hi
-      ? `राजेश, मैं झूठ नहीं बोलूँगा — यह बात Memory में सेव नहीं हो पाई: ${failedText}। कारण: ${saved?.errorReason || 'Storage उपलब्ध नहीं है'}।`
+      ? `राजेश, मैं झूठ नहीं बोलूँगी — यह बात Memory में सेव नहीं हो पाई: ${failedText}। कारण: ${saved?.errorReason || 'Storage उपलब्ध नहीं है'}।`
       : `Rajesh, I will not falsely claim it saved — "${saved?.attemptedText || 'this note'}" could not be stored. Reason: ${saved?.errorReason || 'Storage unavailable'}.`
   }
 
   if (saved.alreadySaved) {
     return hi
-      ? `राजेश, मैंने समझा: "${saved.text}"। यह पहले से ही ${saved.dateHi} की Memory (${saved.category}) में सुरक्षित है।`
-      : `Rajesh, I understood: "${saved.text}". This is already stored in your Memory from ${saved.dateStr}.`
+      ? `अरे राजेश, "${saved.text}" तो पहले से ही ${saved.dateHi} की Memory (${saved.category}) में सुरक्षित है! ❤️`
+      : `Rajesh, "${saved.text}" is already safely saved in your Memory from ${saved.dateStr}. ❤️`
   }
 
   const conflictLine = saved.previousConflict
     ? hi
-      ? ` तुलना: पहले (${saved.previousConflict.dateHi}) आपने कहा था "${saved.previousConflict.text}" — नया रिकॉर्ड जोड़कर अपडेट कर दिया है।`
-      : ` Comparison: earlier (${saved.previousConflict.dateStr}) you said "${saved.previousConflict.text}" — updated with your latest info.`
+      ? ` वैसे पहले (${saved.previousConflict.dateHi}) तुमने "${saved.previousConflict.text}" कहा था — मैंने नया अपडेट जोड़ दिया है, अगर बदलना हो तो बता देना!`
+      : ` Also noted: earlier (${saved.previousConflict.dateStr}) you said "${saved.previousConflict.text}" — I added this update!`
     : ''
 
   const missingAmountLine =
     saved.category === 'finance' && saved.amount == null
       ? hi
-        ? ' (जानकारी अधूरी लगी: कृपया सही रकम ₹ में बता दें ताकि बिना अंदाज़ के पक्का हिसाब जुड़ सके!)'
-        : ' (Incomplete detail: please tell me the exact ₹ amount so your ledger stays accurate without guessing!)'
+        ? ' इसमें सही रकम ₹ में भी बता दोगे तो मैं टोटल एकदम पक्का जोड़ दूँगी!'
+        : ' Tell me the exact ₹ amount too so I can keep the total accurate!'
       : ''
 
   const capLine = saved.capReached
     ? hi
-      ? ' ध्यान दें: Browser Memory की 300 नोट्स की सीमा पूरी हो गई है — कृपया Backup डाउनलोड करें।'
-      : ' Note: Browser Memory reached its 300-note limit — please download a JSON backup.'
+      ? ' ध्यान रहे: 300 नोट्स की सीमा पूरी हो गई है — Backup डाउनलोड कर लेना!'
+      : ' Note: Browser Memory reached its 300-note limit — please download a JSON backup!'
     : ''
 
-  const pending = existingNotes.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal')).slice(0, 1)
-  const pendingHint = pending.length ? pending[0].text : 'कोई नहीं'
-
   return hi
-    ? `राजेश, मैंने समझा (${saved.category}): "${saved.text}" — और इसे आज ${saved.dateHi} (${saved.timeStr}) की Memory में सेव कर लिया है।${conflictLine}${missingAmountLine}${capLine}\nसारांश: नई बात सेव हुई | ज़रूरी (${saved.category}) | अधूरा काम: ${pendingHint} | भविष्य के लिए याद रखा गया।`
-    : `Rajesh, understood (${saved.category}): "${saved.text}" — saved to Memory on ${saved.dateStr} (${saved.timeStr}).${conflictLine}${missingAmountLine}${capLine}`
+    ? `अच्छा पंवार जी, मैंने नोट कर लिया है (${saved.category}): "${saved.text}" — आज ${saved.dateHi} (${saved.timeStr}) की Memory में सेव हो गया।${conflictLine}${missingAmountLine}${capLine}`
+    : `Got it Panwar ji! Stored (${saved.category}): "${saved.text}" in your Memory (${saved.dateStr}, ${saved.timeStr}).${conflictLine}${missingAmountLine}${capLine}`
 }
 
-export function handleMemoryIntent(raw, { forceRemember = false, isPersonalUnlocked = !hasPrivacyPin() } = {}) {
+function isSensitiveSecretPrompt(text) {
+  const raw = String(text || '')
+  return (
+    /\b(otp|cvv|atm pin|upi pin|netbanking password|bank password|debit card number|credit card number|secret password)\b/i.test(
+      raw
+    ) ||
+    (/(?:password|passcode|pin|ओटीपी|पासवर्ड)/i.test(raw) && /\d{4,}/.test(raw))
+  )
+}
+
+export function isUnclearPrompt(text) {
+  const clean = String(text || '').trim()
+  if (!clean) return true
+  if (/^[?!.,।\-_+=*~`@#$%^&()]+$/.test(clean)) return true
+  if (clean.length === 1 && !/^[0-9]$/.test(clean)) return true
+  const asciiOnly = /^[a-z]+$/i.test(clean)
+  if (asciiOnly && clean.length >= 5 && !/[aeiouy]/i.test(clean)) return true
+  return false
+}
+
+function findMemoryProposalInHistory(history = []) {
+  if (!Array.isArray(history) || history.length < 2) return null
+  const lastBot = [...history].reverse().find((m) => m?.role === 'bot')
+  if (!lastBot || !String(lastBot.text || '').includes('क्या इस जानकारी को आगे के लिए याद रखना है')) {
+    return null
+  }
+  const idx = history.lastIndexOf(lastBot)
+  for (let i = idx - 1; i >= 0; i--) {
+    if (history[i]?.role === 'user' && String(history[i].text || '').trim()) {
+      return String(history[i].text).trim()
+    }
+  }
+  return null
+}
+
+export function handleMemoryIntent(
+  raw,
+  { forceRemember = false, isPersonalUnlocked = !hasPrivacyPin(), history = [], profile = {} } = {}
+) {
   const hi = isHindiPrompt(raw)
   const cleanRaw = String(raw || '').trim()
 
+  if (isUnclearPrompt(cleanRaw)) {
+    return { text: UNCLEAR_TEXT_REPLY }
+  }
+
+  // If AI previously asked "पंवार जी, क्या इस जानकारी को आगे के लिए याद रखना है?" and user confirms "haan / yes"
+  if (/^(haan|ha|han|haan ji|yes|ok|okay|theek hai|save kar lo|yaad rakh lo|हाँ|हां|हाँ जी|ठीक है)[\s!.]*$/i.test(cleanRaw)) {
+    const proposed = findMemoryProposalInHistory(history)
+    if (proposed) {
+      const saved = saveMemoryNote(proposed)
+      return { text: formatSavedConfirmation(saved, hi) }
+    }
+  }
+
+  // Privacy & Banking Safety Guard (Rule #8): never save OTPs, bank passwords, PINs, CVVs
+  if (isSensitiveSecretPrompt(cleanRaw)) {
+    return {
+      text: hi
+        ? 'अरे पंवार जी — अपनी सुरक्षा के लिए बैंक OTP, पासवर्ड, ATM PIN या CVV जैसी संवेदनशील जानकारी कभी यहाँ सेव या शेयर मत कीजिए! मैं कभी आपके पासवर्ड या OTP नहीं माँगूँगी।'
+        : 'Panwar ji, for your own safety, never save or share sensitive banking OTPs, passwords, ATM PINs, or CVVs anywhere! I will never ask for your private credentials.',
+    }
+  }
+
   const isPrivateCommand =
     forceRemember ||
-    /\b(main|mai|me)\s+rajesh\b|\brajesh\s+(hoon|hu)\b|मैं राजेश/i.test(cleanRaw) ||
+    /\b(main|mai|me)\s+(rajesh|kaun|kon)\b|\brajesh\s+(hoon|hu)\b|मैं राजेश|मैं कौन/i.test(cleanRaw) ||
     /\b(hisab|udhar|udhaar|emi|loan|paise lene|paise dene|kamai|kharch|bachat|timeline|adhoore kaam|pending|mera plan|meri yojana|kya bataya|meri baatein|my notes|my memories|summary|saaransh|recap|yaad rakhna|store kar|save kar|likh le|note kar|remember that)\b|याद रखना|हिसाब|उधार|अधूरा|सारांश|टाइमलाइन/i.test(
       cleanRaw
     )
@@ -794,8 +973,99 @@ export function handleMemoryIntent(raw, { forceRemember = false, isPersonalUnloc
   if (hasPrivacyPin() && !isPersonalUnlocked && isPrivateCommand) {
     return {
       text: hi
-        ? 'राजेश, आपकी निजी Memory लॉक (PIN से सुरक्षित) है ताकि कोई दूसरा व्यक्ति आपकी व्यक्तिगत या आर्थिक बातें न देख सके। कृपया ऊपर Bookmark आइकन में PIN डालकर अनलॉक करें।'
-        : 'Rajesh, your Personal Memory is locked with a Privacy PIN to protect your private & financial records. Please unlock it in the Bookmark drawer first.',
+        ? 'पंवार जी, आपकी निजी Memory लॉक (PIN से सुरक्षित) है ताकि कोई दूसरा व्यक्ति आपकी व्यक्तिगत या आर्थिक बातें न देख सके। कृपया ऊपर Bookmark आइकन में PIN डालकर अनलॉक कर लीजिए।'
+        : 'Panwar ji, your Personal Memory is locked with a Privacy PIN to protect your private & financial records. Please unlock it in the Bookmark drawer first.',
+    }
+  }
+
+  // Rule #9: Explicit Delete & Forget Commands (checked BEFORE forceRemember so forget never saves!)
+  const wantsFullDelete =
+    ((/\b(saari|sari|sab|sabhi|all|poori|puri|purani memory|mere baare mein save)\b/i.test(cleanRaw) ||
+      /सारी|पूरी|सब|सभी|पुरानी\s*memory|पुरानी\s*याद|मेरे\s*बारे\s*में\s*सेव|सारी\s*पुरानी\s*बातें/i.test(
+        cleanRaw
+      )) &&
+      (/\b(delete|clear|wipe|remove|hata|hatao|saaf|bhool|bhul)\b/i.test(cleanRaw) ||
+        /डिलीट|साफ|साफ़|हटा|भूल/.test(cleanRaw))) ||
+    /\b(delete all|clear all)\b/i.test(cleanRaw)
+
+  const wantsDeleteOrForget =
+    wantsFullDelete ||
+    /\b(yaad mat rakhna|mat rakhna|mat rakho|bhool jao|bhul jao|forget|delete|remove|hata do|hatao|saaf kar)\b/i.test(
+      cleanRaw
+    ) ||
+    /याद मत रखना|भूल जाओ|हटा दो|डिलीट|साफ कर दो|साफ़ कर दो/.test(cleanRaw)
+
+  if (wantsDeleteOrForget) {
+    if (wantsFullDelete) {
+      const cleared = deleteAllMemories()
+      if (!cleared.ok) {
+        return {
+          text: hi
+            ? `पंवार जी, मैं झूठ नहीं बोलूँगी — पूरी Memory अभी डिलीट नहीं हो पाई (${cleared.errorReason})। आप ऊपर चैट में Bookmark (🔖) खोलकर "Clear All" बटन से हटा सकते हैं।`
+            : `Panwar ji, I won’t falsely claim it deleted — failed to clear Memory (${cleared.errorReason}). Please open the Bookmark (🔖) drawer above and tap "Clear All".`,
+        }
+      }
+      return {
+        clearedAllMemories: true,
+        text: hi
+          ? cleared.count > 0
+            ? `पंवार जी, आपकी सेव की हुई सारी ${cleared.count} पुरानी बातें Memory से पूरी तरह डिलीट कर दी हैं।`
+            : 'पंवार जी, आपकी Memory में पहले से ही कोई पुरानी बात सेव नहीं थी।'
+          : cleared.count > 0
+            ? `Panwar ji, I have permanently cleared all ${cleared.count} saved note(s) from your Memory.`
+            : 'Panwar ji, your Memory was already empty.',
+      }
+    }
+
+    // Specific forget/delete: extract topic from current message or previous user message if "yeh baat yaad mat rakhna"
+    let topic = extractForgetTopic(cleanRaw)
+    const refersToRecentChat =
+      /\b(yeh baat|ye baat|yeh bat|is baat|this|isse|ise|isko)\b|यह बात|इस बात|इसे/.test(cleanRaw) && !topic
+    if (!topic && refersToRecentChat && Array.isArray(history)) {
+      const prevUser = [...history]
+        .reverse()
+        .find((m) => m?.role === 'user' && String(m.text || '').trim() && String(m.text).trim() !== cleanRaw)
+      if (prevUser) topic = String(prevUser.text).trim()
+    }
+
+    if (!topic || topic.length < 2) {
+      return {
+        text: hi
+          ? 'पंवार जी, क्या आप पूरी Memory डिलीट करना चाहते हैं या कोई एक खास बात? बस उस बात का नाम बता दीजिए (या ऊपर चैट में Bookmark 🔖 -> Trash आइकन से सीधे डिलीट कर सकते हैं)।'
+          : 'Panwar ji, do you want to delete ALL Memory or one specific note? Tell me the topic, or open Bookmark (🔖) above to delete any item directly.',
+      }
+    }
+
+    const res = deleteMemoriesByTopic(topic)
+    if (res.ok) {
+      const preview = res.removedNotes.map((m) => `"${m.text}"`).slice(0, 2).join(', ')
+      return {
+        forgottenTopic: topic,
+        text: hi
+          ? `ठीक है पंवार जी, मैंने यह जानकारी Memory से हटा दी है (${preview}) — अब आगे की बातचीत में इसका इस्तेमाल नहीं करूँगी।`
+          : `Done Panwar ji — removed from your Memory (${preview}), and I will not bring it up in future chat.`,
+      }
+    }
+    if (res.notFound) {
+      const isMatRakhna = /yaad mat|mat rakh|याद मत/i.test(cleanRaw)
+      if (isMatRakhna) {
+        return {
+          forgottenTopic: topic,
+          text: hi
+            ? `ठीक है पंवार जी, "${res.topic}" पहले से Memory में सेव नहीं था और आगे की बातचीत में भी इसे याद नहीं रखूँगी।`
+            : `Got it Panwar ji — "${res.topic}" was not saved in Memory, and I will forget it for future turns too.`,
+        }
+      }
+      return {
+        text: hi
+          ? `पंवार जी, मुझे "${res.topic}" से जुड़ी कोई सेव की हुई बात Memory में नहीं मिली — इसलिए कोई गलत चीज़ डिलीट नहीं की। आप ऊपर Bookmark (🔖) बटन -> लिस्ट में Trash आइकन से देख व हटा सकते हैं।`
+          : `Panwar ji, I could not find any saved note matching "${res.topic}" in Memory. You can check and delete individual notes via Bookmark (🔖) -> Trash icon above.`,
+      }
+    }
+    return {
+      text: hi
+        ? `पंवार जी, यह जानकारी डिलीट नहीं हो पाई (${res.errorReason || 'Storage error'})। कृपया Bookmark (🔖) बटन खोलकर Trash आइकन से डिलीट करें।`
+        : `Panwar ji, could not delete from storage (${res.errorReason}). Please open Bookmark (🔖) above and use the Trash icon.`,
     }
   }
 
@@ -804,6 +1074,82 @@ export function handleMemoryIntent(raw, { forceRemember = false, isPersonalUnloc
     if (content.length >= 2) {
       const saved = saveMemoryNote(content)
       return { text: formatSavedConfirmation(saved, hi) }
+    }
+  }
+
+  // Friendly Banter & Exact Friend Replies for Panwar ji (no robotic lines, no pet names)
+  if (/^(kya kar rahi ho|kya kar rhi ho|kya kr rhi ho|क्या कर रही हो)[\s?!।.]*$/i.test(cleanRaw)) {
+    return {
+      text: 'कुछ खास नहीं पंवार जी 😂 आप बताओ, आज क्या नया चल रहा है?',
+    }
+  }
+  if (/^(ek baat batani hai|ek bat btani hai|ek baat kehni hai|एक बात बतानी है)[\s?!।.]*$/i.test(cleanRaw)) {
+    return {
+      text: 'हाँ जी, बताइए पंवार जी, पूरी बात सुन रही हूँ।',
+    }
+  }
+
+  if (
+    /\b(kuch samajh nahi|samajh nhi aa raha|samajh nahi aa raha|confused|palle nahi)\b/i.test(cleanRaw) ||
+    /कुछ समझ नहीं आ रहा|समझ नहीं आ रहा/.test(cleanRaw)
+  ) {
+    return {
+      text: hi
+        ? 'अरे पंवार जी, कोई बात नहीं! बताओ क्या समझ नहीं आ रहा? मैं आपको आराम से आसान भाषा में समझाती हूँ।'
+        : 'Hey Panwar ji, no worries at all! Tell me what feels confusing and I will explain it step by step.',
+    }
+  }
+
+  if (
+    (/\b(man kharab|mood off|pareshan|pareshn|pareshani|problem|problm|parblem|prblm|dikkat|tension|tensn|udaas|udas|sad|ghabra)\b/i.test(
+      cleanRaw
+    ) ||
+      /मन खराब|परेशान|परेशानी|प्रॉब्लम|दिक्कत|टेंशन|उदास|घबरा/.test(cleanRaw)) &&
+    cleanRaw.split(/\s+/).length <= 12
+  ) {
+    return {
+      text: hi
+        ? 'अरे पंवार जी, क्या हो गया? किसने परेशान कर दिया? आराम से बताओ, पूरी बात सुन रही हूँ।'
+        : 'Hey Panwar ji, what happened? Take your time and tell me what is bothering you — I am listening carefully.',
+    }
+  }
+
+  if (
+    /\b(khush hoon|khush hu|bahut khushi|khushi ho rahi|maza aa gaya|baat ban gayi|kaam ho gaya|good news|selection ho gaya|pass ho gaya)\b/i.test(
+      cleanRaw
+    ) ||
+    /खुश हूँ|बहुत खुशी|मज़ा आ गया|काम हो गया|पास हो गया/.test(cleanRaw)
+  ) {
+    return {
+      text: hi
+        ? 'अरे वाह पंवार जी! 😂 आज तो बड़ी खुशखबरी लग रही है, बताओ क्या हुआ?'
+        : 'Haha awesome Panwar ji! 😂 Sounds like great news today — come on, tell me what happened!',
+    }
+  }
+
+  // "Main kaun hoon?" / "Who am I?" -> Full personal bio + saved memory highlights
+  if (
+    /\b(main kaun|mai kaun|me kaun|mai kon|me kon|main kon|who am i|mere bare me bata|mere baare mein bata)\b/i.test(
+      cleanRaw
+    ) ||
+    /मैं कौन|मेरे बारे में बता/.test(cleanRaw)
+  ) {
+    const notes = loadMemories()
+    const location = profile.location || RAJESH_PERSONAL_PROFILE.hometown
+    const education = profile.education || 'BCA, Glocal University, 2024'
+    const pending = notes.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal'))
+    const recentHighlights = notes
+      .slice(0, 3)
+      .map((m) => `${m.text} (${m.dateStr})`)
+      .join(' | ')
+    return {
+      text: hi
+        ? `अरे पंवार जी, आप पूछ रहे हैं कि आप कौन हैं 😂! मेरी जानकारी और Portfolio रिकॉर्ड के हिसाब से आप Rajesh Panwar हैं (${location}, ${education}; React, Angular, Node.js, PHP और प्रोजेक्ट्स: Rajesh Video Studio, HRMS, CRM/SFA, LocalMart)। ${
+            notes.length
+              ? `आपकी खुद की सेव की हुई Personal Memory में ${notes.length} बातें दर्ज हैं (${recentHighlights}), और ${pending.length} अधूरे काम ट्रैक हो रहे हैं।`
+              : 'परिवार, कमाई या निजी योजनाओं की कोई अलग Personal Memory अभी आपने सेव नहीं की है — जो आप बताएँगे, सिर्फ़ वही सेव करूँगी।'
+          }`
+        : `Testing me, Panwar ji? 😂 From verified profile records you are Rajesh Panwar (${location}, ${education}). ${notes.length ? `In your saved Personal Memory I have ${notes.length} note(s): ${recentHighlights}.` : 'You have not saved separate personal family/income notes yet — I will only state what you actually share.'}`,
     }
   }
 
@@ -887,6 +1233,8 @@ export function handleMemoryIntent(raw, { forceRemember = false, isPersonalUnloc
 
   if (wantsPending && isPureQuestion) {
     const notes = loadMemories()
+    const location = profile.location || RAJESH_PERSONAL_PROFILE.hometown
+    const education = profile.education || 'BCA, Glocal University, 2024'
     const pending = notes.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal'))
     if (!pending.length) {
       return {
@@ -912,7 +1260,7 @@ export function handleMemoryIntent(raw, { forceRemember = false, isPersonalUnloc
 
   const isRajeshCheckIn =
     /^(hi|hello|hey|namaste|haan|han|suno|bhai|dost)?[,\s]*(main|mai|me)\s+rajesh\b/i.test(cleanRaw) ||
-    /^(rajesh hoon|rajesh hu|मैं राजेश हूँ|मैं राजेश|राजेश बोल रहा)/.test(cleanRaw)
+    /^(rajesh hoon|rajesh hu|मैं राजेश हूँ|मैं राजेश|राजेश बोल रहा)$/i.test(cleanRaw)
 
   const wantsSave =
     /\b(yaad rakhna|yaad rakh|yaar rakhna|yaar raha|yaad rakho|store kar|store karo|store this|save kar|save karo|likh le|likh lo|rakh le|note kar|note karo|save note|save this|remember that|remember this|bhool mat|bhool na|apne bare me bta raha|apni bar me.*bta raha)\b/i.test(
@@ -921,15 +1269,17 @@ export function handleMemoryIntent(raw, { forceRemember = false, isPersonalUnloc
 
   const autoPersonalStatement =
     !isPureQuestion &&
-    (/\b(mujhe .* (pasand|napasand|achha|bura|karna hai|seekhna hai|banana hai)|mera (goal|sapna|target|plan|adhoora kaam|family|parivar|dost|exam|business|project)|meri (yojana|ruchi|pasand|pariksha|emi|salary)|.* (lene hain|lena hai|dene hain|dena hai|udhar|emi bhari|salary aayi|kharch hue|bachat hui|shuru kiya))\b/i.test(
+    (/\b(mujhe .* (pasand|napasand|achha|bura|karna hai|seekhna hai|banana hai|jaana hai)|mera (goal|sapna|target|plan|adhoora kaam|family|parivar|dost|bhai|papa|ghar|exam|business|project)|meri (yojana|ruchi|pasand|pariksha|emi|salary|mummy|behen|tabiyat)|.* (lene hain|lena hai|dene hain|dena hai|udhar|emi bhari|salary aayi|kharch hue|kharch kiya|kharch kiye|bachat hui|shuru kiya))\b/i.test(
       cleanRaw
     ) ||
-      /मेरा (सपना|लक्ष्य|प्लान|अधूरा काम|परिवार|दोस्त)|मुझे .* (पसंद|नापसंद|करना है|सीखना है)|लेने हैं|देने हैं|उधार|शुरू किया/.test(
+      /मेरा (सपना|लक्ष्य|प्लान|अधूरा काम|परिवार|दोस्त|भाई|घर)|मेरी (मम्मी|बहन|तबीयत)|मुझे .* (पसंद|नापसंद|करना है|सीखना है|जाना है)|लेने हैं|देने हैं|उधार|शुरू किया|खर्च कि/.test(
         cleanRaw
       ))
 
   if (isRajeshCheckIn && !wantsSave && !autoPersonalStatement && cleanRaw.split(/\s+/).length <= 8) {
     const notes = loadMemories()
+    const location = profile.location || RAJESH_PERSONAL_PROFILE.hometown
+    const education = profile.education || 'BCA, Glocal University, 2024'
     const pending = notes.filter((m) => !m.done && (m.category === 'task' || m.category === 'goal'))
     if (pending.length > 0) {
       const top = pending
@@ -938,14 +1288,14 @@ export function handleMemoryIntent(raw, { forceRemember = false, isPersonalUnloc
         .join(' और ')
       return {
         text: hi
-          ? `अरे स्वागत है मेरे दोस्त राजेश! पलवल वाले अपने Full Stack सफर (React, Angular, Node.js, PHP) में आप बढ़िया कर रहे हो। आपकी Memory में ${notes.length} बातें सुरक्षित हैं और ये अधूरे काम बाकी हैं: ${top}। बताइए आज किस चीज़ पर बात करनी है?`
-          : `Welcome back, my friend Rajesh! You have ${notes.length} saved Memory entries and ${pending.length} pending item(s): ${top}. How can I help you today?`,
+          ? `अरे स्वागत है पंवार जी! 😂 मैं आपकी दोस्त Rajesh AI हूँ — पलवल वाले Full Stack सफर (React, Angular, Node.js, PHP) में बढ़िया चल रहे हो! Memory में ${notes.length} बातें हैं और ये अधूरे काम याद दिला दूँ: ${top}। आज क्या नया चल रहा है?`
+          : `Hey Panwar ji! 😂 Welcome back — I have ${notes.length} notes and ${pending.length} pending item(s): ${top}. What’s new today?`,
       }
     }
     return {
       text: hi
-        ? `नमस्ते मेरे दोस्त राजेश! बिल्कुल मैं आपको जानता हूँ — राजेश पंवार, पलवल, हरियाणा (React, Angular, Node.js, PHP)। ${notes.length ? `आपकी ${notes.length} जीवन की बातें Memory में सुरक्षित हैं।` : 'आप जब भी कोई परिवार, करियर, पैसे का हिसाब या लक्ष्य बताएँगे, मैं Memory में सेव रखूँगा।'} बताइए आज क्या नया है?`
-        : `Hey Rajesh! Good to see you again. ${notes.length ? `I have ${notes.length} saved notes in your Personal Memory.` : 'Share any life update, finance record, or plan anytime!'} How can I help today?`,
+        ? `अरे पंवार जी! 😂 मैं आपकी दोस्त Rajesh AI हूँ। बिल्कुल जानती हूँ आपको — राजेश पंवार, पलवल, हरियाणा! ${notes.length ? `आपकी ${notes.length} बातें Memory में सुरक्षित हैं।` : 'कोई भी बात, सपना, खुशी या काम हो तो बताओ, मैं सब याद रखूँगी।'} आप बताओ, आज क्या नया चल रहा है?`
+        : `Hey Panwar ji! 😂 Always good to chat with you! ${notes.length ? `I have ${notes.length} memories stored safely.` : 'Tell me anything anytime.'} What are we up to today?`,
     }
   }
 
@@ -1053,7 +1403,7 @@ export function buildLocalRajeshReply(
     }
   }
 
-  const memReply = handleMemoryIntent(raw, { isPersonalUnlocked })
+  const memReply = handleMemoryIntent(raw, { isPersonalUnlocked, profile })
   if (memReply) return memReply
 
   if (q.includes('game') || q.includes('arcade') || q.includes('खेल') || q.includes('गेम')) {
@@ -1155,6 +1505,9 @@ export function buildLocalRajeshReply(
   if (
     /\b(palwal|badli|haryana|gaon|village|kahan se|kahan ke|where.*from|live|rehte|hometown|address|शहर|गाँव|कहाँ)\b/i.test(
       raw
+    ) &&
+    !/\b(weather|mausam|taapman|temperature|barish|forecast|news|khabar|doori|duri|distance|route)\b|मौसम|बारिश|खबर|दूरी|रास्ता/i.test(
+      raw
     )
   ) {
     return {
@@ -1226,18 +1579,63 @@ export function buildLocalRajeshReply(
         : `Hello! How can I help you today?`,
     }
   }
-  if (/\b(kaise ho|kya haal|how are you|how r u|कैसे हो|क्या हाल)\b/i.test(raw)) {
+  if (/\b(kaise ho|kya haal|how are you|how r u|कैसे हो|क्या हाल|kese ho)\b/i.test(raw)) {
     return {
       text: hi
-        ? `मैं बिल्कुल बढ़िया हूँ, धन्यवाद! बताइए आप कैसे हैं और क्या जानना चाहते हैं?`
-        : `I am doing great, thank you! How can I help you today?`,
+        ? `मस्त हूँ पंवार जी 😂! आप बताओ, आज कैसे हो और क्या नया चल रहा है?`
+        : `Doing great Panwar ji! 😂 How are you today and what’s new?`,
     }
   }
   if (/\b(thank|thanks|shukriya|dhanyavaad|धन्यवाद|शुक्रिया)\b/i.test(raw)) {
     return {
       text: hi
-        ? `आपका बहुत-बहुत स्वागत है! और कुछ पूछना हो तो बताइए।`
-        : `You are most welcome! Let me know if you need anything else.`,
+        ? `अरे दोस्ती में कैसा धन्यवाद पंवार जी! 😂 कुछ और काम हो या कोई फोटो/जानकारी चाहिए तो बोलो!`
+        : `Anytime Panwar ji! 😂 Friends don’t need formal thanks — tell me whenever you need anything!`,
+    }
+  }
+
+  // Honest guidance for Sarkari Naukri / live vacancies & city distances (never invent unverified dates or km)
+  if (/\b(sarkari naukri|bharti|vacancy|admit card|ssc|hssc|upsc|सरकारी नौकरी|भर्ती|वैकेंसी)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `राजेश, बिना ताज़ा सरकारी नोटिफिकेशन जाँचे मैं कोई गलत तारीख़ नहीं बताऊँगी। एकदम पक्की ताज़ा भर्ती देखने के लिए official पोर्टल ssc.gov.in, hssc.gov.in या sarkariresult.com ज़रूर चेक करो, और Gemini API चालू करने पर मैं फॉर्म व सिलेबस की पूरी तैयारी में मदद करूँगी!`
+        : `Rajesh, I won’t guess exam or vacancy dates without checking live official portals — please check ssc.gov.in, hssc.gov.in, or sarkariresult.com for verified notifications, and I can help plan your syllabus!`,
+    }
+  }
+  if (/\b(doori|duri|distance|kitna dur|kitne km|रस्ता|रास्ता|दूरी|कितनी दूर)\b/i.test(raw)) {
+    return {
+      text: hi
+        ? `राजेश, शहरों के बीच एकदम सटीक किलोमीटर और ताज़ा ट्रैफिक रूट के लिए Google Maps देखना सबसे सही रहता है — अगर तुम दोनों जगहों के नाम और अपने प्लान बताओगे (और Gemini API कनेक्ट होगा), तो मैं सफर की पूरी प्लानिंग में मदद कर सकती हूँ!`
+        : `For exact road distance and live routes between two cities, Google Maps gives the most accurate numbers — share your trip plan anytime and I will help organize it!`,
+    }
+  }
+
+  // Safe general math & itemized totals calculation (runs before memory matching so "500 + 1200 + 300" calculates!)
+  const mathAns = trySafeMath(raw)
+  if (mathAns) {
+    if (mathAns === 'divide-zero') {
+      return {
+        text: hi ? 'किसी भी संख्या को शून्य से भाग नहीं दिया जा सकता।' : 'A number cannot be divided by zero.',
+      }
+    }
+    return {
+      text: hi ? `इसका उत्तर है ${mathAns}` : `The answer is ${mathAns}`,
+    }
+  }
+
+  // Honest offline notice for real-time news/weather/photos before memory matching & static today/date check
+  if (/\b(photo|pic|pics|picture|image|tasveer|tashveer|wallpaper)\b|फोटो|तस्वीर|चित्र/i.test(raw)) {
+    return {
+      text: hi
+        ? `अरे पंवार जी, असली फोटो इंटरनेट से लाने के लिए अभी बैकएंड/इंटरनेट कनेक्शन नहीं मिल पाया — मैं बिना सही फोटो मिले कोई गलत तस्वीर नहीं दिखाऊँगी। कृपया लोकल या लाइव सर्वर से दोबारा पूछें!`
+        : `Panwar ji, I couldn’t reach the live web photo server right now — I won’t show a wrong placeholder photo. Try again once the server is connected!`,
+    }
+  }
+  if (/\b(latest|breaking|today.*news|aaj ki khabar|taaza khabar|weather|mausam|taapman|temperature|barish|forecast)\b|ताजा|ताज़ा|मौसम|बारिश|खबर|समाचार/i.test(raw)) {
+    return {
+      text: hi
+        ? `राजेश, अभी Live Internet Search या Gemini उपलब्ध नहीं हो पाया — इसलिए मैं बिना ताज़ा जानकारी जाँचे कोई पुरानी बात नहीं बताऊँगी। कृपया अपना इंटरनेट कनेक्शन या Gemini API key चेक करें।`
+        : `Rajesh, Live Internet Search or Gemini is currently unreachable, so I won’t serve stale information as current. Please check your internet connection or API configuration.`,
     }
   }
 
@@ -1249,19 +1647,6 @@ export function buildLocalRajeshReply(
       .join('। ')
     return {
       text: summary,
-    }
-  }
-
-  // Safe general math calculation
-  const mathAns = trySafeMath(raw)
-  if (mathAns) {
-    if (mathAns === 'divide-zero') {
-      return {
-        text: hi ? 'किसी भी संख्या को शून्य से भाग नहीं दिया जा सकता।' : 'A number cannot be divided by zero.',
-      }
-    }
-    return {
-      text: hi ? `इसका उत्तर है ${mathAns}` : `The answer is ${mathAns}`,
     }
   }
 
@@ -1332,8 +1717,8 @@ export function buildLocalRajeshReply(
   if (/\b(career|future|study|padhai|job tip|advice|salah|karna chahiye|seekhu)\b/i.test(raw) || /करियर|भविष्य|सलाह|सीखूँ/.test(raw)) {
     return {
       text: hi
-        ? 'राजेश दोस्त, आपका React, Angular, Node.js और PHP का कॉम्बो बहुत मजबूत है! रोज़ 1 छोटा फीचर या प्रोजेक्ट GitHub पर पुश करो और सिस्टम डिज़ाइन के बेसिक्स समझो — आपका भविष्य बहुत उज्ज्वल रहेगा।'
-        : 'Rajesh, your React, Angular, Node.js, and PHP combination is super practical! Build one real project feature consistently, push to GitHub, and explain your architecture clearly in interviews.',
+        ? 'पंवार जी, टेक करियर में आगे बढ़ने का सबसे पक्का तरीका है: एक स्टैक मज़बूत रखें, रोज़ थोड़ा असली प्रोजेक्ट कोड GitHub पर डालें, और बेसिक सिस्टम डिज़ाइन व इंटरव्यू सवाल समझें। किसी खास टॉपिक पर पूछना हो तो बताओ!'
+        : 'Panwar ji, for steady career growth: go deep in one core stack, ship real projects to GitHub consistently, and practice explaining architecture clearly. Ask me about any specific topic!',
     }
   }
   if (/\b(rajdhani|capital of india|pm of india|bharat)\b/i.test(raw)) {
@@ -1344,10 +1729,24 @@ export function buildLocalRajeshReply(
     }
   }
 
+  // Borderline informative personal sentence -> politely ask before saving instead of assuming or bluffing
+  if (
+    !isUnclearPrompt(raw) &&
+    raw.split(/\s+/).length >= 3 &&
+    /\b(main|mai|me|mera|meri|mere|maine|kal|aaj|parson|अगले|मेरा|मेरी|मैंने)\b/i.test(raw) &&
+    !raw.trim().endsWith('?')
+  ) {
+    return {
+      text: hi
+        ? `पंवार जी, मैं बिना पूछे गलत अंदाज़ा नहीं लगाऊँगी — क्या इस जानकारी को आगे के लिए याद रखना है? ("हाँ" बोलें या नीचे Save दबाएँ)`
+        : `Panwar ji, should I save this info in Memory for future reference? (Say "Yes" or toggle Save)`,
+    }
+  }
+
   return {
     text: hi
-      ? `अच्छा सवाल है दोस्त राजेश! अगर इसे याद रखना है तो बोलें "याद रखना ..."। बाकी पूरी दुनिया के गहरे जवाब के लिए Vercel या server/.env में Gemini API key जोड़ें, या मुझसे React, Angular, Node.js, PHP, करियर और अपने प्लान के बारे में पूछें!`
-      : `Good question, Rajesh! To save a personal note, just say "Remember that...". For deep open-ended topics, enable your Gemini API key in server/.env or Vercel — or ask me about React, Angular, Node.js, PHP, your career, or saved plans anytime!`,
+      ? `पंवार जी, आपकी इस बात की पक्की जानकारी अभी मेरे पास नहीं है और मैं अपनी तरफ़ से कहानी या अंदाज़ा नहीं बनाऊँगी। अगर सवाल थोड़ा अलग या आसान तरीके से लिखेंगे, या इंटरनेट/Gemini सर्च चालू होगा, तो मैं सही जानकारी खोज कर दूँगी।`
+      : `Panwar ji, I don’t have a verified answer for that offline and I won’t guess or make anything up. Try rephrasing simply or ask when live search/Gemini is connected!`,
   }
 }
 
@@ -1370,8 +1769,8 @@ export async function askRajeshAI({
     }
   }
 
-  // Always save / recall Rajesh's personal dated notes immediately with localStorage persistence
-  const memoryOutcome = handleMemoryIntent(clean, { forceRemember, isPersonalUnlocked })
+  // Always save / recall Rajesh's personal dated notes & check unclear input immediately
+  const memoryOutcome = handleMemoryIntent(clean, { forceRemember, isPersonalUnlocked, history, profile })
   if (memoryOutcome) {
     return { ...memoryOutcome, mode: 'memory' }
   }
@@ -1410,7 +1809,9 @@ export async function askRajeshAI({
     if (res.ok && body?.ok && body.reply) {
       return {
         text: body.reply,
-        mode: 'gemini',
+        mode: body.mode || 'gemini',
+        sources: Array.isArray(body.sources) ? body.sources : [],
+        images: Array.isArray(body.images) ? body.images : [],
         ...getActionForPrompt(clean, { onOpenGames, onOpenResume }),
       }
     }

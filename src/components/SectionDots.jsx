@@ -27,10 +27,8 @@ export default function SectionDots({ activeSection }) {
             className="group flex items-center gap-2 focus-ring rounded-full px-1 py-0.5"
           >
             <span
-              className={`font-mono text-[10px] transition-all ${
-                active
-                  ? 'opacity-100 text-sky-400 translate-x-0'
-                  : 'opacity-0 group-hover:opacity-100 text-ink-400 translate-x-1 group-hover:translate-x-0'
+              className={`font-mono text-[10px] transition-all opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 ${
+                active ? 'text-sky-400 font-semibold' : 'text-ink-400'
               }`}
             >
               {d.label}

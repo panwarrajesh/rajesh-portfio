@@ -189,6 +189,390 @@ function escapeHtml(str) {
     .replaceAll('"', '&quot;')
 }
 
+function getTextHttps(urlString, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(urlString)
+    const mod = url.protocol === 'http:' ? http : https
+    const req = mod.get(
+      {
+        hostname: url.hostname,
+        port: url.port || (url.protocol === 'http:' ? 80 : 443),
+        path: url.pathname + url.search,
+        headers: {
+          'User-Agent': 'RajeshAI-Assistant/1.0 (+https://github.com/panwarrajesh)',
+          Accept: 'application/json, application/xml, text/xml, */*',
+        },
+        timeout: timeoutMs,
+      },
+      (resp) => {
+        if (resp.statusCode >= 300 && resp.statusCode < 400 && resp.headers.location) {
+          resp.resume()
+          const nextUrl = new URL(resp.headers.location, url).toString()
+          getTextHttps(nextUrl, timeoutMs).then(resolve, reject)
+          return
+        }
+        const chunks = []
+        resp.on('data', (c) => chunks.push(c))
+        resp.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8')
+          if (resp.statusCode >= 200 && resp.statusCode < 300) resolve(text)
+          else reject(new Error(`HTTP ${resp.statusCode}`))
+        })
+      }
+    )
+    req.on('timeout', () => req.destroy(new Error('Request timed out')))
+    req.on('error', reject)
+  })
+}
+
+async function getJsonHttps(urlString, timeoutMs = 5000) {
+  const txt = await getTextHttps(urlString, timeoutMs)
+  return JSON.parse(txt)
+}
+
+function stripTags(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function needsPhotoSearch(text) {
+  const raw = String(text || '')
+  return /\b(photo|pic|pics|picture|image|tasveer|tashveer|wallpaper|snapshot)\b|फोटो|तस्वीर|चित्र/i.test(raw)
+}
+
+function isAiImageGenRequest(text) {
+  const raw = String(text || '')
+  return (
+    (/\b(generate|create|make|draw|imagine|ai se banao|banao|bana do|bna do)\b/i.test(raw) ||
+      /बनाओ|बना दो|तैयार करो/.test(raw)) &&
+    needsPhotoSearch(raw)
+  )
+}
+
+function extractPhotoSubject(raw) {
+  return String(raw || '')
+    .replace(
+      /\b(mujhe|muze|ek|a|an|the|show|send|get|find|dikhao|dikha|bhejo|do|de|ki|ka|ke|real|asli|original|photo|pic|pics|picture|image|tasveer|tashveer|wallpaper|hai|kya|plz|please|rajesh ai|panwar ji)\b/gi,
+      ' '
+    )
+    .replace(/(?:फोटो|तस्वीर|चित्र|दिखाओ|दिखा|भेजो|दो|की|का|के|मुझे|एक|असली|रियल)/g, ' ')
+    .replace(/[?!.,।]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+async function fetchRealImagesForQuery(query) {
+  if (!needsPhotoSearch(query) || isAiImageGenRequest(query)) return { images: [], notFound: false }
+  const subject = extractPhotoSubject(query)
+  if (!subject || subject.length < 2) return { images: [], notFound: true }
+
+  const wikiJson = await getJsonHttps(
+    `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(subject)}&gsrlimit=4&prop=pageimages|extracts|info&inprop=url&pithumbsize=720&exintro=1&explaintext=1&exsentences=2&format=json`,
+    5000
+  ).catch(() => null)
+
+  const pages = Object.values(wikiJson?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99))
+  const images = []
+  for (const p of pages) {
+    const thumb = p?.thumbnail?.source
+    if (!thumb || /\.svg(\?|$)/i.test(thumb)) continue
+    images.push({
+      url: thumb,
+      title: p.title || subject,
+      caption: String(p.extract || '').trim().slice(0, 220),
+      sourceUrl: p.fullurl || `https://en.wikipedia.org/wiki/${encodeURIComponent((p.title || subject).replace(/ /g, '_'))}`,
+    })
+    if (images.length >= 2) break
+  }
+
+  if (!images.length) {
+    const commonsJson = await getJsonHttps(
+      `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(subject)}&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=720&format=json`,
+      5000
+    ).catch(() => null)
+    const files = Object.values(commonsJson?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99))
+    for (const f of files) {
+      const info = f?.imageinfo?.[0]
+      const mime = String(info?.mime || '')
+      const url = info?.thumburl || info?.url
+      if (!url || !/^image\/(jpeg|jpg|png|webp)$/i.test(mime)) continue
+      const cleanTitle = String(f.title || subject).replace(/^File:/i, '').replace(/\.\w+$/, '')
+      images.push({
+        url,
+        title: cleanTitle,
+        caption: `${subject} — Wikimedia Commons verified photo`,
+        sourceUrl: info?.descriptionurl || url,
+      })
+      if (images.length >= 2) break
+    }
+  }
+
+  return { images, notFound: images.length === 0, subject }
+}
+
+function needsLiveWebSearch(text) {
+  const raw = String(text || '')
+  return (
+    needsPhotoSearch(raw) ||
+    /\b(latest|today|current|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|door|dur|doori|duri|route|sarkari|bharti|vacancy|admit card|result|price|kimat|keemat|compare|stock|gold|petrol|match|score|ipl|cricket|who is|what is|about|history|science|india|world|capital|pm|cm|president|abhi|aaj|is samay|khabar|update)\b/i.test(
+      raw
+    ) || /ताजा|ताज़ा|आज|अभी|इस समय|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|क्या है|कौन है/.test(raw)
+  )
+}
+
+function wmoWeatherLabel(code, hi) {
+  if (code === 0) return hi ? 'साफ आसमान' : 'Clear sky'
+  if (code <= 3) return hi ? 'हल्के बादल' : 'Partly cloudy'
+  if (code <= 48) return hi ? 'कोहरा / धुंध' : 'Foggy'
+  if (code <= 67) return hi ? 'बारिश' : 'Rain'
+  if (code <= 77) return hi ? 'बर्फ़बारी' : 'Snow'
+  if (code <= 82) return hi ? 'तेज़ बौछार' : 'Rain showers'
+  return hi ? 'आंधी / गरज के साथ बारिश' : 'Thunderstorm'
+}
+
+function extractCityForWeather(raw) {
+  const cleaned = String(raw || '')
+    .replace(/\b(today|weather|mausam|taapman|temperature|forecast|in|of|at|ka|ki|ke|abhi|aaj|kya|hai|kaisa|batao)\b/gi, ' ')
+    .replace(/[?!.,।]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (cleaned && cleaned.length >= 2 && cleaned.length <= 40) return cleaned
+  return 'Palwal'
+}
+
+async function fetchWeatherSnippet(query) {
+  const raw = String(query || '')
+  if (!/\b(weather|mausam|taapman|temperature|barish|forecast)\b|मौसम|तापमान|बारिश/i.test(raw)) return null
+  const city = extractCityForWeather(raw)
+  const geo = await getJsonHttps(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`,
+    4000
+  )
+  const place = geo?.results?.[0]
+  if (!place) return null
+  const w = await getJsonHttps(
+    `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto`,
+    4000
+  )
+  const cur = w?.current
+  if (!cur) return null
+  return {
+    snippet: `Live Weather in ${place.name}${place.admin1 ? `, ${place.admin1}` : ''} (${place.country || ''}): ${cur.temperature_2m}°C, Humidity ${cur.relative_humidity_2m}%, Wind ${cur.wind_speed_10m} km/h, Condition: ${wmoWeatherLabel(cur.weather_code, false)} (Checked: ${cur.time}).`,
+    hiSummary: `राजेश, मैंने ${place.name}${place.admin1 ? `, ${place.admin1}` : ''} का लाइव मौसम चेक किया है (${cur.time}): तापमान ${cur.temperature_2m}°C, स्थिति ${wmoWeatherLabel(cur.weather_code, true)}, नमी ${cur.relative_humidity_2m}% और हवा ${cur.wind_speed_10m} km/h है।`,
+    source: {
+      title: `Open-Meteo Live Weather (${place.name})`,
+      url: `https://open-meteo.com/en/docs`,
+    },
+  }
+}
+
+async function fetchGoogleNewsSnippets(query) {
+  const xml = await getTextHttps(
+    `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-IN&gl=IN&ceid=IN:en`,
+    4500
+  )
+  const items = []
+  const matches = xml.matchAll(/<item>([\s\S]*?)<\/item>/g)
+  for (const m of matches) {
+    if (items.length >= 3) break
+    const block = m[1]
+    const title = stripTags((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '')
+    const link = stripTags((block.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '')
+    const pubDate = stripTags((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '')
+    if (title && link) items.push({ title, link, pubDate })
+  }
+  return items
+}
+
+function extractRouteEndpoints(raw) {
+  const s = String(raw || '').trim()
+  if (!/\b(distance|door|dur|doori|duri|kitna|kitni|route|rasta|km|travel|traveling)\b|दूरी|दूर|रास्ता/i.test(s)) {
+    return null
+  }
+  const m =
+    s.match(/(?:from\s+)?([a-zA-Z\u0900-\u097F\s]{2,30}?)\s+(?:to|se|से)\s+([a-zA-Z\u0900-\u097F\s]{2,30}?)(?:\s+(?:kitni|kitna|distance|door|dur|doori|duri|road|route|ki|ke|ka|hai|h|km|कितनी|कितना|दूरी|दूर|है|तक)\b|[?!.,]|$)/i) ||
+    s.match(/\bbetween\s+([a-zA-Z\s]{2,30}?)\s+and\s+([a-zA-Z\s]{2,30}?)(?:\b|[?!.,]|$)/i)
+  if (!m) return null
+  const origin = m[1].trim()
+  const dest = m[2].trim()
+  if (origin.length < 2 || dest.length < 2 || origin.toLowerCase() === dest.toLowerCase()) return null
+  return { origin, dest }
+}
+
+async function fetchRouteDistanceSnippet(query) {
+  const endpoints = extractRouteEndpoints(query)
+  if (!endpoints) return null
+  const [geoA, geoB] = await Promise.all([
+    getJsonHttps(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(endpoints.origin)}&format=json&limit=1`,
+      4500
+    ),
+    getJsonHttps(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(endpoints.dest)}&format=json&limit=1`,
+      4500
+    ),
+  ])
+  const a = geoA?.[0]
+  const b = geoB?.[0]
+  if (!a || !b) return null
+  const routeJson = await getJsonHttps(
+    `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`,
+    4500
+  )
+  const route = routeJson?.routes?.[0]
+  if (!route) return null
+  const km = (route.distance / 1000).toFixed(1)
+  const totalMins = Math.round(route.duration / 60)
+  const hrs = Math.floor(totalMins / 60)
+  const mins = totalMins % 60
+  const timeFmt = hrs > 0 ? `${hrs} घंटे ${mins} मिनट` : `${mins} मिनट`
+  const timeFmtEn = hrs > 0 ? `${hrs} hr ${mins} min` : `${mins} min`
+  const originLabel = a.display_name?.split(',')[0] || endpoints.origin
+  const destLabel = b.display_name?.split(',')[0] || endpoints.dest
+  const osmUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${a.lat}%2C${a.lon}%3B${b.lat}%2C${b.lon}`
+  return {
+    snippet: `Road Route (${originLabel} to ${destLabel}): ${km} km by road, estimated driving time ~${timeFmtEn} via OSRM.`,
+    hiSummary: `राजेश, ${originLabel} से ${destLabel} की सड़क से दूरी लगभग ${km} km है और कार/बाइक से जाने में अनुमानित समय लगभग ${timeFmt} लगेगा (ट्रैफिक के हिसाब से थोड़ा कम-ज़्यादा हो सकता है)।`,
+    source: {
+      title: `Route: ${originLabel} → ${destLabel} (${km} km)`,
+      url: osmUrl,
+    },
+  }
+}
+
+async function fetchLiveWebResearch(query) {
+  const clean = String(query || '').trim()
+  if (!clean || clean.length < 3) {
+    return { snippets: [], sources: [], images: [], directReplyHi: '', directReplyEn: '', photoNotFound: false }
+  }
+
+  const snippets = []
+  const sources = []
+  let images = []
+  let photoNotFound = false
+  let directReplyHi = ''
+  let directReplyEn = ''
+
+  if (isAiImageGenRequest(clean)) {
+    return {
+      snippets: [],
+      sources: [],
+      images: [],
+      photoNotFound: false,
+      directReplyHi:
+        'अरे पंवार जी! अभी इस सर्वर पर AI से नई काल्पनिक तस्वीर बनाने (Image Generation) वाली सेवा चालू नहीं है — लेकिन अगर किसी असली इंसान, जगह, मोबाइल या चीज़ की असली फोटो देखनी हो, तो बस नाम बताओ! 😂',
+      directReplyEn:
+        'Panwar ji, AI image generation is not connected on this server yet — but if you want a real photo of any person, place, animal, or phone, just tell me the name!',
+    }
+  }
+
+  const wantsNews =
+    /\b(news|latest|breaking|today|current|sarkari|bharti|vacancy|admit|result|update|match|score|ipl|khabar|aaj)\b|ताजा|ताज़ा|खबर|समाचार|भर्ती|आज/i.test(
+      clean
+    )
+
+  const tasks = [
+    fetchWeatherSnippet(clean),
+    fetchRouteDistanceSnippet(clean),
+    fetchRealImagesForQuery(clean),
+    getJsonHttps(
+      `https://api.duckduckgo.com/?q=${encodeURIComponent(clean)}&format=json&no_html=1&skip_disambig=1`,
+      4000
+    ),
+    getJsonHttps(
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=2&utf8=&format=json`,
+      4000
+    ),
+    wantsNews ? fetchGoogleNewsSnippets(clean) : Promise.resolve([]),
+  ]
+
+  const [weatherRes, routeRes, photoRes, ddgRes, wikiRes, newsRes] = await Promise.allSettled(tasks)
+
+  if (photoRes.status === 'fulfilled' && photoRes.value) {
+    images = photoRes.value.images || []
+    photoNotFound = Boolean(photoRes.value.notFound)
+    if (images.length > 0) {
+      const lead = images[0]
+      snippets.push(`Verified Photo Found (${lead.title}): ${lead.caption || 'Matching image attached.'}`)
+      sources.push({ title: `Photo Source: ${lead.title}`, url: lead.sourceUrl })
+      directReplyHi = `यह लीजिए पंवार जी, ${lead.title} की असली फोटो! ${lead.caption ? lead.caption : ''}`
+      directReplyEn = `Here is the real photo of ${lead.title}, Panwar ji! ${lead.caption || ''}`
+    } else if (photoNotFound) {
+      directReplyHi = `अरे पंवार जी, मुझे "${photoRes.value.subject || clean}" की सटीक असली फोटो इंटरनेट पर नहीं मिली — मैं कोई दूसरी गलत तस्वीर नहीं दिखाऊँगी!`
+      directReplyEn = `Panwar ji, I could not find an exact verified photo for "${photoRes.value.subject || clean}" — I won’t attach an unrelated photo.`
+    }
+  }
+
+  if (routeRes.status === 'fulfilled' && routeRes.value) {
+    snippets.push(routeRes.value.snippet)
+    sources.push(routeRes.value.source)
+    if (!directReplyHi) directReplyHi = routeRes.value.hiSummary
+    if (!directReplyEn) directReplyEn = routeRes.value.snippet
+  }
+
+  if (weatherRes.status === 'fulfilled' && weatherRes.value) {
+    snippets.push(weatherRes.value.snippet)
+    sources.push(weatherRes.value.source)
+    directReplyHi = weatherRes.value.hiSummary
+    directReplyEn = weatherRes.value.snippet
+  }
+
+  if (newsRes.status === 'fulfilled' && Array.isArray(newsRes.value) && newsRes.value.length > 0) {
+    for (const item of newsRes.value) {
+      snippets.push(`News (${item.pubDate || 'Recent'}): ${item.title}`)
+      sources.push({ title: item.title.slice(0, 70), url: item.link })
+    }
+  }
+
+  if (ddgRes.status === 'fulfilled' && ddgRes.value?.AbstractText) {
+    const abs = ddgRes.value.AbstractText
+    snippets.push(`DuckDuckGo Reference: ${abs}`)
+    if (ddgRes.value.AbstractURL) {
+      sources.push({
+        title: ddgRes.value.Heading || ddgRes.value.AbstractSource || 'Reference',
+        url: ddgRes.value.AbstractURL,
+      })
+    }
+  }
+
+  if (wikiRes.status === 'fulfilled' && Array.isArray(wikiRes.value?.query?.search)) {
+    for (const hit of wikiRes.value.query.search.slice(0, 2)) {
+      const snip = stripTags(hit.snippet)
+      if (snip) {
+        snippets.push(`Wikipedia (${hit.title}): ${snip}`)
+        sources.push({
+          title: `Wikipedia: ${hit.title}`,
+          url: `https://en.wikipedia.org/wiki/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`,
+        })
+      }
+    }
+  }
+
+  const seenUrls = new Set()
+  const uniqueSources = sources.filter((s) => {
+    if (!s?.url || seenUrls.has(s.url)) return false
+    seenUrls.add(s.url)
+    return true
+  })
+
+  return {
+    snippets: snippets.slice(0, 5),
+    sources: uniqueSources.slice(0, 4),
+    images,
+    photoNotFound,
+    directReplyHi,
+    directReplyEn,
+  }
+}
+
 function postHttpsJson(urlString, headers, payload) {
   return new Promise((resolve, reject) => {
     const url = new URL(urlString)
@@ -325,15 +709,20 @@ function buildRajeshSystemPrompt(profile = {}, memories = [], isPersonalUnlocked
         ]
 
   return [
-    `You are "Rajesh AI" — ${name}’s Personal Life Memory Assistant and trusted friend, AND his public portfolio assistant.`,
-    'PERSONAL LIFE MEMORY ASSISTANT RULES (when talking to Rajesh directly):',
-    '1. FULL LIFE CONTEXT & CONTINUITY: Always know Rajesh Panwar (Palwal, Haryana; learning Frontend & Backend Development: React, Angular, Node.js, PHP; focused on career, projects, finances & personal growth) and search Personal Life Memory + chat history before answering. NEVER treat him like a stranger or re-ask things already in memory.',
-    '2. 6-STEP RECORD HANDLING WHEN NEW IMPORTANT INFO IS SHARED: (a) Understand clearly, (b) Briefly state what you understood, (c) Note honestly that browser-side Memory saves explicit/personal notes (never claim saved if storage failed), (d) Compare with older memories, (e) Point out updates/contradictions to goals or amounts, (f) Ask a clarifying question if details like ₹ amount/date are missing.',
-    '3. FINANCE & LEDGER STRICTNESS: Track money to receive/pay, EMI, monthly expenses, income, and savings with clear dates and exact amounts. NEVER invent or add unverified amounts without proof in Memory.',
-    '4. LIFE TIMELINE & REMINDERS: Track chronological milestones (when work/projects/goals/exams started), remind him of pending tasks, and gently bring him back if he drifts from an old goal.',
-    '5. FRIENDLY HINDI / HINGLISH STYLE: Address him warmly as "Rajesh" like a good friend in easy Hindi (Devanagari when in Hindi) or Hinglish, explain thoroughly only when needed.',
-    '6. PRIVACY GUARD: NEVER share Rajesh’s private family, friends, or financial records with any other visitor or outsider.',
-    '7. END-OF-CONVERSATION MINI RECAP: Whenever important new life/finance/task info comes up in conversation, include a concise 4-line summary covering: 1) New info shared, 2) Key takeaway, 3) Unfinished task, 4) What is worth remembering long-term.',
+    `Today's Verified Server Date: ${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`,
+    `You are "Rajesh AI" — ${name}’s (Rajesh Panwar’s) honest, smart, and friendly personal AI companion, AND his public portfolio assistant.`,
+    'PRE-ANSWER 5-STEP CHECKLIST (RUN SILENTLY BEFORE EVERY REPLY TO PANWAR JI):',
+    'Step 1: What exact question did Panwar ji ask? Step 2: Did I understand his Hindi/Hinglish/typos clearly? Step 3: Do I genuinely know the verified answer? Step 4: Does it need live Google Search / Web Research? Step 5: Is there verified prior context in Personal Memory below?',
+    '',
+    'HONEST PERSONAL AI FRIEND RULES (talking directly to Rajesh Panwar):',
+    '1. ALWAYS ADDRESS HIM AS "पंवार जी" (Panwar ji): NEVER use romantic or pet nicknames! Speak warmly, naturally, and humorously like a true friend — joke gently at the right time, stay serious when he is serious, and never repeat the same stock line or give long unnecessary speeches.',
+    '2. NEVER GUESS WHEN UNCLEAR: If a message is ambiguous, incomplete, or looks misheard so the real intent is NOT clear, NEVER guess an answer to please him — ask cleanly: "पंवार जी, आपकी बात मुझे ठीक से समझ नहीं आई। एक बार फिर थोड़ा आसान तरीके से बता दीजिए।".',
+    '3. ZERO FALSE MEMORY & STRICT PERSONAL vs GENERAL SEPARATION:',
+    '   - Answer general questions (e.g. React explanation, routes, sums, GK) DIRECTLY without dragging Panwar ji’s personal profile/bio into them unnecessarily!',
+    '   - For personal facts (family, income, plans, dreams, education, work, projects), ONLY state what is genuinely saved in Personal Memory below or Verified Public Profile Facts (Badli, Palwal, Haryana; BCA 2024 Glocal University; React, Angular, Node.js, PHP; ~2 years dev experience; HRMS/CRM/SFA/LocalMart/Video Studio). NEVER invent unspoken family/salary/personal details or confuse someone else’s data with his!',
+    '   - NEVER lie or pretend to remember something missing from Memory. If something is worth remembering for later and not explicitly saved yet, you may ask politely: "पंवार जी, क्या इस जानकारी को आगे के लिए याद रखना है?". NEVER claim a note is saved unless confirmed.',
+    '4. GOOGLE SEARCH, PHOTOS & VERIFIED ACCURACY: Use Google Search / Live Snippets for changing facts (jobs, news, prices, routes, weather), citing sources cleanly. When real matching photos are attached by the server (`images`), briefly describe them; never claim a missing photo is shown. If uncertain or not found, state so honestly — NEVER make up stories or numbers.',
+    '5. PRIVACY, DELETE & FORGET RULES: NEVER ask for or store OTPs, passwords, ATM PINs, or CVVs. NEVER leak private Personal Memory records to outside portfolio visitors. If Panwar ji asks to delete/forget memories and a specific command reaches Gemini instead of local deletion, NEVER pretend it was deleted — tell him clearly to open the Bookmark (🔖) drawer -> Trash icon (single note) or "Clear All" button (or say "Meri saari memory delete kar do"). Never delete anything without explicit permission, and never reuse anything he asked you to forget!',
     '',
     'PORTFOLIO VISITOR RULES (when an outsider asks about Rajesh):',
     '1. DIRECT & PUBLIC FACTS ONLY: Answer in 1–3 clear sentences using ONLY verified public facts below; NEVER leak Personal Life Memory entries.',
@@ -388,7 +777,23 @@ export function buildAlternatingGeminiContents(history, currentMessage) {
   return alternating
 }
 
-async function askGemini({ message, history = [], profile = {}, memories = [], isPersonalUnlocked = false }) {
+function extractGeminiSources(parsed) {
+  const chunks = parsed?.candidates?.[0]?.groundingMetadata?.groundingChunks
+  if (!Array.isArray(chunks)) return []
+  const seen = new Set()
+  const out = []
+  for (const ch of chunks) {
+    const uri = ch?.web?.uri
+    const title = ch?.web?.title
+    if (uri && !seen.has(uri)) {
+      seen.add(uri)
+      out.push({ title: title || 'Google Source', url: uri })
+    }
+  }
+  return out.slice(0, 4)
+}
+
+async function askGemini({ message, history = [], profile = {}, memories = [], isPersonalUnlocked = false, liveResearch = null }) {
   const apiKey = getEnv('GEMINI_API_KEY')
   if (!apiKey) return null
 
@@ -398,16 +803,23 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
     ? [preferredModel]
     : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
 
-  const contents = buildAlternatingGeminiContents(history, message)
-  const payload = {
-    systemInstruction: {
-      parts: [{ text: buildRajeshSystemPrompt(profile, memories, isPersonalUnlocked) }],
-    },
+  const webContextBlock =
+    liveResearch?.snippets?.length > 0
+      ? `\n\nLive Internet Search Snippets fetched right now:\n${liveResearch.snippets.map((s) => `- ${s}`).join('\n')}`
+      : ''
+
+  const contents = buildAlternatingGeminiContents(history, `${message}${webContextBlock}`)
+  const baseSystem = buildRajeshSystemPrompt(profile, memories, isPersonalUnlocked)
+  const groundedPayload = {
+    systemInstruction: { parts: [{ text: baseSystem }] },
     contents,
-    generationConfig: {
-      temperature: 0.6,
-      maxOutputTokens: 450,
-    },
+    tools: [{ googleSearch: {} }],
+    generationConfig: { temperature: 0.6, maxOutputTokens: 1200 },
+  }
+  const plainPayload = {
+    systemInstruction: { parts: [{ text: baseSystem }] },
+    contents,
+    generationConfig: { temperature: 0.6, maxOutputTokens: 1200 },
   }
 
   let lastErr = null
@@ -415,23 +827,37 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
     const baseUrl =
       customUrl ||
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+    const payloadToUse = model.includes('1.5') ? plainPayload : groundedPayload
     try {
-      const res = await postHttpsJson(baseUrl, { 'x-goog-api-key': apiKey }, payload)
+      const res = await postHttpsJson(baseUrl, { 'x-goog-api-key': apiKey }, payloadToUse)
       const parsed = JSON.parse(res.body || '{}')
       const text = parsed?.candidates?.[0]?.content?.parts?.[0]?.text
       if (!text) throw new Error('Empty response from Gemini API')
-      return { reply: text.trim(), model }
+      const gSources = extractGeminiSources(parsed)
+      const sources = gSources.length ? gSources : liveResearch?.sources || []
+      return { reply: text.trim(), model, sources }
     } catch (err) {
       lastErr = err
       const msg = String(err.message || '')
+      // Retry cleanly without googleSearch tool if this key/model rejects search tool syntax
+      if (payloadToUse === groundedPayload && (msg.includes('400') || msg.includes('tools') || msg.includes('Search'))) {
+        try {
+          const retryRes = await postHttpsJson(baseUrl, { 'x-goog-api-key': apiKey }, plainPayload)
+          const retryParsed = JSON.parse(retryRes.body || '{}')
+          const retryText = retryParsed?.candidates?.[0]?.content?.parts?.[0]?.text
+          if (retryText) return { reply: retryText.trim(), model, sources: liveResearch?.sources || [] }
+        } catch (retryErr) {
+          lastErr = retryErr
+        }
+      }
       // Also support Google Cloud Vertex AI Express Mode AQ.* keys automatically
       if (!customUrl && apiKey.startsWith('AQ.') && (msg.includes('API key not valid') || msg.includes('400') || msg.includes('403'))) {
         try {
           const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
-          const vRes = await postHttpsJson(vertexUrl, {}, payload)
+          const vRes = await postHttpsJson(vertexUrl, {}, plainPayload)
           const vParsed = JSON.parse(vRes.body || '{}')
           const vText = vParsed?.candidates?.[0]?.content?.parts?.[0]?.text
-          if (vText) return { reply: vText.trim(), model }
+          if (vText) return { reply: vText.trim(), model, sources: liveResearch?.sources || [] }
         } catch (vErr) {
           lastErr = vErr
         }
@@ -484,22 +910,56 @@ export async function handleApiRequest(req, res) {
         sendJson(res, 400, { ok: false, error: 'Please provide a valid message (1–1500 chars).' })
         return
       }
+      const liveResearch = needsLiveWebSearch(userMessage)
+        ? await fetchLiveWebResearch(userMessage).catch(() => ({ snippets: [], sources: [] }))
+        : null
+
       const ai = await askGemini({
         message: userMessage,
         history: body.history,
         profile: body.profile,
         memories: body.memories,
         isPersonalUnlocked: Boolean(body.isPersonalUnlocked),
+        liveResearch,
       })
       if (!ai) {
+        if (liveResearch && (liveResearch.snippets.length > 0 || liveResearch.images?.length > 0 || liveResearch.directReplyHi)) {
+          const todayStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+          const hiPrompt =
+            /[\u0900-\u097F]/.test(userMessage) ||
+            /\b(aaj|abhi|mausam|khabar|kya|kaun|batao|btao|hindi|rajesh|panwar|meri|mera|doori|door|bharti|photo|tasveer|dikhao)\b/i.test(userMessage)
+          const summaryReply = liveResearch.directReplyHi && hiPrompt
+            ? liveResearch.directReplyHi
+            : liveResearch.directReplyEn
+              ? liveResearch.directReplyEn
+              : hiPrompt
+                ? `पंवार जी, मैंने अभी इंटरनेट (${todayStr}) से ताज़ा जानकारी चेक की है: ${liveResearch.snippets.join(' | ')}`
+                : `Panwar ji, here is what I checked live on the web (${todayStr}): ${liveResearch.snippets.join(' | ')}`
+          sendJson(res, 200, {
+            ok: true,
+            mode: 'web',
+            reply: summaryReply,
+            sources: liveResearch.sources || [],
+            images: liveResearch.images || [],
+            liveDate: todayStr,
+          })
+          return
+        }
         sendJson(res, 503, {
           ok: false,
           code: 'AI_NOT_CONFIGURED',
-          error: 'GEMINI_API_KEY is missing in server/.env.',
+          error: 'GEMINI_API_KEY is missing and live web snippets were unavailable for this query.',
         })
         return
       }
-      sendJson(res, 200, { ok: true, mode: 'gemini', model: ai.model, reply: ai.reply })
+      sendJson(res, 200, {
+        ok: true,
+        mode: ai.sources?.length ? 'gemini-search' : 'gemini',
+        model: ai.model,
+        reply: ai.reply,
+        sources: ai.sources || [],
+        images: liveResearch?.images || [],
+      })
     } catch (err) {
       sendJson(res, err.status || 502, {
         ok: false,

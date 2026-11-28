@@ -12,10 +12,15 @@ import {
   Mic,
   MicOff,
   Volume2,
+  MapPin,
+  Eye,
+  EyeOff,
+  MessageSquare,
 } from 'lucide-react'
 import { trackSpotlight } from '../data/portfolioData.js'
 import { HIRE_CONFIG, isConfiguredSocialUrl } from '../config/hireConfig.js'
 import {
+  UNCLEAR_VOICE_REPLY,
   askRajeshAI,
   getSavedRealVoiceUrl,
   playRealVoiceAudio,
@@ -125,6 +130,8 @@ function Hero3DVisual({ profile }) {
   const [thinking, setThinking] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [micLang, setMicLang] = useState('hi-IN') // 'hi-IN' (understands Hindi + English) | 'en-IN'
+  const [replyDisplayMode, setReplyDisplayMode] = useState('speak') // 'speak' | 'always' | 'hidden'
+  const [heroReply, setHeroReply] = useState(null)
   const voiceStateRef = useRef('idle') // 'idle' | 'listening' | 'thinking' | 'speaking'
   const micLangRef = useRef('hi-IN')
 
@@ -371,6 +378,12 @@ function Hero3DVisual({ profile }) {
     const res = await askRajeshAI({ message: clean, profile })
     setThinking(false)
     pulseRef.current = 1
+    setHeroReply({
+      question: clean,
+      answer: res.text,
+      sources: res.sources || [],
+      images: res.images || [],
+    })
 
     speakRajeshText(res.text, {
       onStart: () => setSpeaking(true),
@@ -414,22 +427,44 @@ function Hero3DVisual({ profile }) {
     rec.maxAlternatives = 1
 
     let finalTranscript = ''
+    let minConfidence = 1
+    let hadSpeechError = false
     rec.onstart = () => setListening(true)
     rec.onresult = (ev) => {
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        if (ev.results[i].isFinal) finalTranscript += `${ev.results[i][0].transcript} `
+        if (ev.results[i].isFinal) {
+          const alt = ev.results[i][0]
+          const conf = typeof alt.confidence === 'number' && alt.confidence > 0 ? alt.confidence : 1
+          if (conf < minConfidence) minConfidence = conf
+          finalTranscript += `${alt.transcript} `
+        }
       }
     }
     rec.onerror = (ev) => {
       setListening(false)
-      if (ev?.error !== 'aborted' && ev?.error !== 'no-speech') {
-        playHeroIntro()
+      if (ev?.error === 'no-speech' || ev?.error === 'audio-capture') {
+        hadSpeechError = true
+        setHeroReply({ question: '(Voice unclear)', answer: UNCLEAR_VOICE_REPLY, sources: [], images: [] })
+        speakRajeshText(UNCLEAR_VOICE_REPLY, {
+          onStart: () => setSpeaking(true),
+          onEnd: () => setSpeaking(false),
+        })
       }
     }
     rec.onend = () => {
       setListening(false)
+      if (hadSpeechError) return
       const spoken = finalTranscript.trim()
-      if (spoken) runCorePrompt(spoken, true)
+      if (!spoken) return
+      if (minConfidence < 0.42 || spoken.length < 2) {
+        setHeroReply({ question: spoken, answer: UNCLEAR_VOICE_REPLY, sources: [], images: [] })
+        speakRajeshText(UNCLEAR_VOICE_REPLY, {
+          onStart: () => setSpeaking(true),
+          onEnd: () => setSpeaking(false),
+        })
+        return
+      }
+      runCorePrompt(spoken, true)
     }
     recognitionRef.current = rec
     rec.start()
@@ -453,13 +488,42 @@ function Hero3DVisual({ profile }) {
     beginRecognition()
   }
 
+  const showHeroBubble =
+    replyDisplayMode === 'hidden'
+      ? false
+      : replyDisplayMode === 'always'
+        ? Boolean(heroReply || thinking)
+        : Boolean((speaking || thinking) && (heroReply || thinking))
+
+  const locationLabel = profile.location || 'Badli, Palwal, Haryana'
+
   return (
     <div
       onClick={startCoreMic}
       onMouseMove={(e) => { onMove(e); trackSpotlight(e) }}
       onMouseLeave={() => { pointer.current = { rx: 0, ry: 0 } }}
-      className="relative cursor-pointer glass-card glass-card-hover spotlight-card p-4 sm:p-6 flex items-center justify-center overflow-hidden select-none min-h-[320px] sm:min-h-[410px]"
+      className="relative cursor-pointer glass-card glass-card-hover spotlight-card p-3.5 sm:p-5 flex flex-col items-center justify-between gap-2 overflow-hidden select-none min-h-[340px] sm:min-h-[430px]"
     >
+      {/* Clean Location + Best Friend Identity Strip */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 w-full flex flex-wrap items-center justify-between gap-2 px-1"
+      >
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-paper-200 dark:border-white/10 bg-white/80 dark:bg-white/5 font-mono text-[10px] text-ink-600 dark:text-slate-300 shadow-xs">
+          <MapPin size={11} className="text-sky-400 shrink-0" />
+          <span className="truncate max-w-[165px] sm:max-w-[210px]">{locationLabel}</span>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-400/30 bg-violet-500/10 font-mono text-[10px] text-violet-600 dark:text-violet-300">
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              listening ? 'bg-rose-400 animate-ping' : speaking ? 'bg-emerald-400 animate-ping' : 'bg-sky-400'
+            }`}
+          />
+          <span>{listening ? 'Listening...' : speaking ? 'Speaking...' : 'Rajesh AI'}</span>
+        </div>
+      </div>
+
       {/* Pure Holographic Light Aura Backdrop */}
       <div
         aria-hidden="true"
@@ -472,7 +536,7 @@ function Hero3DVisual({ profile }) {
         }`}
       />
 
-      <div className="relative w-full max-w-[300px] sm:max-w-[375px] aspect-square flex items-center justify-center">
+      <div className="relative w-full max-w-[260px] sm:max-w-[335px] aspect-square flex items-center justify-center my-auto">
         <canvas ref={canvasRef} className="w-full h-full block" aria-label="Interactive 3D voice hologram" />
 
         {/* Interactive Center Photo Avatar — tap to start/stop voice */}
@@ -481,7 +545,7 @@ function Hero3DVisual({ profile }) {
             type="button"
             onClick={startCoreMic}
             aria-label={listening ? 'Stop listening' : speaking ? 'Stop speaking' : 'Tap photo to talk with Rajesh AI'}
-            className={`pointer-events-auto group relative w-28 h-28 sm:w-32 sm:h-32 rounded-full p-1 transition-all duration-300 ${
+            className={`pointer-events-auto group relative w-24 h-24 sm:w-32 sm:h-32 rounded-full p-1 transition-all duration-300 ${
               listening
                 ? 'bg-gradient-to-tr from-rose-500 via-sky-500 to-cyan-400 shadow-[0_0_56px_rgba(244,63,94,0.75)] scale-105'
                 : speaking
@@ -526,13 +590,41 @@ function Hero3DVisual({ profile }) {
         </div>
       </div>
 
-      {/* Tiny Minimal Glowing Voice Light Capsule (No text clutter — pure visual light indicator) */}
+      {/* Live Reply Bubble: appears ONLY when AI speaks/thinks (or always if pinned, never if hidden) */}
+      {showHeroBubble && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative z-10 w-full rounded-xl border border-sky-400/30 bg-white/90 dark:bg-[#050814]/90 backdrop-blur-xl px-3 py-2 text-[11px] leading-snug shadow-lg max-h-28 overflow-y-auto"
+        >
+          {thinking ? (
+            <div className="font-mono text-sky-500 dark:text-sky-300 animate-pulse">Soch rahi hoon Rajesh... ❤️</div>
+          ) : (
+            <>
+              {heroReply?.question && (
+                <div className="font-mono text-[9.5px] text-ink-400 truncate mb-0.5">
+                  You: {heroReply.question}
+                </div>
+              )}
+              <div className="text-ink-800 dark:text-slate-100">{heroReply?.answer}</div>
+              {Array.isArray(heroReply?.images) && heroReply.images.length > 0 && (
+                <img
+                  src={heroReply.images[0].url}
+                  alt={heroReply.images[0].title || 'Photo'}
+                  className="mt-1.5 w-full max-h-24 object-cover rounded-lg border border-paper-200 dark:border-white/10"
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Sleek Voice Control Capsule with Speak-Only / Show / Hide Text & Chat */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/15 bg-[#050814]/80 backdrop-blur-xl shadow-[0_0_24px_rgba(56,189,248,0.22)]"
+        className="relative z-10 flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/15 bg-[#050814]/85 backdrop-blur-xl shadow-[0_0_24px_rgba(56,189,248,0.22)] max-w-full"
       >
         <span
-          className={`w-2 h-2 rounded-full transition-all ${
+          className={`w-2 h-2 rounded-full shrink-0 transition-all ${
             listening
               ? 'bg-rose-500 shadow-[0_0_12px_#f43f5e] animate-ping'
               : speaking
@@ -543,7 +635,7 @@ function Hero3DVisual({ profile }) {
           }`}
         />
 
-        <div className="flex items-end gap-1 h-3.5" aria-hidden="true">
+        <div className="flex items-end gap-1 h-3.5 shrink-0" aria-hidden="true">
           {[45, 85, 60, 100, 70, 90, 50].map((pct, i) => (
             <span
               key={i}
@@ -572,6 +664,42 @@ function Hero3DVisual({ profile }) {
           className="focus-ring px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-sky-500/25 font-mono text-[9.5px] font-bold text-sky-300 transition-colors"
         >
           {micLang === 'hi-IN' ? 'हिं' : 'EN'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setReplyDisplayMode((m) => (m === 'speak' ? 'always' : m === 'always' ? 'hidden' : 'speak'))
+          }
+          title={
+            replyDisplayMode === 'speak'
+              ? 'AI bole tabhi reply dikhega (tap to change)'
+              : replyDisplayMode === 'always'
+                ? 'Reply hamesha dikhega (tap to hide)'
+                : 'Text hidden — Voice only (tap to show on speak)'
+          }
+          className={`focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[9.5px] transition-colors ${
+            replyDisplayMode === 'hidden'
+              ? 'bg-rose-500/20 text-rose-300'
+              : replyDisplayMode === 'always'
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'bg-white/10 text-slate-200 hover:bg-sky-500/25'
+          }`}
+        >
+          {replyDisplayMode === 'hidden' ? <EyeOff size={10} /> : <Eye size={10} />}
+          <span>
+            {replyDisplayMode === 'speak' ? 'Speak' : replyDisplayMode === 'always' ? 'Show' : 'Hide'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent('open-rajesh-ai'))}
+          title="Open full Rajesh AI Chat & Notes"
+          className="focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-sky-500/30 to-violet-500/30 hover:from-sky-500/50 hover:to-violet-500/50 font-mono text-[9.5px] text-white transition-colors"
+        >
+          <MessageSquare size={10} />
+          <span>Chat</span>
         </button>
       </div>
     </div>

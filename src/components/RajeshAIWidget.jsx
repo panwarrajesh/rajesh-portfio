@@ -21,12 +21,17 @@ import {
   RotateCcw,
   Lock,
   Unlock,
+  ExternalLink,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import {
+  UNCLEAR_VOICE_REPLY,
   VOICE_INTRO_STORAGE_KEY,
   askRajeshAI,
   clearChatHistory,
   clearPrivacyPin,
+  deleteAllMemories,
   deleteMemoryNote,
   exportMemoriesJson,
   getSavedRealVoiceUrl,
@@ -46,15 +51,15 @@ import {
 
 const DEFAULT_WELCOME_MSG = {
   role: 'bot',
-  text: `Namaste! Main aapka Personal Life Memory Assistant & dost hoon. Bolein "Main Rajesh hoon" — aapki zindagi, family, hisab, timeline aur adhoore kaam sab yahan surakshit rahenge!`,
+  text: `अरे पंवार जी! 😂 मैं आपकी दोस्त Rajesh AI हूँ। बताओ आज क्या नया चल रहा है? कोई बात, कोडिंग, हिसाब, दुनिया की खबर या किसी चीज़ की असली फोटो देखनी हो — बस बोल दीजिए!`,
 }
 
 const SUGGESTIONS = [
-  'Main Rajesh hoon',
-  'Mere adhoore kaam',
+  'Kya kar rahi ho?',
+  'Taj Mahal ki photo dikhao',
+  'Noida se Palwal kitni door hai?',
+  'Main kaun hoon?',
   'Mera hisab',
-  'Meri timeline',
-  'Aaj ka summary',
   '🎮 PLAY GAMES',
 ]
 
@@ -64,6 +69,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   const [thinking, setThinking] = useState(false)
   const [aiMode, setAiMode] = useState('local') // 'gemini' | 'local'
   const [voiceOn, setVoiceOn] = useState(true)
+  const [textDisplayMode, setTextDisplayMode] = useState('all') // 'all' | 'speak' | 'hidden'
   const [continuousTalk, setContinuousTalk] = useState(true)
   const [micLang, setMicLang] = useState('en-IN') // 'en-IN' | 'hi-IN'
   const [listening, setListening] = useState(false)
@@ -180,10 +186,52 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
       forceRemember: rememberMode,
       isPersonalUnlocked: pinUnlocked,
     })
-    if (res.mode === 'gemini') setAiMode('gemini')
+    if (res.mode === 'gemini' || res.mode === 'gemini-search' || res.mode === 'web') {
+      setAiMode('gemini')
+    }
 
     const textOut = res.notice ? `${res.text}\n\n(Google Gemini notice: ${res.notice})` : res.text
-    pushBotReply({ text: textOut, action: res.action, actionLabel: res.actionLabel }, true, fromMic)
+
+    if (res.clearedAllMemories) {
+      clearChatHistory()
+      setMsgs([DEFAULT_WELCOME_MSG, { role: 'user', text: clean }, { role: 'bot', text: textOut }])
+      if (voiceOn) setTimeout(() => speakText(textOut, 2, false, fromMic), 40)
+      setThinking(false)
+      return
+    }
+
+    if (res.forgottenTopic) {
+      const topicTokens = String(res.forgottenTopic)
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((w) => w.length >= 3)
+      if (topicTokens.length > 0) {
+        setMsgs((prev) => {
+          const pruned = prev.filter((m) => {
+            if (m.text === clean) return true
+            const lower = String(m.text || '').toLowerCase()
+            return !topicTokens.some((t) => lower.includes(t))
+          })
+          const idx = pruned.length
+          if (voiceOn) setTimeout(() => speakText(textOut, idx, false, fromMic), 40)
+          return [...pruned, { role: 'bot', text: textOut }]
+        })
+        setThinking(false)
+        return
+      }
+    }
+
+    pushBotReply(
+      {
+        text: textOut,
+        sources: res.sources || [],
+        images: res.images || [],
+        action: res.action,
+        actionLabel: res.actionLabel,
+      },
+      true,
+      fromMic
+    )
     setThinking(false)
   }
 
@@ -218,26 +266,44 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
     rec.maxAlternatives = 1
 
     let finalTranscript = ''
+    let minConfidence = 1
+    let hadNoSpeech = false
     rec.onstart = () => setListening(true)
     rec.onresult = (ev) => {
       let interim = ''
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const t = ev.results[i][0].transcript
-        if (ev.results[i].isFinal) finalTranscript += `${t} `
-        else interim += t
+        const alt = ev.results[i][0]
+        if (ev.results[i].isFinal) {
+          const conf = typeof alt.confidence === 'number' && alt.confidence > 0 ? alt.confidence : 1
+          if (conf < minConfidence) minConfidence = conf
+          finalTranscript += `${alt.transcript} `
+        } else {
+          interim += alt.transcript
+        }
       }
       setInput((finalTranscript + interim).trim())
     }
     rec.onerror = (ev) => {
       setListening(false)
-      if (ev?.error !== 'aborted' && ev?.error !== 'no-speech') {
+      if (ev?.error === 'no-speech') {
+        hadNoSpeech = true
+        pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, false)
+      } else if (ev?.error !== 'aborted') {
         setVoiceStatus('Mic permission denied ya audio nahi mila.')
       }
     }
     rec.onend = () => {
       setListening(false)
+      if (hadNoSpeech) return
       const spokenText = finalTranscript.trim()
-      if (spokenText) send(spokenText, true)
+      if (!spokenText) return
+      if (minConfidence < 0.42 || spokenText.length < 2) {
+        setMsgs((prev) => [...prev, { role: 'user', text: spokenText }])
+        setInput('')
+        pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, true)
+        return
+      }
+      send(spokenText, true)
     }
     recognitionRef.current = rec
     rec.start()
@@ -311,16 +377,18 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   }
 
   return (
-    <div className="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-auto sm:right-5 z-[60] pointer-events-none flex flex-col items-end">
+    <div className="fixed inset-x-2 bottom-2 sm:inset-auto sm:bottom-5 sm:right-5 z-[60] pointer-events-none flex flex-col items-end">
       {open && (
-        <div className="pointer-events-auto mb-3 w-full sm:w-[375px] max-h-[78vh] rounded-2xl border border-paper-200 dark:border-white/15 bg-white/95 dark:bg-[#0B1024]/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col">
-          <div className="px-4 py-3 border-b border-paper-200 dark:border-white/10 bg-gradient-to-r from-sky-500/15 via-violet-500/15 to-cyan-500/15 flex items-center justify-between gap-2 shrink-0">
+        <div className="pointer-events-auto mb-2 w-full sm:w-[405px] h-[84dvh] max-h-[640px] sm:h-auto sm:max-h-[84vh] rounded-2xl border border-paper-200 dark:border-white/15 bg-white/95 dark:bg-[#0B1024]/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col">
+          <div className="px-3 sm:px-4 py-2.5 border-b border-paper-200 dark:border-white/10 bg-gradient-to-r from-sky-500/15 via-violet-500/15 to-cyan-500/15 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-500 to-violet-500 text-white flex items-center justify-center shrink-0">
                 <Bot size={15} />
               </div>
               <div className="min-w-0">
-                <div className="font-display font-bold text-xs text-ink-900 dark:text-paper-50">Rajesh Voice AI</div>
+                <div className="font-display font-bold text-xs text-ink-900 dark:text-paper-50 truncate">
+                  Rajesh AI · पंवार जी
+                </div>
                 <div className="flex items-center gap-1.5 font-mono text-[9.5px] text-sky-400 truncate">
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -335,14 +403,40 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                     {speakingIdx !== null
                       ? 'Speaking...'
                       : aiMode === 'gemini'
-                        ? 'Gemini Voice AI · No DB'
-                        : 'Voice Assistant · No DB'}
+                        ? 'Google Power · Live'
+                        : 'Personal Best Friend · No DB'}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1 shrink-0 ml-auto">
+              <button
+                type="button"
+                onClick={() =>
+                  setTextDisplayMode((m) => (m === 'all' ? 'speak' : m === 'speak' ? 'hidden' : 'all'))
+                }
+                title={
+                  textDisplayMode === 'all'
+                    ? 'Chat always visible (tap for Speak-Only or Hide Text)'
+                    : textDisplayMode === 'speak'
+                      ? 'Show text ONLY when AI speaks'
+                      : 'Voice-Only Mode (Text Hidden)'
+                }
+                className={`focus-ring inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border font-mono text-[9.5px] transition-colors ${
+                  textDisplayMode === 'hidden'
+                    ? 'border-rose-400/40 bg-rose-500/15 text-rose-400'
+                    : textDisplayMode === 'speak'
+                      ? 'border-amber-400/40 bg-amber-500/15 text-amber-400'
+                      : 'border-paper-200 dark:border-white/10 text-ink-400 hover:text-sky-400'
+                }`}
+              >
+                {textDisplayMode === 'hidden' ? <EyeOff size={11} /> : <Eye size={11} />}
+                <span>
+                  {textDisplayMode === 'all' ? 'All' : textDisplayMode === 'speak' ? 'Speak' : 'Hide'}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setContinuousTalk((c) => !c)}
@@ -404,7 +498,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                     : 'border-paper-200 dark:border-white/10 text-ink-400 hover:text-sky-400'
                 }`}
               >
-                My Voice
+                Voice
               </button>
 
               <button
@@ -419,7 +513,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
           </div>
 
           {showMemories && (
-            <div className="px-3.5 py-2.5 border-b border-paper-200 dark:border-white/10 bg-amber-500/10 space-y-2 shrink-0 max-h-56 overflow-y-auto">
+            <div className="px-3.5 py-2.5 border-b border-paper-200 dark:border-white/10 bg-amber-500/10 space-y-2 shrink-0 max-h-[38dvh] sm:max-h-56 overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10.5px] font-semibold text-amber-500 dark:text-amber-300">
                   Rajesh Life Memory ({memories.length}/300)
@@ -456,6 +550,18 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                         className="font-mono text-[10px] text-sky-400 hover:underline"
                       >
                         Hear All 🔊
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = deleteAllMemories()
+                          if (!res.ok) setMemoryError(res.errorReason || 'Clear All failed.')
+                          else setMemoryError('')
+                        }}
+                        title="Puri saved Memory delete karein"
+                        className="font-mono text-[10px] text-rose-400 hover:underline"
+                      >
+                        Clear All
                       </button>
                     </>
                   )}
@@ -757,45 +863,118 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
             </button>
           </div>
 
-          <div className="p-3.5 space-y-2.5 flex-1 min-h-[150px] max-h-60 overflow-y-auto text-xs">
-            {msgs.map((m, i) => (
-              <div key={i} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+          <div className="p-3.5 space-y-2.5 flex-1 min-h-[120px] sm:max-h-72 overflow-y-auto text-xs">
+            {textDisplayMode === 'hidden' || (textDisplayMode === 'speak' && speakingIdx === null && !thinking) ? (
+              <div className="h-full min-h-[100px] flex flex-col items-center justify-center text-center gap-2 py-4 px-3">
                 <div
-                  className={`max-w-[90%] rounded-xl px-3 py-2 leading-relaxed whitespace-pre-wrap ${
-                    m.role === 'user'
-                      ? 'bg-gradient-to-r from-sky-500 to-violet-500 text-white'
-                      : 'bg-paper-100 dark:bg-white/5 border border-paper-200 dark:border-white/10 text-ink-700 dark:text-ink-200'
+                  className={`w-12 h-12 rounded-full flex items-center justify-center border ${
+                    speakingIdx !== null
+                      ? 'border-emerald-400 bg-emerald-500/15 text-emerald-400 animate-pulse'
+                      : 'border-sky-400/35 bg-sky-500/10 text-sky-400'
                   }`}
                 >
-                  {m.text}
+                  {textDisplayMode === 'hidden' ? <EyeOff size={20} /> : <Volume2 size={20} />}
                 </div>
-                {m.role === 'bot' && (
-                  <div className="mt-1 flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => (speakingIdx === i ? stopSpeaking() : speakText(m.text, i, true))}
-                      className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-400 hover:text-sky-400"
+                <p className="font-mono text-[10.5px] text-ink-500 dark:text-slate-300 max-w-[260px]">
+                  {textDisplayMode === 'hidden'
+                    ? 'Voice-Only Mode ON — text chhupa hai, sirf awaaz mein baat ho rahi hai.'
+                    : 'Speak-Only Mode ON — AI jab bolegi tabhi reply dikhega.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTextDisplayMode('all')}
+                  className="px-2.5 py-1 rounded-lg border border-sky-400/30 bg-sky-500/10 font-mono text-[10px] text-sky-400 hover:bg-sky-500/20"
+                >
+                  Show All Messages
+                </button>
+              </div>
+            ) : (
+              (textDisplayMode === 'speak' ? msgs.slice(-2) : msgs).map((m, idxOffset, arr) => {
+                const i = textDisplayMode === 'speak' ? msgs.length - arr.length + idxOffset : idxOffset
+                return (
+                  <div key={i} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                    <div
+                      className={`max-w-[90%] rounded-xl px-3 py-2 leading-relaxed whitespace-pre-wrap ${
+                        m.role === 'user'
+                          ? 'bg-gradient-to-r from-sky-500 to-violet-500 text-white'
+                          : 'bg-paper-100 dark:bg-white/5 border border-paper-200 dark:border-white/10 text-ink-700 dark:text-ink-200'
+                      }`}
                     >
-                      {speakingIdx === i ? <Square size={10} className="text-rose-400" /> : <Volume2 size={11} />}
-                      <span>{speakingIdx === i ? 'Stop' : 'Listen'}</span>
-                    </button>
-                    {m.action && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          m.action()
-                          setOpen(false)
-                        }}
-                        className="inline-flex items-center gap-1 font-mono text-[10.5px] text-sky-400 hover:underline"
-                      >
-                        <span>{m.actionLabel}</span>
-                        <ArrowRight size={11} />
-                      </button>
+                      {m.text}
+                      {m.role === 'bot' && Array.isArray(m.images) && m.images.length > 0 && (
+                        <div className="mt-2 space-y-2">
+                          {m.images.map((img, ii) => (
+                            <div
+                              key={ii}
+                              className="rounded-lg overflow-hidden border border-paper-200 dark:border-white/15 bg-black/5 dark:bg-black/30"
+                            >
+                              <a href={img.sourceUrl || img.url} target="_blank" rel="noopener noreferrer">
+                                <img
+                                  src={img.url}
+                                  alt={img.title || 'Verified photo'}
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none'
+                                  }}
+                                  className="w-full max-h-44 object-cover"
+                                />
+                              </a>
+                              {(img.title || img.caption) && (
+                                <div className="px-2 py-1 text-[10px] leading-snug text-ink-600 dark:text-slate-300">
+                                  <span className="font-semibold text-ink-900 dark:text-white">{img.title}</span>
+                                  {img.caption ? ` — ${img.caption}` : ''}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {m.role === 'bot' && Array.isArray(m.sources) && m.sources.length > 0 && (
+                        <div className="mt-2 pt-1.5 border-t border-paper-200 dark:border-white/10 flex flex-wrap gap-1.5">
+                          {m.sources.map((src, si) => (
+                            <a
+                              key={si}
+                              href={src.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-400/25 font-mono text-[9.5px] text-sky-500 dark:text-sky-300 hover:underline max-w-full truncate"
+                            >
+                              <ExternalLink size={9} className="shrink-0" />
+                              <span className="truncate">{src.title || 'Source'}</span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {m.role === 'bot' && (
+                      <div className="mt-1 flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => (speakingIdx === i ? stopSpeaking() : speakText(m.text, i, true))}
+                          className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-400 hover:text-sky-400"
+                        >
+                          {speakingIdx === i ? <Square size={10} className="text-rose-400" /> : <Volume2 size={11} />}
+                          <span>{speakingIdx === i ? 'Stop' : 'Listen'}</span>
+                        </button>
+                        {m.action && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              m.action()
+                              setOpen(false)
+                            }}
+                            className="inline-flex items-center gap-1 font-mono text-[10.5px] text-sky-400 hover:underline"
+                          >
+                            <span>{m.actionLabel}</span>
+                            <ArrowRight size={11} />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
-              </div>
-            ))}
+                )
+              })
+            )}
             {thinking && (
               <div className="flex items-center gap-1.5 text-[11px] font-mono text-sky-400">
                 <Loader2 size={12} className="animate-spin" />
