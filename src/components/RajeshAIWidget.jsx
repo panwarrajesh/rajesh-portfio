@@ -25,6 +25,7 @@ import {
   Eye,
   EyeOff,
   Upload,
+  Copy,
 } from 'lucide-react'
 import {
   UNCLEAR_VOICE_REPLY,
@@ -32,6 +33,7 @@ import {
   askRajeshAI,
   clearChatHistory,
   clearPrivacyPin,
+  copyTextToClipboard,
   deleteAllMemories,
   deleteMemoryNote,
   exportMemoriesJson,
@@ -57,9 +59,9 @@ const DEFAULT_WELCOME_MSG = {
 }
 
 const SUGGESTIONS = [
-  'Kya kar rahi ho?',
-  'Arijit Singh gana YouTube se sunao',
+  'Sidhu Moose Wala ki aawaz me song sunao',
   'Taj Mahal ki photo dikhao',
+  'Kya kar rahi ho?',
   'Noida se Palwal kitni door hai?',
   'Main kaun hoon?',
   '🎮 PLAY GAMES',
@@ -90,6 +92,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   const [recordingIntro, setRecordingIntro] = useState(false)
   const [savedVoiceUrl, setSavedVoiceUrl] = useState(getSavedRealVoiceUrl)
   const [voiceStatus, setVoiceStatus] = useState('')
+  const [copiedMsgIdx, setCopiedMsgIdx] = useState(null)
   const continuousRef = useRef(true)
 
   useEffect(() => {
@@ -225,16 +228,21 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
       }
     }
 
+    const hasMedia = (res.audioTracks?.length || 0) > 0 || (res.videos?.length || 0) > 0
+    if (hasMedia) stopSpeaking()
+
     pushBotReply(
       {
         text: textOut,
         sources: res.sources || [],
         images: res.images || [],
         videos: res.videos || [],
+        audioTracks: res.audioTracks || [],
+        autoPlayAudio: (res.audioTracks?.length || 0) > 0,
         action: res.action,
         actionLabel: res.actionLabel,
       },
-      true,
+      !hasMedia,
       fromMic
     )
     setThinking(false)
@@ -935,6 +943,51 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                       }`}
                     >
                       {m.text}
+                      {m.role === 'bot' && Array.isArray(m.audioTracks) && m.audioTracks.length > 0 && (
+                        <div className="mt-2 space-y-2">
+                          {m.audioTracks.map((track, ti) => (
+                            <div
+                              key={ti}
+                              className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2 space-y-1.5"
+                            >
+                              <div className="flex items-center gap-2">
+                                {track.artwork && (
+                                  <img
+                                    src={track.artwork}
+                                    alt={track.title}
+                                    className="w-10 h-10 rounded-md object-cover shrink-0 border border-white/10"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-semibold text-[11px] text-ink-900 dark:text-white truncate">
+                                    {track.title}
+                                  </div>
+                                  <div className="font-mono text-[9.5px] text-emerald-500 dark:text-emerald-300 truncate">
+                                    {track.artist} · Direct Audio
+                                  </div>
+                                </div>
+                                <a
+                                  href={track.youtubeSearchUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-400/30 font-mono text-[9px] text-rose-400 hover:underline"
+                                >
+                                  <span>Full YT</span>
+                                  <ExternalLink size={8} />
+                                </a>
+                              </div>
+                              <audio
+                                controls
+                                autoPlay={Boolean(m.autoPlayAudio && ti === 0)}
+                                preload="metadata"
+                                onPlay={() => stopSpeaking()}
+                                src={track.previewUrl}
+                                className="w-full h-8"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       {m.role === 'bot' && Array.isArray(m.videos) && m.videos.length > 0 && (
                         <div className="mt-2 space-y-2">
                           {m.videos.map((v, vi) => {
@@ -1057,6 +1110,20 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                         >
                           {speakingIdx === i ? <Square size={10} className="text-rose-400" /> : <Volume2 size={11} />}
                           <span>{speakingIdx === i ? 'Stop' : 'Listen'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await copyTextToClipboard(m.text)
+                            if (ok) {
+                              setCopiedMsgIdx(i)
+                              setTimeout(() => setCopiedMsgIdx((cur) => (cur === i ? null : cur)), 1800)
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-400 hover:text-sky-400"
+                        >
+                          {copiedMsgIdx === i ? <Check size={10} className="text-emerald-400" /> : <Copy size={10} />}
+                          <span>{copiedMsgIdx === i ? 'Copied' : 'Copy'}</span>
                         </button>
                         {m.action && (
                           <button

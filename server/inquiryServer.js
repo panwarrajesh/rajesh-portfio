@@ -34,7 +34,8 @@ function parseEnvFile(filePath) {
 }
 
 function getEnv(key, fallback = '') {
-  if (process.env[key]) return process.env[key]
+  const procVal = String(process.env[key] || '').trim()
+  if (procVal) return procVal
   const rootEnv = parseEnvFile(path.join(__dirname, '..', '.env'))
   const serverEnv = parseEnvFile(path.join(__dirname, '.env'))
   return serverEnv[key] || rootEnv[key] || fallback
@@ -323,22 +324,51 @@ function needsYouTubeSearch(text) {
   const raw = String(text || '')
   if (/\b(video studio|rajesh video|play games|game|arcade)\b/i.test(raw)) return false
   return (
-    /\b(youtube|yt|song|songs|gaana|gana|ganaa|music|sound|audio|sunao|bajao|chalao|bhajan|chalisa|podcast|trailer|video|tutorial|lecture)\b/i.test(
+    /\b(youtube|yt|song|songs|gaana|gana|ganaa|music|sound|audio|sunao|suna|bajao|chalao|bhajan|chalisa|podcast|trailer|video|tutorial|lecture|singer|geet|track)\b/i.test(
       raw
-    ) || /यूट्यूब|वीडियो|गाना|गाने|सॉन्ग|म्यूजिक|साउंड|सुनाओ|बजाओ|चलाओ|भजन|चालीसा/.test(raw)
+    ) ||
+    /यूट्यूब|वीडियो|गाना|गाने|गीत|सॉन्ग|म्यूजिक|साउंड|आवाज़|सुनाओ|बजाओ|चलाओ|भजन|चालीसा/.test(raw)
   )
 }
 
 function extractYouTubeSubject(raw) {
-  return String(raw || '')
+  let sub = String(raw || '')
     .replace(
-      /\b(youtube|yt|se|par|pe|from|on|mujhe|muze|ek|koi|ka|ki|ke|sunao|suna|bajao|baja|play|chalao|chala|dikhao|dikha|bhejo|do|de|plz|please|rajesh ai|panwar ji|sound|audio)\b/gi,
+      /\b(youtube|yt|se|par|pe|from|on|mujhe|muze|ek|koi|vahi|wahi|hi|he|ka|ki|ke|avaj|aawaz|awaz|awaj|voice|mein|me|sunao|suna|bajao|baja|play|chalao|chala|dikhao|dikha|bhejo|do|de|plz|please|rajesh ai|panwar ji|sound|audio|song|songs|gaana|gana|ganaa|music|video|track)\b/gi,
       ' '
     )
-    .replace(/(?:यूट्यूब|से|पर|मुझे|कोई|एक|की|का|के|सुनाओ|बजाओ|चलाओ|दिखाओ|भेजो|दो|साउंड)/g, ' ')
+    .replace(/(?:यूट्यूब|से|पर|मुझे|कोई|एक|वही|ही|आवाज़|आवाज|में|की|का|के|सुनाओ|बजाओ|चलाओ|दिखाओ|भेजो|दो|साउंड|गाना|गाने|गीत|वीडियो)/g, ' ')
     .replace(/[?!.,।]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+  if (/^sidhu$/i.test(sub)) sub = 'Sidhu Moose Wala'
+  return sub
+}
+
+async function fetchDirectAudioTracks(query) {
+  if (!needsYouTubeSearch(query)) return []
+  const subject = extractYouTubeSubject(query) || String(query || '').trim()
+  if (!subject || subject.length < 2) return []
+
+  const data = await getJsonHttps(
+    `https://itunes.apple.com/search?term=${encodeURIComponent(subject)}&media=music&country=IN&limit=3`,
+    4500
+  ).catch(() => null)
+  const list = Array.isArray(data?.results) ? data.results : []
+  return list
+    .filter((x) => x?.previewUrl && x?.trackName)
+    .slice(0, 3)
+    .map((x) => {
+      const qYt = `${x.trackName} ${x.artistName || ''}`.trim()
+      return {
+        title: String(x.trackName).slice(0, 90),
+        artist: String(x.artistName || subject).slice(0, 60),
+        album: String(x.collectionName || '').slice(0, 70),
+        artwork: String(x.artworkUrl100 || '').replace('100x100bb', '400x400bb'),
+        previewUrl: x.previewUrl,
+        youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(qYt)}`,
+      }
+    })
 }
 
 async function fetchYouTubeVideosForQuery(query) {
@@ -346,26 +376,9 @@ async function fetchYouTubeVideosForQuery(query) {
   const subject = extractYouTubeSubject(query) || String(query || '').trim()
   if (!subject || subject.length < 2) return []
 
-  const html = await getTextHttps(
-    `https://www.youtube.com/results?search_query=${encodeURIComponent(subject)}&hl=en&gl=IN`,
-    6000,
-    {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
-      'Accept-Language': 'en-IN,en;q=0.9,hi;q=0.8',
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      Cookie: 'SOCS=CAI',
-    }
-  ).catch(() => '')
-
-  const m = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/)
-  if (!m) return []
-  try {
-    const data = JSON.parse(m[1])
-    const sections =
-      data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || []
+  const parseSections = (sections) => {
     const items = []
-    for (const sec of sections) {
+    for (const sec of sections || []) {
       const list = sec?.itemSectionRenderer?.contents || []
       for (const entry of list) {
         const v = entry?.videoRenderer
@@ -385,6 +398,47 @@ async function fetchYouTubeVideosForQuery(query) {
       }
     }
     return items
+  }
+
+  const html = await getTextHttps(
+    `https://www.youtube.com/results?search_query=${encodeURIComponent(subject)}&hl=en&gl=IN`,
+    5000,
+    {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+      'Accept-Language': 'en-IN,en;q=0.9,hi;q=0.8',
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      Cookie: 'SOCS=CAI',
+    }
+  ).catch(() => '')
+
+  const m = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/)
+  if (m) {
+    try {
+      const data = JSON.parse(m[1])
+      const found = parseSections(
+        data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents
+      )
+      if (found.length) return found
+    } catch {}
+  }
+
+  // Backup for cloud IPs: YouTube innerTube WEB search JSON API
+  try {
+    const ytRes = await postHttpsJson(
+      'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
+      { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+      {
+        context: {
+          client: { clientName: 'WEB', clientVersion: '2.20240501.00.00', gl: 'IN', hl: 'en' },
+        },
+        query: subject,
+      }
+    )
+    const ytJson = JSON.parse(ytRes.body || '{}')
+    return parseSections(
+      ytJson?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents
+    )
   } catch {
     return []
   }
@@ -398,7 +452,7 @@ function needsLiveWebSearch(text) {
     /\b(latest|today|current|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|door|dur|doori|duri|route|sarkari|bharti|vacancy|admit card|result|price|kimat|keemat|compare|stock|gold|petrol|match|score|ipl|cricket|who is|who are|what is|about|history|science|india|world|capital|pm|cm|president|abhi|aaj|is samay|khabar|update|kya hota|kahan hai|kaun hain|kisne)\b/i.test(
       raw
     ) ||
-    /ताजा|ताज़ा|आज|अभी|इस समय|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|क्या है|क्या होता|किसे कहते|कहाँ है|कब हुआ|कौन है|कौन हैं/.test(
+    /न्यूज़|न्यूज|ताजा|ताज़ा|आज|अभी|इस समय|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|क्या है|क्या होता|किसे कहते|कहाँ है|कब हुआ|कौन है|कौन हैं/.test(
       raw
     )
   )
@@ -442,7 +496,7 @@ async function fetchWeatherSnippet(query) {
   if (!cur) return null
   return {
     snippet: `Live Weather in ${place.name}${place.admin1 ? `, ${place.admin1}` : ''} (${place.country || ''}): ${cur.temperature_2m}°C, Humidity ${cur.relative_humidity_2m}%, Wind ${cur.wind_speed_10m} km/h, Condition: ${wmoWeatherLabel(cur.weather_code, false)} (Checked: ${cur.time}).`,
-    hiSummary: `राजेश, मैंने ${place.name}${place.admin1 ? `, ${place.admin1}` : ''} का लाइव मौसम चेक किया है (${cur.time}): तापमान ${cur.temperature_2m}°C, स्थिति ${wmoWeatherLabel(cur.weather_code, true)}, नमी ${cur.relative_humidity_2m}% और हवा ${cur.wind_speed_10m} km/h है।`,
+    hiSummary: `पंवार जी, मैंने ${place.name}${place.admin1 ? `, ${place.admin1}` : ''} का लाइव मौसम चेक किया है (${cur.time}): तापमान ${cur.temperature_2m}°C, स्थिति ${wmoWeatherLabel(cur.weather_code, true)}, नमी ${cur.relative_humidity_2m}% और हवा ${cur.wind_speed_10m} km/h है।`,
     source: {
       title: `Open-Meteo Live Weather (${place.name})`,
       url: `https://open-meteo.com/en/docs`,
@@ -450,20 +504,144 @@ async function fetchWeatherSnippet(query) {
   }
 }
 
+function extractNewsTopic(raw) {
+  const stopWords = new Set([
+    'latest',
+    'today',
+    'current',
+    'breaking',
+    'news',
+    'headline',
+    'headlines',
+    'update',
+    'updates',
+    'khabar',
+    'khabre',
+    'taaza',
+    'taza',
+    'samachar',
+    'aaj',
+    'ki',
+    'ka',
+    'ke',
+    'me',
+    'mein',
+    'se',
+    'ko',
+    'kya',
+    'hai',
+    'hain',
+    'mujhe',
+    'mjhe',
+    'batao',
+    'bataiye',
+    'sunao',
+    'suna',
+    'do',
+    'dena',
+    'de',
+    'chahiye',
+    'janna',
+    'jaan',
+    'yah',
+    'yeh',
+    'ye',
+    'please',
+    'pls',
+    'tell',
+    'about',
+    'what',
+    'is',
+    'in',
+    'the',
+    'of',
+    'for',
+    'live',
+    'abhi',
+    'samay',
+    'आज',
+    'ताज़ा',
+    'ताजा',
+    'अभी',
+    'इस',
+    'समय',
+    'न्यूज़',
+    'न्यूज',
+    'खबरें',
+    'खबर',
+    'समाचार',
+    'अपडेट',
+    'क्या',
+    'यह',
+    'मुझे',
+    'बताओ',
+    'बताइए',
+    'बताएँ',
+    'सुनाओ',
+    'जानना',
+    'चाहिए',
+    'के',
+    'की',
+    'का',
+    'में',
+    'से',
+    'को',
+    'है',
+    'हैं',
+    'दो',
+    'दीजिए',
+    'दें',
+  ])
+  const cleaned = String(raw || '')
+    .replace(/[?!.,।|"'()]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const seen = new Set()
+  const kept = []
+  for (const token of cleaned.split(' ')) {
+    if (!token) continue
+    const lower = token.toLowerCase()
+    if (stopWords.has(lower)) continue
+    if (!seen.has(lower)) {
+      seen.add(lower)
+      kept.push(token)
+    }
+  }
+  const topic = kept.join(' ').trim()
+  if (!topic || topic.length < 2) {
+    return /[\u0900-\u097F]/.test(String(raw || '')) ? 'भारत' : 'India'
+  }
+  return topic
+}
+
 async function fetchGoogleNewsSnippets(query) {
-  const xml = await getTextHttps(
-    `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-IN&gl=IN&ceid=IN:en`,
-    4500
-  )
-  const items = []
-  const matches = xml.matchAll(/<item>([\s\S]*?)<\/item>/g)
-  for (const m of matches) {
-    if (items.length >= 3) break
-    const block = m[1]
-    const title = stripTags((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '')
-    const link = stripTags((block.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '')
-    const pubDate = stripTags((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '')
-    if (title && link) items.push({ title, link, pubDate })
+  const topic = extractNewsTopic(query)
+  const isHindi = /[\u0900-\u097F]/.test(String(query || '')) || /[\u0900-\u097F]/.test(topic)
+  const primaryUrl = isHindi
+    ? `https://news.google.com/rss/search?q=${encodeURIComponent(topic)}&hl=hi&gl=IN&ceid=IN:hi`
+    : `https://news.google.com/rss/search?q=${encodeURIComponent(topic)}&hl=en-IN&gl=IN&ceid=IN:en`
+  const fallbackUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(topic)}&hl=en-IN&gl=IN&ceid=IN:en`
+
+  const parseRss = (xml) => {
+    const items = []
+    if (!xml) return items
+    const matches = xml.matchAll(/<item>([\s\S]*?)<\/item>/g)
+    for (const m of matches) {
+      if (items.length >= 4) break
+      const block = m[1]
+      const title = stripTags((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '')
+      const link = stripTags((block.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '')
+      const pubDate = stripTags((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '')
+      if (title && link) items.push({ title, link, pubDate, topic })
+    }
+    return items
+  }
+
+  let xml = await getTextHttps(primaryUrl, 6000)
+  let items = parseRss(xml)
+  if (items.length === 0 && primaryUrl !== fallbackUrl) {
+    xml = await getTextHttps(fallbackUrl, 5000)
+    items = parseRss(xml)
   }
   return items
 }
@@ -516,12 +694,157 @@ async function fetchRouteDistanceSnippet(query) {
   const osmUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${a.lat}%2C${a.lon}%3B${b.lat}%2C${b.lon}`
   return {
     snippet: `Road Route (${originLabel} to ${destLabel}): ${km} km by road, estimated driving time ~${timeFmtEn} via OSRM.`,
-    hiSummary: `राजेश, ${originLabel} से ${destLabel} की सड़क से दूरी लगभग ${km} km है और कार/बाइक से जाने में अनुमानित समय लगभग ${timeFmt} लगेगा (ट्रैफिक के हिसाब से थोड़ा कम-ज़्यादा हो सकता है)।`,
+    hiSummary: `पंवार जी, ${originLabel} से ${destLabel} की सड़क से दूरी लगभग ${km} km है और कार/बाइक से जाने में अनुमानित समय लगभग ${timeFmt} लगेगा (ट्रैफिक के हिसाब से थोड़ा कम-ज़्यादा हो सकता है)।`,
     source: {
       title: `Route: ${originLabel} → ${destLabel} (${km} km)`,
       url: osmUrl,
     },
   }
+}
+
+function extractKnowledgeTopic(raw) {
+  const stopWords = new Set([
+    'what',
+    'is',
+    'are',
+    'was',
+    'were',
+    'who',
+    'whom',
+    'where',
+    'when',
+    'why',
+    'how',
+    'tell',
+    'me',
+    'about',
+    'the',
+    'a',
+    'an',
+    'in',
+    'on',
+    'at',
+    'of',
+    'for',
+    'to',
+    'and',
+    'or',
+    'please',
+    'pls',
+    'fixed',
+    'kuch',
+    'bolo',
+    'bol',
+    'sunti',
+    'suno',
+    'sun',
+    'thik',
+    'theek',
+    'nhi',
+    'nahi',
+    'kya',
+    'hai',
+    'hain',
+    'tha',
+    'thi',
+    'ho',
+    'hu',
+    'hun',
+    'hoon',
+    'aap',
+    'tum',
+    'ye',
+    'yeh',
+    'yah',
+    'wo',
+    'woh',
+    'kaun',
+    'kahan',
+    'kaise',
+    'kab',
+    'kyon',
+    'kyu',
+    'batao',
+    'btao',
+    'bataiye',
+    'mujhe',
+    'mjhe',
+    'sir',
+    'aa',
+    'raha',
+    'rahi',
+    'रहा',
+    'रही',
+    'क्या',
+    'है',
+    'हैं',
+    'था',
+    'थी',
+    'थे',
+    'हो',
+    'हूँ',
+    'हूं',
+    'तुम',
+    'आप',
+    'मैं',
+    'मुझे',
+    'कुछ',
+    'बोल',
+    'बोलो',
+    'सुन',
+    'सुनो',
+    'सुनती',
+    'सुनते',
+    'नहीं',
+    'नही',
+    'ठीक',
+    'बताओ',
+    'बताइए',
+    'बताएँ',
+    'यह',
+    'ये',
+    'वह',
+    'वो',
+    'कौन',
+    'कहाँ',
+    'कैसे',
+    'कब',
+    'क्यों',
+    'सर',
+    'जी',
+    'कर',
+    'दो',
+    'दे',
+    'से',
+    'को',
+    'का',
+    'की',
+    'के',
+    'में',
+    'पर',
+    'और',
+    'या',
+    'भी',
+    'ही',
+    'तो',
+    'आ',
+  ])
+  const cleaned = String(raw || '')
+    .replace(/[?!.,।|"'()]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const seen = new Set()
+  const kept = []
+  for (const token of cleaned.split(' ')) {
+    if (!token) continue
+    const lower = token.toLowerCase()
+    if (stopWords.has(lower)) continue
+    if (!seen.has(lower)) {
+      seen.add(lower)
+      kept.push(token)
+    }
+  }
+  return kept.join(' ').trim()
 }
 
 async function fetchLiveWebResearch(query) {
@@ -551,10 +874,12 @@ async function fetchLiveWebResearch(query) {
   }
 
   const wantsNews =
-    /\b(news|latest|breaking|today|current|sarkari|bharti|vacancy|admit|result|update|match|score|ipl|khabar|aaj)\b|ताजा|ताज़ा|खबर|समाचार|भर्ती|आज/i.test(
+    /\b(news|latest|breaking|today|current|sarkari|bharti|vacancy|admit|result|update|match|score|ipl|khabar|aaj)\b|न्यूज़|न्यूज|ताजा|ताज़ा|खबर|समाचार|भर्ती|आज/i.test(
       clean
     )
 
+  const knowledgeTopic = extractKnowledgeTopic(clean)
+  const allowGeneralSearch = knowledgeTopic.length >= 2 && knowledgeTopic.split(/\s+/).length <= 5
   const wikiHost = /[\u0900-\u097F]/.test(clean) ? 'hi.wikipedia.org' : 'en.wikipedia.org'
 
   const tasks = [
@@ -562,19 +887,37 @@ async function fetchLiveWebResearch(query) {
     fetchRouteDistanceSnippet(clean),
     fetchRealImagesForQuery(clean),
     fetchYouTubeVideosForQuery(clean),
-    getJsonHttps(
-      `https://api.duckduckgo.com/?q=${encodeURIComponent(clean)}&format=json&no_html=1&skip_disambig=1`,
-      4000
-    ),
-    getJsonHttps(
-      `https://${wikiHost}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=2&utf8=&format=json`,
-      4000
-    ),
+    fetchDirectAudioTracks(clean),
+    allowGeneralSearch
+      ? getJsonHttps(
+          `https://api.duckduckgo.com/?q=${encodeURIComponent(knowledgeTopic)}&format=json&no_html=1&skip_disambig=1`,
+          4000
+        )
+      : Promise.resolve(null),
+    allowGeneralSearch
+      ? getJsonHttps(
+          `https://${wikiHost}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(knowledgeTopic)}&srlimit=3&utf8=&format=json`,
+          4000
+        )
+      : Promise.resolve(null),
     wantsNews ? fetchGoogleNewsSnippets(clean) : Promise.resolve([]),
   ]
 
-  const [weatherRes, routeRes, photoRes, ytRes, ddgRes, wikiRes, newsRes] = await Promise.allSettled(tasks)
+  const [weatherRes, routeRes, photoRes, ytRes, audioRes, ddgRes, wikiRes, newsRes] = await Promise.allSettled(tasks)
   const videos = ytRes.status === 'fulfilled' && Array.isArray(ytRes.value) ? ytRes.value : []
+  const audioTracks = audioRes.status === 'fulfilled' && Array.isArray(audioRes.value) ? audioRes.value : []
+
+  if (audioTracks.length > 0) {
+    const topA = audioTracks[0]
+    snippets.push(`Direct Playable Audio Clip: "${topA.title}" by ${topA.artist} (official audio preview ready)`)
+    sources.push({ title: `Full Song on YouTube: ${topA.title}`, url: topA.youtubeSearchUrl })
+    if (!directReplyHi) {
+      directReplyHi = `यह लीजिए पंवार जी! ${topA.artist} की असली आवाज़ में "${topA.title}" चल रहा है — नीचे Play दबाकर सुनें और चाहें तो YouTube पर पूरा गाना खोलें!`
+    }
+    if (!directReplyEn) {
+      directReplyEn = `Here is "${topA.title}" in ${topA.artist}’s real voice — play the audio directly below or open full song on YouTube!`
+    }
+  }
 
   if (videos.length > 0) {
     const topV = videos[0]
@@ -622,21 +965,46 @@ async function fetchLiveWebResearch(query) {
       snippets.push(`News (${item.pubDate || 'Recent'}): ${item.title}`)
       sources.push({ title: item.title.slice(0, 70), url: item.link })
     }
-  }
-
-  if (ddgRes.status === 'fulfilled' && ddgRes.value?.AbstractText) {
-    const abs = ddgRes.value.AbstractText
-    snippets.push(`DuckDuckGo Reference: ${abs}`)
-    if (ddgRes.value.AbstractURL) {
-      sources.push({
-        title: ddgRes.value.Heading || ddgRes.value.AbstractSource || 'Reference',
-        url: ddgRes.value.AbstractURL,
-      })
+    const topicLabel = newsRes.value[0]?.topic || clean
+    const topHeadlines = newsRes.value
+      .slice(0, 3)
+      .map((item, idx) => `${idx + 1}. ${item.title}`)
+      .join(' | ')
+    if (!directReplyHi) {
+      directReplyHi = `पंवार जी, "${topicLabel}" से जुड़ी ताज़ा खबरें यह रहीं: ${topHeadlines} (नीचे दिए लिंक से पूरी खबर पढ़ सकते हैं)।`
+    }
+    if (!directReplyEn) {
+      directReplyEn = `Panwar ji, here are the latest news headlines for "${topicLabel}": ${topHeadlines}`
     }
   }
 
-  if (wikiRes.status === 'fulfilled' && Array.isArray(wikiRes.value?.query?.search)) {
-    for (const hit of wikiRes.value.query.search.slice(0, 2)) {
+  const topicTokens = knowledgeTopic
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length >= 2)
+
+  if (ddgRes.status === 'fulfilled' && ddgRes.value?.AbstractText) {
+    const abs = ddgRes.value.AbstractText
+    const heading = String(ddgRes.value.Heading || '')
+    const headingMatches = topicTokens.some((t) => heading.toLowerCase().includes(t))
+    if (headingMatches) {
+      snippets.push(`DuckDuckGo Reference: ${abs}`)
+      if (ddgRes.value.AbstractURL) {
+        sources.push({
+          title: heading || ddgRes.value.AbstractSource || 'Reference',
+          url: ddgRes.value.AbstractURL,
+        })
+      }
+      if (!directReplyEn) directReplyEn = abs
+      if (!directReplyHi) directReplyHi = `पंवार जी, ${heading || knowledgeTopic} के बारे में जानकारी: ${abs}`
+    }
+  }
+
+  if (wikiRes.status === 'fulfilled' && Array.isArray(wikiRes.value?.query?.search) && topicTokens.length > 0) {
+    for (const hit of wikiRes.value.query.search.slice(0, 3)) {
+      const titleLower = String(hit.title || '').toLowerCase()
+      const titleRelevant = topicTokens.some((t) => titleLower.includes(t))
+      if (!titleRelevant) continue
       const snip = stripTags(hit.snippet)
       if (snip) {
         snippets.push(`Wikipedia (${hit.title}): ${snip}`)
@@ -660,6 +1028,7 @@ async function fetchLiveWebResearch(query) {
     sources: uniqueSources.slice(0, 4),
     images,
     videos,
+    audioTracks,
     photoNotFound,
     directReplyHi,
     directReplyEn,
@@ -1008,16 +1377,22 @@ export async function handleApiRequest(req, res) {
         ? await fetchLiveWebResearch(userMessage).catch(() => ({ snippets: [], sources: [] }))
         : null
 
-      const ai = await askGemini({
-        message: userMessage,
-        history: body.history,
-        profile: body.profile,
-        memories: body.memories,
-        isPersonalUnlocked: Boolean(body.isPersonalUnlocked),
-        liveResearch,
-      })
+      let ai = null
+      let geminiErr = null
+      try {
+        ai = await askGemini({
+          message: userMessage,
+          history: body.history,
+          profile: body.profile,
+          memories: body.memories,
+          isPersonalUnlocked: Boolean(body.isPersonalUnlocked),
+          liveResearch,
+        })
+      } catch (err) {
+        geminiErr = err
+      }
       if (!ai) {
-        // Even without GEMINI_API_KEY, attempt live DuckDuckGo / Wikipedia / YouTube web research for non-greeting queries
+        // Even without working GEMINI_API_KEY, attempt live DuckDuckGo / Wikipedia / Google News / YouTube web research
         let webRes = liveResearch
         const isTinyGreeting = /^(hi|hello|hey|namaste|kaise ho|kya haal|thanks|shukriya|नमस्ते|कैसे हो)[\s!?.]*$/i.test(
           userMessage
@@ -1025,11 +1400,19 @@ export async function handleApiRequest(req, res) {
         if (!webRes && !isTinyGreeting && userMessage.length >= 4) {
           webRes = await fetchLiveWebResearch(userMessage).catch(() => ({ snippets: [], sources: [], images: [], videos: [] }))
         }
-        if (webRes && (webRes.snippets?.length > 0 || webRes.images?.length > 0 || webRes.videos?.length > 0 || webRes.directReplyHi)) {
+        const hasVerifiedDirectWebAnswer = Boolean(
+          webRes &&
+            (webRes.directReplyHi ||
+              webRes.directReplyEn ||
+              webRes.images?.length > 0 ||
+              webRes.videos?.length > 0 ||
+              webRes.audioTracks?.length > 0)
+        )
+        if (hasVerifiedDirectWebAnswer) {
           const todayStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
           const hiPrompt =
             /[\u0900-\u097F]/.test(userMessage) ||
-            /\b(aaj|abhi|mausam|khabar|kya|kaun|batao|btao|hindi|rajesh|panwar|meri|mera|doori|door|bharti|photo|tasveer|dikhao|sunao|bajao|gaana|gana|youtube)\b/i.test(userMessage)
+            /\b(aaj|abhi|mausam|khabar|kya|kaun|batao|btao|hindi|rajesh|panwar|meri|mera|doori|door|bharti|photo|tasveer|dikhao|sunao|suna|bajao|gaana|gana|song|sidhu|youtube)\b/i.test(userMessage)
           const summaryReply = webRes.directReplyHi && hiPrompt
             ? webRes.directReplyHi
             : webRes.directReplyEn
@@ -1044,10 +1427,12 @@ export async function handleApiRequest(req, res) {
             sources: webRes.sources || [],
             images: webRes.images || [],
             videos: webRes.videos || [],
+            audioTracks: webRes.audioTracks || [],
             liveDate: todayStr,
           })
           return
         }
+        if (geminiErr) throw geminiErr
         sendJson(res, 503, {
           ok: false,
           code: 'AI_NOT_CONFIGURED',
@@ -1063,6 +1448,7 @@ export async function handleApiRequest(req, res) {
         sources: ai.sources || [],
         images: liveResearch?.images || [],
         videos: liveResearch?.videos || [],
+        audioTracks: liveResearch?.audioTracks || [],
       })
     } catch (err) {
       sendJson(res, err.status || 502, {

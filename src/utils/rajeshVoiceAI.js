@@ -409,6 +409,7 @@ export function saveChatHistory(msgs) {
         ...(Array.isArray(m.sources) && m.sources.length ? { sources: m.sources.slice(0, 4) } : {}),
         ...(Array.isArray(m.images) && m.images.length ? { images: m.images.slice(0, 2) } : {}),
         ...(Array.isArray(m.videos) && m.videos.length ? { videos: m.videos.slice(0, 2) } : {}),
+        ...(Array.isArray(m.audioTracks) && m.audioTracks.length ? { audioTracks: m.audioTracks.slice(0, 2) } : {}),
       }))
     window.localStorage.setItem(CHAT_HISTORY_STORAGE_KEY, JSON.stringify(serializable))
     return { ok: true }
@@ -1706,8 +1707,8 @@ export function buildLocalRajeshReply(
 
   // Honest offline notice for real-time news/weather/photos/YouTube before memory matching & static checks
   if (
-    (/\b(youtube|yt|song|songs|gaana|gana|ganaa|music|sound|sunao|bajao|chalao|bhajan|chalisa)\b/i.test(raw) ||
-      /यूट्यूब|गाना|गाने|साउंड|सुनाओ|बजाओ/.test(raw)) &&
+    (/\b(youtube|yt|song|songs|gaana|gana|ganaa|music|sound|sunao|suna|bajao|chalao|bhajan|chalisa|sidhu)\b/i.test(raw) ||
+      /यूट्यूब|गाना|गाने|गीत|साउंड|आवाज़|सुनाओ|बजाओ/.test(raw)) &&
     !/\b(video studio|rajesh video|play games)\b/i.test(raw)
   ) {
     return {
@@ -1723,11 +1724,11 @@ export function buildLocalRajeshReply(
         : `Panwar ji, I couldn’t reach the live web photo server right now — I won’t show a wrong placeholder photo. Try again once the server is connected!`,
     }
   }
-  if (/\b(latest|breaking|today.*news|aaj ki khabar|taaza khabar|weather|mausam|taapman|temperature|barish|forecast)\b|ताजा|ताज़ा|मौसम|बारिश|खबर|समाचार/i.test(raw)) {
+  if (/\b(latest|breaking|today.*news|aaj ki khabar|taaza khabar|news|khabar|weather|mausam|taapman|temperature|barish|forecast)\b|न्यूज़|न्यूज|ताजा|ताज़ा|मौसम|बारिश|खबर|समाचार/i.test(raw)) {
     return {
       text: hi
-        ? `राजेश, अभी Live Internet Search या Gemini उपलब्ध नहीं हो पाया — इसलिए मैं बिना ताज़ा जानकारी जाँचे कोई पुरानी बात नहीं बताऊँगी। कृपया अपना इंटरनेट कनेक्शन या Gemini API key चेक करें।`
-        : `Rajesh, Live Internet Search or Gemini is currently unreachable, so I won’t serve stale information as current. Please check your internet connection or API configuration.`,
+        ? `पंवार जी, अभी Live Internet Search या Gemini उपलब्ध नहीं हो पाया — इसलिए मैं बिना ताज़ा जानकारी जाँचे कोई पुरानी बात नहीं बताऊँगी। कृपया अपना इंटरनेट कनेक्शन चेक करके दोबारा पूछें।`
+        : `Panwar ji, Live Internet Search is currently unreachable, so I won’t serve stale information as current. Please check your internet connection and try again.`,
     }
   }
 
@@ -1742,98 +1743,16 @@ export function buildLocalRajeshReply(
     }
   }
 
-  // Live date / day / time (supports Devanagari Hindi + Hinglish + combined day & time)
-  const asksTime = /\b(time|clock|baje|samay)\b/i.test(raw) || /समय|टाइम|बजे/.test(raw)
-  const asksDate = /\b(date|today|day|din|tarikh)\b/i.test(raw) || /तारीख|दिन|आज/.test(raw)
-  if (asksTime && asksDate) {
-    const now = new Date()
-    const timeStr = now.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })
-    const dateStr = now.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    })
-    return {
-      text: hi ? `पंवार जी, आज ${dateStr} है और अभी समय ${timeStr} हो रहा है।` : `Today is ${dateStr} and the time is ${timeStr}.`,
-    }
-  }
-  if (asksTime) {
-    const now = new Date()
-    const timeStr = now.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })
-    return {
-      text: hi ? `पंवार जी, अभी समय ${timeStr} हो रहा है।` : `The current time is ${timeStr}.`,
-    }
-  }
-  if (asksDate) {
-    const now = new Date()
-    const dateStr = now.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    })
-    return {
-      text: hi ? `पंवार जी, आज ${dateStr} है।` : `Today is ${dateStr}.`,
-    }
-  }
-
-  // General web-dev, study, career & GK topics (explained like a friend with simple examples)
-  if (/\b(react|reactjs|react\.js)\b/i.test(raw)) {
-    return {
-      text: hi
-        ? 'आसान भाषा में समझें दोस्त: React लेगो ब्लॉक्स की तरह काम करता है — एक बार Button या Card जैसा छोटा कंपोनेंट बना लो, फिर पूरी वेबसाइट में कहीं भी इस्तेमाल करो।'
-        : 'React works like Lego blocks — you build reusable UI components like a Button or Card once and use them everywhere cleanly.',
-    }
-  }
-  if (/\b(angular)\b/i.test(raw)) {
-    return {
-      text: hi
-        ? 'Angular गूगल का पूरा तैयार फ्रेमवर्क है, जिसमें Routing, Forms और API calls सब पहले से बने मिलते हैं — बड़े एंटरप्राइज़ प्रोजेक्ट्स (जैसे HRMS/CRM) के लिए शानदार है।'
-        : 'Angular is a complete batteries-included framework by Google with built-in Routing, Forms, and HTTP tools — great for structured enterprise apps.',
-    }
-  }
-  if (/\b(php)\b/i.test(raw)) {
-    return {
-      text: hi
-        ? 'PHP एक बहुत पॉपुलर सर्वर-साइड भाषा है — जैसे रेस्टोरेंट में किचन ऑर्डर संभालता है, वैसे PHP सर्वर पर डेटाबेस से डेटा लाकर वेब पेज तैयार करता है।'
-        : 'PHP is a classic server-side backend language that talks to databases like MySQL and generates dynamic web pages cleanly.',
-    }
-  }
-  if (/\b(node|nodejs|node\.js)\b/i.test(raw)) {
-    return {
-      text: hi
-        ? 'Node.js से आप उसी JavaScript से बैकएंड और REST API बना सकते हैं — मतलब फ्रंटएंड और बैकएंड दोनों के लिए एक ही भाषा!'
-        : 'Node.js lets you build fast backend servers and REST APIs using JavaScript, so one language powers both frontend and backend.',
-    }
-  }
-  if (/\b(javascript|js)\b/i.test(raw)) {
-    return {
-      text: hi
-        ? 'JavaScript वेबसाइट का दिमाग है — HTML ढाँचा है, CSS सजावट है, और बटन क्लिक करने पर क्या होगा यह JavaScript तय करता है।'
-        : 'Think of HTML as the skeleton, CSS as the design, and JavaScript as the brain that makes your website interactive.',
-    }
-  }
-  if (/\b(mysql|sql|database|prisma)\b/i.test(raw)) {
-    return {
-      text: hi
-        ? 'MySQL एक अलमारी की तरह है जहाँ डेटा अलग-अलग टेबल्स में सुरक्षित रहता है, और Prisma ORM कोड से डेटा निकालना बहुत आसान बना देता है।'
-        : 'MySQL is like an organized cabinet storing data in tables, and Prisma ORM makes reading and writing from Node.js safe and easy.',
-    }
-  }
-  if (/\b(career|future|study|padhai|job tip|advice|salah|karna chahiye|seekhu)\b/i.test(raw) || /करियर|भविष्य|सलाह|सीखूँ/.test(raw)) {
-    return {
-      text: hi
-        ? 'पंवार जी, टेक करियर में आगे बढ़ने का सबसे पक्का तरीका है: एक स्टैक मज़बूत रखें, रोज़ थोड़ा असली प्रोजेक्ट कोड GitHub पर डालें, और बेसिक सिस्टम डिज़ाइन व इंटरव्यू सवाल समझें। किसी खास टॉपिक पर पूछना हो तो बताओ!'
-        : 'Panwar ji, for steady career growth: go deep in one core stack, ship real projects to GitHub consistently, and practice explaining architecture clearly. Ask me about any specific topic!',
-    }
-  }
-  if (/\b(rajdhani|capital of india|pm of india|bharat)\b/i.test(raw)) {
-    return {
-      text: hi
-        ? 'भारत की राजधानी नई दिल्ली है।'
-        : 'The capital of India is New Delhi.',
-    }
+  // Fixed deterministic instant replies (handled cleanly without noisy web search, both online & offline)
+  const fixedReply = tryFixedPortfolioOrTimeReply(raw, {
+    profile,
+    projects,
+    onOpenGames,
+    onOpenResume,
+    isPersonalUnlocked,
+  })
+  if (fixedReply) {
+    return fixedReply
   }
 
   // Borderline informative personal sentence -> politely ask before saving instead of assuming or bluffing
@@ -1865,6 +1784,231 @@ export function buildLocalRajeshReply(
   }
 }
 
+export function tryFixedPortfolioOrTimeReply(
+  raw,
+  { profile = {}, projects = [], onOpenGames, onOpenResume, isPersonalUnlocked = !hasPrivacyPin() } = {}
+) {
+  const hi = isHindiPrompt(raw)
+  const name = profile.name || 'Rajesh Panwar'
+  const location = profile.location || 'Badli, Palwal, Haryana'
+  const education = profile.education || 'BCA, Glocal University, 2024'
+  const phone = profile.phone || '7082589114'
+  const email = profile.email || 'panwarrajesh2003@gmail.com'
+  const cleanTrim = String(raw || '').trim()
+  if (isAbusivePrompt(cleanTrim)) return null
+
+  const isLiveExternalQuery =
+    /\b(news|latest|breaking|weather|mausam|taapman|temperature|barish|forecast|distance|door|doori|route|km|photo|pic|image|tasveer|youtube|song|gaana|gana|music|bhajan|chalisa|sidhu|bharti|vacancy)\b|न्यूज़|न्यूज|ताजा|ताज़ा|मौसम|बारिश|खबर|समाचार|फोटो|तस्वीर|गाना|गीत|दूरी|रास्ता|भर्ती/i.test(
+      cleanTrim
+    )
+
+  if (!isLiveExternalQuery) {
+    // Identity & Fixed Owner Facts
+    if (
+      /\b(tumhara naam|aapka naam|your name|ai ka naam)\b/i.test(cleanTrim) ||
+      /तुम्हारा नाम|आपका नाम/.test(cleanTrim)
+    ) {
+      return {
+        text: hi
+          ? 'मेरा नाम Rajesh AI है पंवार जी! मैं आपकी दोस्त और Personal AI Assistant हूँ।'
+          : 'My name is Rajesh AI, Panwar ji — your friendly Personal AI Assistant!',
+      }
+    }
+    if (
+      /\b(mera naam|naam kya|naam bata|naam bta|my name)\b/i.test(cleanTrim) ||
+      /मेरा नाम|नाम क्या|नाम बता/.test(cleanTrim)
+    ) {
+      return {
+        text: hi
+          ? `अरे पंवार जी 😂! आपका नाम ${name} है (बदली, पलवल, हरियाणा)।`
+          : `Haha Panwar ji 😂 Your name is ${name}, from ${location}!`,
+      }
+    }
+    if (
+      /\b(who (is|are) (rajesh|you)|rajesh (kaun|kon|about|intro)|tum (kaun|kon)|aap (kaun|kon)|tell me about (rajesh|yourself))\b/i.test(
+        cleanTrim
+      ) ||
+      /राजेश\s*(कौन|के\s*बारे|परिचय)|तुम\s*कौन|आप\s*कौन|अपना\s*परिचय/.test(cleanTrim)
+    ) {
+      return {
+        text: hi
+          ? `नमस्ते पंवार जी! मैं Rajesh AI हूँ, मुझे ${name} जी ने बनाया है। आप बदली गाँव, पलवल, हरियाणा से हैं, 2024 में ग्लोकल यूनिवर्सिटी से बीसीए किया है और React, Angular, Node.js, PHP और MySQL पर फुल स्टैक काम करते हैं।`
+          : `Hello! I am Rajesh AI, created by ${name} from ${location}. He completed his ${education} and works across React.js, Node.js, Angular, PHP, MySQL, and Prisma ORM.`,
+      }
+    }
+    if (/^(hi|hello|hey|namaste|नमस्ते|हेलो|हाय)[\s!?.]*$/i.test(cleanTrim)) {
+      return {
+        text: hi
+          ? `नमस्ते पंवार जी! बताइए, आज क्या हाल है और क्या मदद करूँ?`
+          : `Hello Panwar ji! How can I help you today?`,
+      }
+    }
+    if (/\b(kaise ho|kya haal|how are you|how r u|kese ho|kaisi ho)\b/i.test(cleanTrim) || /कैसे हो|कैसी हो|क्या हाल/.test(cleanTrim)) {
+      return {
+        text: hi
+          ? `मस्त हूँ पंवार जी 😂! आप बताओ, आज कैसे हो और क्या नया चल रहा है?`
+          : `Doing great Panwar ji! 😂 How are you today and what’s new?`,
+      }
+    }
+    if (/^(thank|thanks|shukriya|dhanyavaad|धन्यवाद|शुक्रिया)[\s!?.]*$/i.test(cleanTrim)) {
+      return {
+        text: hi
+          ? `अरे दोस्ती में कैसा धन्यवाद पंवार जी! 😂 कुछ और काम हो तो बोलो!`
+          : `Anytime Panwar ji! 😂 Tell me whenever you need anything!`,
+      }
+    }
+    if (
+      /\b(sunti nahi|sunti nhi|sun nahi|sun rahi|awaz|aawaz)\b/i.test(cleanTrim) ||
+      /सुनती नहीं|सुन नहीं|सुन रही|आवाज़ नहीं/.test(cleanTrim)
+    ) {
+      return {
+        text: hi
+          ? `बिल्कुल सुन रही हूँ पंवार जी! आप जो बोल रहे हैं वह ऊपर स्क्रीन पर दिखता भी है — बोलिए क्या पूछना है, जैसे "पलवल की न्यूज़ सुनाओ" या "Sidhu का गाना बजाओ"।`
+          : `I can hear you clearly, Panwar ji! Ask me anything like latest Palwal news, weather, time, or a song!`,
+      }
+    }
+
+    // Strict Time / Date (only when clearly asking time or date/day, never steals general "aaj" queries)
+    const asksTime = /\b(time|clock|baje|samay)\b/i.test(cleanTrim) || /समय|टाइम|बजे/.test(cleanTrim)
+    const asksStrictDate =
+      /\b(date|today.?date|what day|kaunsa din|aaj.*din|aaj.*tarikh|tarikh)\b/i.test(cleanTrim) ||
+      /तारीख|वार|कौनसा दिन|कौन सा दिन|आज क्या दिन|आज की तारीख/.test(cleanTrim)
+    if (asksTime && asksStrictDate) {
+      const now = new Date()
+      const timeStr = now.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })
+      const dateStr = now.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+      return {
+        text: hi ? `पंवार जी, आज ${dateStr} है और अभी समय ${timeStr} हो रहा है।` : `Today is ${dateStr} and the time is ${timeStr}.`,
+      }
+    }
+    if (asksTime) {
+      const now = new Date()
+      const timeStr = now.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })
+      return {
+        text: hi ? `पंवार जी, अभी समय ${timeStr} हो रहा है।` : `The current time is ${timeStr}.`,
+      }
+    }
+    if (asksStrictDate) {
+      const now = new Date()
+      const dateStr = now.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+      return {
+        text: hi ? `पंवार जी, आज ${dateStr} है।` : `Today is ${dateStr}.`,
+      }
+    }
+
+    // Exact Math
+    const mathAns = trySafeMath(cleanTrim)
+    if (mathAns) {
+      if (mathAns === 'divide-zero') {
+        return {
+          text: hi ? 'किसी भी संख्या को शून्य से भाग नहीं दिया जा सकता।' : 'A number cannot be divided by zero.',
+        }
+      }
+      return {
+        text: hi ? `इसका उत्तर है ${mathAns}` : `The answer is ${mathAns}`,
+      }
+    }
+
+    // Portfolio Phone / Email / Sab kuch / React / Angular / Node / Capital
+    if (/\b(phone|number|mobile|whatsapp)\b/i.test(cleanTrim) || /मेरा नंबर|फ़ोन नंबर|मोबाइल नंबर/.test(cleanTrim)) {
+      if (!/photo|video/i.test(cleanTrim)) {
+        return {
+          text: hi ? `राजेश जी का फ़ोन और व्हाट्सऐप नंबर ${phone} है।` : `${name}'s phone and WhatsApp number is ${phone}.`,
+          ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
+        }
+      }
+    }
+    if (/\b(email|mail|gmail)\b/i.test(cleanTrim) || /ईमेल/.test(cleanTrim)) {
+      return {
+        text: hi ? `राजेश जी का ईमेल ${email} है।` : `${name}'s email address is ${email}.`,
+        ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
+      }
+    }
+    if (
+      /\b(sab kuch bata|sab kuch bta|sab bata|sab bta|all about|everything about)\b/i.test(cleanTrim) ||
+      /सब कुछ बता|सब बता/.test(cleanTrim)
+    ) {
+      const notes = isPersonalUnlocked ? loadMemories() : []
+      const memNote = notes.length
+        ? hi
+          ? ` आपकी ${notes.length} निजी बातें Memory में सेव हैं (ताज़ा: "${notes[0].text}")।`
+          : ` You also have ${notes.length} saved memory note(s) (latest: "${notes[0].text}").`
+        : ''
+      return {
+        text: hi
+          ? `पंवार जी, पूरा विवरण: आपका नाम ${name} है (${location}), शिक्षा ${education}, स्किल्स React, Angular, Node.js, PHP, MySQL और प्रोजेक्ट्स Rajesh Video Studio, Rajesh AI, HRMS, CRM/SFA व LocalMart हैं। संपर्क: ${phone} / ${email}।${memNote}`
+          : `Here is everything, Panwar ji: ${name} from ${location}, ${education}, skilled in React, Angular, Node.js, PHP, MySQL, with projects Rajesh Video Studio, Rajesh AI, HRMS, CRM/SFA & LocalMart. Contact: ${phone} / ${email}.${memNote}`,
+      }
+    }
+    if (/\b(react|reactjs|react\.js)\b/i.test(cleanTrim)) {
+      return {
+        text: hi
+          ? 'आसान भाषा में समझें दोस्त: React लेगो ब्लॉक्स की तरह काम करता है — एक बार Button या Card जैसा छोटा कंपोनेंट बना लो, फिर पूरी वेबसाइट में कहीं भी इस्तेमाल करो।'
+          : 'React works like Lego blocks — you build reusable UI components like a Button or Card once and use them everywhere cleanly.',
+      }
+    }
+    if (/\b(angular)\b/i.test(cleanTrim)) {
+      return {
+        text: hi
+          ? 'Angular गूगल का पूरा तैयार फ्रेमवर्क है, जिसमें Routing, Forms और API calls सब पहले से बने मिलते हैं — बड़े एंटरप्राइज़ प्रोजेक्ट्स (जैसे HRMS/CRM) के लिए शानदार है।'
+          : 'Angular is a complete batteries-included framework by Google with built-in Routing, Forms, and HTTP tools — great for structured enterprise apps.',
+      }
+    }
+    if (/\b(php)\b/i.test(cleanTrim)) {
+      return {
+        text: hi
+          ? 'PHP एक बहुत पॉपुलर सर्वर-साइड भाषा है — जैसे रेस्टोरेंट में किचन ऑर्डर संभालता है, वैसे PHP सर्वर पर डेटाबेस से डेटा लाकर वेब पेज तैयार करता है।'
+          : 'PHP is a classic server-side backend language that talks to databases like MySQL and generates dynamic web pages cleanly.',
+      }
+    }
+    if (/\b(node|nodejs|node\.js)\b/i.test(cleanTrim)) {
+      return {
+        text: hi
+          ? 'Node.js से आप उसी JavaScript से बैकएंड और REST API बना सकते हैं — मतलब फ्रंटएंड और बैकएंड दोनों के लिए एक ही भाषा!'
+          : 'Node.js lets you build fast backend servers and REST APIs using JavaScript, so one language powers both frontend and backend.',
+      }
+    }
+    if (/\b(javascript|js)\b/i.test(cleanTrim)) {
+      return {
+        text: hi
+          ? 'JavaScript वेबसाइट का दिमाग है — HTML ढाँचा है, CSS सजावट है, और बटन क्लिक करने पर क्या होगा यह JavaScript तय करता है।'
+          : 'Think of HTML as the skeleton, CSS as the design, and JavaScript as the brain that makes your website interactive.',
+      }
+    }
+    if (/\b(mysql|sql|database|prisma)\b/i.test(cleanTrim)) {
+      return {
+        text: hi
+          ? 'MySQL एक अलमारी की तरह है जहाँ डेटा अलग-अलग टेबल्स में सुरक्षित रहता है, और Prisma ORM कोड से डेटा निकालना बहुत आसान बना देता है।'
+          : 'MySQL is like an organized cabinet storing data in tables, and Prisma ORM makes reading and writing from Node.js safe and easy.',
+      }
+    }
+    if (/\b(rajdhani|capital of india)\b/i.test(cleanTrim) || /भारत की राजधानी/.test(cleanTrim)) {
+      return {
+        text: hi ? 'भारत की राजधानी नई दिल्ली है।' : 'The capital of India is New Delhi.',
+      }
+    }
+    if (/\b(career|future|study|padhai|job tip|advice|salah|karna chahiye|seekhu)\b/i.test(cleanTrim) || /करियर|भविष्य|सलाह|सीखूँ/.test(cleanTrim)) {
+      return {
+        text: hi
+          ? 'पंवार जी, टेक करियर में आगे बढ़ने का सबसे पक्का तरीका है: एक स्टैक मज़बूत रखें, रोज़ थोड़ा असली प्रोजेक्ट कोड GitHub पर डालें, और बेसिक सिस्टम डिज़ाइन व इंटरव्यू सवाल समझें। किसी खास टॉपिक पर पूछना हो तो बताओ!'
+          : 'Panwar ji, for steady career growth: go deep in one core stack, ship real projects to GitHub consistently, and practice explaining architecture clearly. Ask me about any specific topic!',
+      }
+    }
+  }
+
+  return null
+}
+
 export async function askRajeshAI({
   message,
   history = [],
@@ -1888,6 +2032,18 @@ export async function askRajeshAI({
   const memoryOutcome = handleMemoryIntent(clean, { forceRemember, isPersonalUnlocked, history, profile })
   if (memoryOutcome) {
     return { ...memoryOutcome, mode: 'memory' }
+  }
+
+  // Always answer deterministic fixed facts (identity, time, date, math, greetings, portfolio) reliably in 0ms
+  const fixedOutcome = tryFixedPortfolioOrTimeReply(clean, {
+    profile,
+    projects,
+    onOpenGames,
+    onOpenResume,
+    isPersonalUnlocked,
+  })
+  if (fixedOutcome) {
+    return { ...fixedOutcome, mode: 'local' }
   }
 
   // Never send Rajesh's private memories to AI when Privacy PIN is locked!
@@ -1929,6 +2085,7 @@ export async function askRajeshAI({
         sources: Array.isArray(body.sources) ? body.sources : [],
         images: Array.isArray(body.images) ? body.images : [],
         videos: Array.isArray(body.videos) ? body.videos : [],
+        audioTracks: Array.isArray(body.audioTracks) ? body.audioTracks : [],
         ...getActionForPrompt(clean, { onOpenGames, onOpenResume }),
       }
     }
@@ -1965,4 +2122,30 @@ export async function askRajeshAI({
     }),
     mode: 'local',
   }
+}
+
+export async function copyTextToClipboard(text) {
+  const clean = String(text || '').trim()
+  if (!clean) return false
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(clean)
+      return true
+    }
+  } catch {}
+  try {
+    if (typeof document !== 'undefined') {
+      const ta = document.createElement('textarea')
+      ta.value = clean
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.top = '-9999px'
+      document.body.appendChild(ta)
+      ta.select()
+      const ok = document.execCommand('copy')
+      document.body.removeChild(ta)
+      return ok
+    }
+  } catch {}
+  return false
 }

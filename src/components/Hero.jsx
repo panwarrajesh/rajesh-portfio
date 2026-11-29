@@ -16,12 +16,15 @@ import {
   Eye,
   EyeOff,
   MessageSquare,
+  Copy,
+  Check,
 } from 'lucide-react'
 import { trackSpotlight } from '../data/portfolioData.js'
 import { HIRE_CONFIG, isConfiguredSocialUrl } from '../config/hireConfig.js'
 import {
   UNCLEAR_VOICE_REPLY,
   askRajeshAI,
+  copyTextToClipboard,
   getSavedRealVoiceUrl,
   playRealVoiceAudio,
   speakRajeshText,
@@ -127,11 +130,13 @@ function Hero3DVisual({ profile }) {
   const [imgError, setImgError] = useState(false)
 
   const [listening, setListening] = useState(false)
+  const [heardLive, setHeardLive] = useState('')
   const [thinking, setThinking] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [micLang, setMicLang] = useState('hi-IN') // 'hi-IN' (understands Hindi + English) | 'en-IN'
   const [replyDisplayMode, setReplyDisplayMode] = useState('speak') // 'speak' | 'always' | 'hidden'
   const [heroReply, setHeroReply] = useState(null)
+  const [heroCopied, setHeroCopied] = useState(false)
   const voiceStateRef = useRef('idle') // 'idle' | 'listening' | 'thinking' | 'speaking'
   const micLangRef = useRef('hi-IN')
 
@@ -378,13 +383,19 @@ function Hero3DVisual({ profile }) {
     const res = await askRajeshAI({ message: clean, profile })
     setThinking(false)
     pulseRef.current = 1
+    setHeroCopied(false)
     setHeroReply({
       question: clean,
       answer: res.text,
       sources: res.sources || [],
       images: res.images || [],
       videos: res.videos || [],
+      audioTracks: res.audioTracks || [],
     })
+
+    if (res.audioTracks?.length > 0) {
+      return
+    }
 
     speakRajeshText(res.text, {
       onStart: () => setSpeaking(true),
@@ -431,7 +442,10 @@ function Hero3DVisual({ profile }) {
     let lastInterim = ''
     let minConfidence = 1
     let hadSpeechError = false
-    rec.onstart = () => setListening(true)
+    rec.onstart = () => {
+      setHeardLive('')
+      setListening(true)
+    }
     rec.onresult = (ev) => {
       let interim = ''
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -445,9 +459,12 @@ function Hero3DVisual({ profile }) {
         }
       }
       if (interim.trim()) lastInterim = interim.trim()
+      const combined = (finalTranscript + interim).trim()
+      if (combined) setHeardLive(combined)
     }
     rec.onerror = (ev) => {
       setListening(false)
+      setHeardLive('')
       if (ev?.error === 'no-speech' || ev?.error === 'audio-capture') {
         hadSpeechError = true
         setHeroReply({ question: '(Voice unclear)', answer: UNCLEAR_VOICE_REPLY, sources: [], images: [] })
@@ -459,6 +476,7 @@ function Hero3DVisual({ profile }) {
     }
     rec.onend = () => {
       setListening(false)
+      setHeardLive('')
       if (hadSpeechError) return
       const spoken = (finalTranscript.trim() || lastInterim.trim())
       if (!spoken) return
@@ -499,7 +517,7 @@ function Hero3DVisual({ profile }) {
       ? false
       : replyDisplayMode === 'always'
         ? Boolean(heroReply || thinking)
-        : Boolean((speaking || thinking) && (heroReply || thinking))
+        : Boolean((speaking || thinking || heroReply?.audioTracks?.length > 0) && (heroReply || thinking))
 
   const locationLabel = profile.location || 'Badli, Palwal, Haryana'
 
@@ -597,18 +615,38 @@ function Hero3DVisual({ profile }) {
       </div>
 
       {/* Live Reply Bubble: appears ONLY when AI speaks/thinks (or always if pinned, never if hidden) */}
-      {showHeroBubble && (
+      {(showHeroBubble || (listening && heardLive)) && (
         <div
           onClick={(e) => e.stopPropagation()}
           className="relative z-10 w-full rounded-xl border border-sky-400/30 bg-white/90 dark:bg-[#050814]/90 backdrop-blur-xl px-3 py-2 text-[11px] leading-snug shadow-lg max-h-28 overflow-y-auto"
         >
-          {thinking ? (
-            <div className="font-mono text-sky-500 dark:text-sky-300 animate-pulse">Soch rahi hoon Rajesh... ❤️</div>
+          {listening && heardLive ? (
+            <div className="font-mono text-rose-500 dark:text-rose-300 animate-pulse">
+              सुन रही हूँ: "{heardLive}"
+            </div>
+          ) : thinking ? (
+            <div className="font-mono text-sky-500 dark:text-sky-300 animate-pulse">सोच रही हूँ पंवार जी...</div>
           ) : (
             <>
-              {heroReply?.question && (
-                <div className="font-mono text-[9.5px] text-ink-400 truncate mb-0.5">
-                  You: {heroReply.question}
+              {heroReply?.answer && (
+                <div className="flex items-center justify-between gap-2 mb-0.5">
+                  <div className="font-mono text-[9.5px] text-ink-400 truncate">
+                    {heroReply.question ? `You: ${heroReply.question}` : 'Rajesh AI'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyTextToClipboard(heroReply.answer)
+                      if (ok) {
+                        setHeroCopied(true)
+                        setTimeout(() => setHeroCopied(false), 1800)
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/10 hover:bg-sky-500/20 font-mono text-[9px] text-sky-500 dark:text-sky-300 shrink-0"
+                  >
+                    {heroCopied ? <Check size={9} className="text-emerald-400" /> : <Copy size={9} />}
+                    <span>{heroCopied ? 'Copied' : 'Copy'}</span>
+                  </button>
                 </div>
               )}
               <div className="text-ink-800 dark:text-slate-100">{heroReply?.answer}</div>
@@ -618,6 +656,28 @@ function Hero3DVisual({ profile }) {
                   alt={heroReply.images[0].title || 'Photo'}
                   className="mt-1.5 w-full max-h-24 object-cover rounded-lg border border-paper-200 dark:border-white/10"
                 />
+              )}
+              {Array.isArray(heroReply?.audioTracks) && heroReply.audioTracks.length > 0 && (
+                <div className="mt-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-1.5 space-y-1">
+                  <div className="flex items-center gap-2">
+                    {heroReply.audioTracks[0].artwork && (
+                      <img
+                        src={heroReply.audioTracks[0].artwork}
+                        alt={heroReply.audioTracks[0].title}
+                        className="w-8 h-8 rounded object-cover shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-semibold text-ink-900 dark:text-white truncate">
+                        {heroReply.audioTracks[0].title}
+                      </div>
+                      <div className="font-mono text-[8.5px] text-emerald-400 truncate">
+                        {heroReply.audioTracks[0].artist}
+                      </div>
+                    </div>
+                  </div>
+                  <audio controls autoPlay src={heroReply.audioTracks[0].previewUrl} className="w-full h-7" />
+                </div>
               )}
               {Array.isArray(heroReply?.videos) && heroReply.videos.length > 0 && (
                 <a
