@@ -58,10 +58,10 @@ const DEFAULT_WELCOME_MSG = {
 
 const SUGGESTIONS = [
   'Kya kar rahi ho?',
+  'Arijit Singh gana YouTube se sunao',
   'Taj Mahal ki photo dikhao',
   'Noida se Palwal kitni door hai?',
   'Main kaun hoon?',
-  'Mera hisab',
   '🎮 PLAY GAMES',
 ]
 
@@ -76,6 +76,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   const [micLang, setMicLang] = useState('en-IN') // 'en-IN' | 'hi-IN'
   const [listening, setListening] = useState(false)
   const [speakingIdx, setSpeakingIdx] = useState(null)
+  const [playingVideoId, setPlayingVideoId] = useState(null)
   const [showVoiceStudio, setShowVoiceStudio] = useState(false)
   const [showMemories, setShowMemories] = useState(false)
   const [rememberMode, setRememberMode] = useState(false)
@@ -229,6 +230,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
         text: textOut,
         sources: res.sources || [],
         images: res.images || [],
+        videos: res.videos || [],
         action: res.action,
         actionLabel: res.actionLabel,
       },
@@ -408,8 +410,8 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                     {speakingIdx !== null
                       ? 'Speaking...'
                       : aiMode === 'gemini'
-                        ? 'Google Power · Live'
-                        : 'Personal Best Friend · No DB'}
+                        ? 'Google + YT · Gemini Live'
+                        : 'YouTube/Web · Add Gemini Key'}
                   </span>
                 </div>
               </div>
@@ -933,6 +935,74 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                       }`}
                     >
                       {m.text}
+                      {m.role === 'bot' && Array.isArray(m.videos) && m.videos.length > 0 && (
+                        <div className="mt-2 space-y-2">
+                          {m.videos.map((v, vi) => {
+                            const isPlaying = playingVideoId === `${i}-${v.videoId}`
+                            return (
+                              <div
+                                key={vi}
+                                className="rounded-lg overflow-hidden border border-rose-400/25 bg-black/10 dark:bg-black/40"
+                              >
+                                {isPlaying ? (
+                                  <div className="relative w-full aspect-video bg-black">
+                                    <iframe
+                                      src={`https://www.youtube.com/embed/${v.videoId}?autoplay=1&rel=0`}
+                                      title={v.title || 'YouTube Video'}
+                                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                      allowFullScreen
+                                      className="w-full h-full border-0"
+                                    />
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      stopSpeaking()
+                                      setPlayingVideoId(`${i}-${v.videoId}`)
+                                    }}
+                                    className="group relative w-full block text-left"
+                                  >
+                                    <img
+                                      src={v.thumbnail}
+                                      alt={v.title || 'YouTube thumbnail'}
+                                      loading="lazy"
+                                      className="w-full max-h-40 object-cover"
+                                    />
+                                    <span className="absolute inset-0 bg-black/35 group-hover:bg-black/20 flex items-center justify-center transition-colors">
+                                      <span className="w-11 h-11 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                                        <Play size={18} className="ml-0.5" />
+                                      </span>
+                                    </span>
+                                    {v.duration && (
+                                      <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[9.5px] text-white">
+                                        {v.duration}
+                                      </span>
+                                    )}
+                                  </button>
+                                )}
+                                <div className="px-2 py-1.5 flex items-center justify-between gap-2 text-[10px]">
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-ink-900 dark:text-white truncate">{v.title}</div>
+                                    <div className="font-mono text-[9px] text-ink-500 dark:text-slate-400 truncate">
+                                      {v.channel} · Tap ▶ to play sound
+                                    </div>
+                                  </div>
+                                  <a
+                                    href={v.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-400/30 font-mono text-[9.5px] text-rose-400 hover:underline"
+                                  >
+                                    <span>YT</span>
+                                    <ExternalLink size={9} />
+                                  </a>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
                       {m.role === 'bot' && Array.isArray(m.images) && m.images.length > 0 && (
                         <div className="mt-2 space-y-2">
                           {m.images.map((img, ii) => (

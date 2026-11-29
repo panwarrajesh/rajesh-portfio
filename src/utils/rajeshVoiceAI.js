@@ -408,6 +408,7 @@ export function saveChatHistory(msgs) {
         text: String(m.text),
         ...(Array.isArray(m.sources) && m.sources.length ? { sources: m.sources.slice(0, 4) } : {}),
         ...(Array.isArray(m.images) && m.images.length ? { images: m.images.slice(0, 2) } : {}),
+        ...(Array.isArray(m.videos) && m.videos.length ? { videos: m.videos.slice(0, 2) } : {}),
       }))
     window.localStorage.setItem(CHAT_HISTORY_STORAGE_KEY, JSON.stringify(serializable))
     return { ok: true }
@@ -1423,7 +1424,14 @@ export function importMemoriesJson(rawJsonText) {
 
 export function buildLocalRajeshReply(
   raw,
-  { profile = {}, projects = [], onOpenGames, onOpenResume, isPersonalUnlocked = !hasPrivacyPin() } = {}
+  {
+    profile = {},
+    projects = [],
+    onOpenGames,
+    onOpenResume,
+    isPersonalUnlocked = !hasPrivacyPin(),
+    serverNoKey = false,
+  } = {}
 ) {
   const q = raw.toLowerCase()
   const hi = isHindiPrompt(raw)
@@ -1696,7 +1704,18 @@ export function buildLocalRajeshReply(
     }
   }
 
-  // Honest offline notice for real-time news/weather/photos before memory matching & static today/date check
+  // Honest offline notice for real-time news/weather/photos/YouTube before memory matching & static checks
+  if (
+    (/\b(youtube|yt|song|songs|gaana|gana|ganaa|music|sound|sunao|bajao|chalao|bhajan|chalisa)\b/i.test(raw) ||
+      /यूट्यूब|गाना|गाने|साउंड|सुनाओ|बजाओ/.test(raw)) &&
+    !/\b(video studio|rajesh video|play games)\b/i.test(raw)
+  ) {
+    return {
+      text: hi
+        ? `अरे पंवार जी, YouTube से गाना/वीडियो चलाने के लिए लाइव इंटरनेट व सर्वर कनेक्शन ज़रूरी है — अभी सर्वर से संपर्क नहीं हो पाया। कनेक्ट होते ही बोलो, तुरंत Play कर दूँगी!`
+        : `Panwar ji, playing songs or videos from YouTube requires a live server/internet connection which isn’t reachable right now.`,
+    }
+  }
   if (/\b(photo|pic|pics|picture|image|tasveer|tashveer|wallpaper)\b|फोटो|तस्वीर|चित्र/i.test(raw)) {
     return {
       text: hi
@@ -1831,6 +1850,14 @@ export function buildLocalRajeshReply(
     }
   }
 
+  if (serverNoKey) {
+    return {
+      text: hi
+        ? `पंवार जी, लाइव सर्वर पर GEMINI_API_KEY सेट नहीं है (Vercel → Settings → Environment Variables में जोड़कर Redeploy करें)। अभी मुझे वेब सर्च से इसका पक्का जवाब नहीं मिला, इसलिए मैं अंदाज़ा नहीं लगाऊँगी।`
+        : `Panwar ji, GEMINI_API_KEY is not configured in the live server’s Environment Variables (add it in Vercel Settings and Redeploy). I couldn’t find a verified web snippet for this, so I won’t guess.`,
+    }
+  }
+
   return {
     text: hi
       ? `पंवार जी, आपकी इस बात की पक्की जानकारी अभी मेरे पास नहीं है और मैं अपनी तरफ़ से कहानी या अंदाज़ा नहीं बनाऊँगी। अगर सवाल थोड़ा अलग या आसान तरीके से लिखेंगे, या इंटरनेट/Gemini सर्च चालू होगा, तो मैं सही जानकारी खोज कर दूँगी।`
@@ -1874,6 +1901,7 @@ export async function askRajeshAI({
       }))
     : []
 
+  let serverNoKey = false
   try {
     const res = await fetch('/api/ai/chat', {
       method: 'POST',
@@ -1900,10 +1928,13 @@ export async function askRajeshAI({
         mode: body.mode || 'gemini',
         sources: Array.isArray(body.sources) ? body.sources : [],
         images: Array.isArray(body.images) ? body.images : [],
+        videos: Array.isArray(body.videos) ? body.videos : [],
         ...getActionForPrompt(clean, { onOpenGames, onOpenResume }),
       }
     }
-    if (body?.error && body?.code !== 'AI_NOT_CONFIGURED') {
+    if (body?.code === 'AI_NOT_CONFIGURED') {
+      serverNoKey = true
+    } else if (body?.error) {
       const local = buildLocalRajeshReply(clean, {
         profile,
         projects,
@@ -1924,7 +1955,14 @@ export async function askRajeshAI({
   }
 
   return {
-    ...buildLocalRajeshReply(clean, { profile, projects, onOpenGames, onOpenResume, isPersonalUnlocked }),
+    ...buildLocalRajeshReply(clean, {
+      profile,
+      projects,
+      onOpenGames,
+      onOpenResume,
+      isPersonalUnlocked,
+      serverNoKey,
+    }),
     mode: 'local',
   }
 }

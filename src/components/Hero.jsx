@@ -383,6 +383,7 @@ function Hero3DVisual({ profile }) {
       answer: res.text,
       sources: res.sources || [],
       images: res.images || [],
+      videos: res.videos || [],
     })
 
     speakRajeshText(res.text, {
@@ -617,6 +618,23 @@ function Hero3DVisual({ profile }) {
                   alt={heroReply.images[0].title || 'Photo'}
                   className="mt-1.5 w-full max-h-24 object-cover rounded-lg border border-paper-200 dark:border-white/10"
                 />
+              )}
+              {Array.isArray(heroReply?.videos) && heroReply.videos.length > 0 && (
+                <a
+                  href={heroReply.videos[0].url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1.5 flex items-center gap-2 rounded-lg border border-rose-400/30 bg-rose-500/10 p-1.5 hover:bg-rose-500/15"
+                >
+                  <img
+                    src={heroReply.videos[0].thumbnail}
+                    alt={heroReply.videos[0].title || 'YouTube'}
+                    className="w-16 h-10 object-cover rounded shrink-0"
+                  />
+                  <span className="text-[10px] font-medium text-ink-800 dark:text-slate-100 line-clamp-2">
+                    ▶ {heroReply.videos[0].title}
+                  </span>
+                </a>
               )}
             </>
           )}

@@ -189,7 +189,7 @@ function escapeHtml(str) {
     .replaceAll('"', '&quot;')
 }
 
-function getTextHttps(urlString, timeoutMs = 5000) {
+function getTextHttps(urlString, timeoutMs = 5000, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const url = new URL(urlString)
     const mod = url.protocol === 'http:' ? http : https
@@ -201,6 +201,7 @@ function getTextHttps(urlString, timeoutMs = 5000) {
         headers: {
           'User-Agent': 'RajeshAI-Assistant/1.0 (+https://github.com/panwarrajesh)',
           Accept: 'application/json, application/xml, text/xml, */*',
+          ...extraHeaders,
         },
         timeout: timeoutMs,
       },
@@ -208,7 +209,7 @@ function getTextHttps(urlString, timeoutMs = 5000) {
         if (resp.statusCode >= 300 && resp.statusCode < 400 && resp.headers.location) {
           resp.resume()
           const nextUrl = new URL(resp.headers.location, url).toString()
-          getTextHttps(nextUrl, timeoutMs).then(resolve, reject)
+          getTextHttps(nextUrl, timeoutMs, extraHeaders).then(resolve, reject)
           return
         }
         const chunks = []
@@ -318,10 +319,82 @@ async function fetchRealImagesForQuery(query) {
   return { images, notFound: images.length === 0, subject }
 }
 
+function needsYouTubeSearch(text) {
+  const raw = String(text || '')
+  if (/\b(video studio|rajesh video|play games|game|arcade)\b/i.test(raw)) return false
+  return (
+    /\b(youtube|yt|song|songs|gaana|gana|ganaa|music|sound|audio|sunao|bajao|chalao|bhajan|chalisa|podcast|trailer|video|tutorial|lecture)\b/i.test(
+      raw
+    ) || /यूट्यूब|वीडियो|गाना|गाने|सॉन्ग|म्यूजिक|साउंड|सुनाओ|बजाओ|चलाओ|भजन|चालीसा/.test(raw)
+  )
+}
+
+function extractYouTubeSubject(raw) {
+  return String(raw || '')
+    .replace(
+      /\b(youtube|yt|se|par|pe|from|on|mujhe|muze|ek|koi|ka|ki|ke|sunao|suna|bajao|baja|play|chalao|chala|dikhao|dikha|bhejo|do|de|plz|please|rajesh ai|panwar ji|sound|audio)\b/gi,
+      ' '
+    )
+    .replace(/(?:यूट्यूब|से|पर|मुझे|कोई|एक|की|का|के|सुनाओ|बजाओ|चलाओ|दिखाओ|भेजो|दो|साउंड)/g, ' ')
+    .replace(/[?!.,।]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+async function fetchYouTubeVideosForQuery(query) {
+  if (!needsYouTubeSearch(query)) return []
+  const subject = extractYouTubeSubject(query) || String(query || '').trim()
+  if (!subject || subject.length < 2) return []
+
+  const html = await getTextHttps(
+    `https://www.youtube.com/results?search_query=${encodeURIComponent(subject)}&hl=en&gl=IN`,
+    6000,
+    {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+      'Accept-Language': 'en-IN,en;q=0.9,hi;q=0.8',
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      Cookie: 'SOCS=CAI',
+    }
+  ).catch(() => '')
+
+  const m = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/)
+  if (!m) return []
+  try {
+    const data = JSON.parse(m[1])
+    const sections =
+      data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || []
+    const items = []
+    for (const sec of sections) {
+      const list = sec?.itemSectionRenderer?.contents || []
+      for (const entry of list) {
+        const v = entry?.videoRenderer
+        if (!v?.videoId) continue
+        const title = v.title?.runs?.map((r) => r.text).join('') || 'YouTube Video'
+        const channel = v.ownerText?.runs?.[0]?.text || 'YouTube'
+        const duration = v.lengthText?.simpleText || ''
+        items.push({
+          videoId: v.videoId,
+          title: title.slice(0, 110),
+          channel: channel.slice(0, 60),
+          duration,
+          thumbnail: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+          url: `https://www.youtube.com/watch?v=${v.videoId}`,
+        })
+        if (items.length >= 2) return items
+      }
+    }
+    return items
+  } catch {
+    return []
+  }
+}
+
 function needsLiveWebSearch(text) {
   const raw = String(text || '')
   return (
     needsPhotoSearch(raw) ||
+    needsYouTubeSearch(raw) ||
     /\b(latest|today|current|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|door|dur|doori|duri|route|sarkari|bharti|vacancy|admit card|result|price|kimat|keemat|compare|stock|gold|petrol|match|score|ipl|cricket|who is|who are|what is|about|history|science|india|world|capital|pm|cm|president|abhi|aaj|is samay|khabar|update|kya hota|kahan hai|kaun hain|kisne)\b/i.test(
       raw
     ) ||
@@ -488,6 +561,7 @@ async function fetchLiveWebResearch(query) {
     fetchWeatherSnippet(clean),
     fetchRouteDistanceSnippet(clean),
     fetchRealImagesForQuery(clean),
+    fetchYouTubeVideosForQuery(clean),
     getJsonHttps(
       `https://api.duckduckgo.com/?q=${encodeURIComponent(clean)}&format=json&no_html=1&skip_disambig=1`,
       4000
@@ -499,7 +573,20 @@ async function fetchLiveWebResearch(query) {
     wantsNews ? fetchGoogleNewsSnippets(clean) : Promise.resolve([]),
   ]
 
-  const [weatherRes, routeRes, photoRes, ddgRes, wikiRes, newsRes] = await Promise.allSettled(tasks)
+  const [weatherRes, routeRes, photoRes, ytRes, ddgRes, wikiRes, newsRes] = await Promise.allSettled(tasks)
+  const videos = ytRes.status === 'fulfilled' && Array.isArray(ytRes.value) ? ytRes.value : []
+
+  if (videos.length > 0) {
+    const topV = videos[0]
+    snippets.push(`YouTube Result: "${topV.title}" by ${topV.channel} (${topV.duration || 'video'})`)
+    sources.push({ title: `YouTube: ${topV.title.slice(0, 55)}`, url: topV.url })
+    if (!directReplyHi) {
+      directReplyHi = `यह लीजिए पंवार जी, YouTube से "${topV.title}" (${topV.channel}) निकाल दिया है — नीचे Play दबाकर आवाज़ और वीडियो दोनों चलाएँ!`
+    }
+    if (!directReplyEn) {
+      directReplyEn = `Here is "${topV.title}" by ${topV.channel} from YouTube — tap Play below to watch and listen!`
+    }
+  }
 
   if (photoRes.status === 'fulfilled' && photoRes.value) {
     images = photoRes.value.images || []
@@ -572,6 +659,7 @@ async function fetchLiveWebResearch(query) {
     snippets: snippets.slice(0, 5),
     sources: uniqueSources.slice(0, 4),
     images,
+    videos,
     photoNotFound,
     directReplyHi,
     directReplyEn,
@@ -726,7 +814,7 @@ function buildRajeshSystemPrompt(profile = {}, memories = [], isPersonalUnlocked
     '   - Answer general questions (e.g. React explanation, routes, sums, GK) DIRECTLY without dragging Panwar ji’s personal profile/bio into them unnecessarily!',
     '   - For personal facts (family, income, plans, dreams, education, work, projects), ONLY state what is genuinely saved in Personal Memory below or Verified Public Profile Facts (Badli, Palwal, Haryana; BCA 2024 Glocal University; React, Angular, Node.js, PHP; ~2 years dev experience; HRMS/CRM/SFA/LocalMart/Video Studio). NEVER invent unspoken family/salary/personal details or confuse someone else’s data with his!',
     '   - NEVER lie or pretend to remember something missing from Memory. If something is worth remembering for later and not explicitly saved yet, you may ask politely: "पंवार जी, क्या इस जानकारी को आगे के लिए याद रखना है?". NEVER claim a note is saved unless confirmed.',
-    '4. GOOGLE SEARCH, PHOTOS & VERIFIED ACCURACY: Use Google Search / Live Snippets for changing facts (jobs, news, prices, routes, weather), citing sources cleanly. When real matching photos are attached by the server (`images`), briefly describe them; never claim a missing photo is shown. If uncertain or not found, state so honestly — NEVER make up stories or numbers.',
+    '4. GOOGLE SEARCH, PHOTOS, YOUTUBE SOUND & ACCURACY: Use Google Search / Live Snippets for changing facts (jobs, news, prices, routes, weather), citing sources cleanly. Real matching photos (`images`) and playable YouTube videos/songs (`videos` with thumbnail photos & audio) fetched by the server appear visually in chat right below your reply — briefly introduce them warmly! NEVER invent URLs or fake facts.',
     '5. PRIVACY, DELETE & FORGET RULES: NEVER ask for or store OTPs, passwords, ATM PINs, or CVVs. NEVER leak private Personal Memory records to outside portfolio visitors. If Panwar ji asks to delete/forget memories and a specific command reaches Gemini instead of local deletion, NEVER pretend it was deleted — tell him clearly to open the Bookmark (🔖) drawer -> Trash icon (single note) or "Clear All" button (or say "Meri saari memory delete kar do"). Never delete anything without explicit permission, and never reuse anything he asked you to forget!',
     '',
     'PORTFOLIO VISITOR RULES (when an outsider asks about Rajesh):',
@@ -929,24 +1017,33 @@ export async function handleApiRequest(req, res) {
         liveResearch,
       })
       if (!ai) {
-        if (liveResearch && (liveResearch.snippets.length > 0 || liveResearch.images?.length > 0 || liveResearch.directReplyHi)) {
+        // Even without GEMINI_API_KEY, attempt live DuckDuckGo / Wikipedia / YouTube web research for non-greeting queries
+        let webRes = liveResearch
+        const isTinyGreeting = /^(hi|hello|hey|namaste|kaise ho|kya haal|thanks|shukriya|नमस्ते|कैसे हो)[\s!?.]*$/i.test(
+          userMessage
+        )
+        if (!webRes && !isTinyGreeting && userMessage.length >= 4) {
+          webRes = await fetchLiveWebResearch(userMessage).catch(() => ({ snippets: [], sources: [], images: [], videos: [] }))
+        }
+        if (webRes && (webRes.snippets?.length > 0 || webRes.images?.length > 0 || webRes.videos?.length > 0 || webRes.directReplyHi)) {
           const todayStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
           const hiPrompt =
             /[\u0900-\u097F]/.test(userMessage) ||
-            /\b(aaj|abhi|mausam|khabar|kya|kaun|batao|btao|hindi|rajesh|panwar|meri|mera|doori|door|bharti|photo|tasveer|dikhao)\b/i.test(userMessage)
-          const summaryReply = liveResearch.directReplyHi && hiPrompt
-            ? liveResearch.directReplyHi
-            : liveResearch.directReplyEn
-              ? liveResearch.directReplyEn
+            /\b(aaj|abhi|mausam|khabar|kya|kaun|batao|btao|hindi|rajesh|panwar|meri|mera|doori|door|bharti|photo|tasveer|dikhao|sunao|bajao|gaana|gana|youtube)\b/i.test(userMessage)
+          const summaryReply = webRes.directReplyHi && hiPrompt
+            ? webRes.directReplyHi
+            : webRes.directReplyEn
+              ? webRes.directReplyEn
               : hiPrompt
-                ? `पंवार जी, मैंने अभी इंटरनेट (${todayStr}) से ताज़ा जानकारी चेक की है: ${liveResearch.snippets.join(' | ')}`
-                : `Panwar ji, here is what I checked live on the web (${todayStr}): ${liveResearch.snippets.join(' | ')}`
+                ? `पंवार जी, मैंने अभी इंटरनेट (${todayStr}) से ताज़ा जानकारी चेक की है: ${webRes.snippets.join(' | ')}`
+                : `Panwar ji, here is what I checked live on the web (${todayStr}): ${webRes.snippets.join(' | ')}`
           sendJson(res, 200, {
             ok: true,
             mode: 'web',
             reply: summaryReply,
-            sources: liveResearch.sources || [],
-            images: liveResearch.images || [],
+            sources: webRes.sources || [],
+            images: webRes.images || [],
+            videos: webRes.videos || [],
             liveDate: todayStr,
           })
           return
@@ -954,7 +1051,7 @@ export async function handleApiRequest(req, res) {
         sendJson(res, 503, {
           ok: false,
           code: 'AI_NOT_CONFIGURED',
-          error: 'GEMINI_API_KEY is missing and live web snippets were unavailable for this query.',
+          error: 'GEMINI_API_KEY is missing in Vercel Environment Variables and no live web snippet matched.',
         })
         return
       }
@@ -965,6 +1062,7 @@ export async function handleApiRequest(req, res) {
         reply: ai.reply,
         sources: ai.sources || [],
         images: liveResearch?.images || [],
+        videos: liveResearch?.videos || [],
       })
     } catch (err) {
       sendJson(res, err.status || 502, {
