@@ -390,7 +390,7 @@ function Hero3DVisual({ profile }) {
       onEnd: () => {
         setSpeaking(false)
         if (fromMic) {
-          setTimeout(() => beginRecognition(), 260)
+          setTimeout(() => beginRecognition(), 450)
         }
       },
     })
@@ -423,22 +423,27 @@ function Hero3DVisual({ profile }) {
     stopRajeshSpeech(() => setSpeaking(false))
     const rec = new SpeechRec()
     rec.lang = micLangRef.current
-    rec.interimResults = false
+    rec.interimResults = true
     rec.maxAlternatives = 1
 
     let finalTranscript = ''
+    let lastInterim = ''
     let minConfidence = 1
     let hadSpeechError = false
     rec.onstart = () => setListening(true)
     rec.onresult = (ev) => {
+      let interim = ''
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const alt = ev.results[i][0]
         if (ev.results[i].isFinal) {
-          const alt = ev.results[i][0]
           const conf = typeof alt.confidence === 'number' && alt.confidence > 0 ? alt.confidence : 1
           if (conf < minConfidence) minConfidence = conf
           finalTranscript += `${alt.transcript} `
+        } else {
+          interim += `${alt.transcript} `
         }
       }
+      if (interim.trim()) lastInterim = interim.trim()
     }
     rec.onerror = (ev) => {
       setListening(false)
@@ -454,7 +459,7 @@ function Hero3DVisual({ profile }) {
     rec.onend = () => {
       setListening(false)
       if (hadSpeechError) return
-      const spoken = finalTranscript.trim()
+      const spoken = (finalTranscript.trim() || lastInterim.trim())
       if (!spoken) return
       if (minConfidence < 0.42 || spoken.length < 2) {
         setHeroReply({ question: spoken, answer: UNCLEAR_VOICE_REPLY, sources: [], images: [] })

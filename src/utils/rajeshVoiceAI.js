@@ -479,14 +479,14 @@ export function parseFinanceDetails(text) {
   }
 
   let financeType = 'general'
-  if (/\b(emi|installment|kist|किस्त)\b/i.test(s)) financeType = 'emi'
-  else if (/\b(lena|lene|udhar diya|udhaar diya|bakaya|लेना|लेने)\b/i.test(s)) financeType = 'receivable'
-  else if (/\b(dena|dene|udhar liya|udhaar liya|loan|karz|देना|देने|कर्ज़)\b/i.test(s)) financeType = 'payable'
-  else if (/\b(mil gaye|wapas mile|received|मिल गए)\b/i.test(s)) financeType = 'received'
-  else if (/\b(de diye|chukaya|bhara|paid|दे दिए|चुकाया)\b/i.test(s)) financeType = 'paid'
-  else if (/\b(salary|kamai|income|aayi|कमाई|आमदनी|सैलरी)\b/i.test(s)) financeType = 'income'
-  else if (/\b(bachat|saving|saved|बचत)\b/i.test(s)) financeType = 'saving'
-  else if (/\b(kharch|kharcha|expense|spent|खर्च)\b/i.test(s)) financeType = 'expense'
+  if (/\b(emi|installment|kist)\b/i.test(s) || /किस्त|ईएमआई/.test(s)) financeType = 'emi'
+  else if (/\b(lena|lene|udhar diya|udhaar diya|bakaya)\b/i.test(s) || /लेना|लेने|उधार दिया|बकाया/.test(s)) financeType = 'receivable'
+  else if (/\b(dena|dene|udhar liya|udhaar liya|loan|karz)\b/i.test(s) || /देना|देने|कर्ज़|लोन/.test(s)) financeType = 'payable'
+  else if (/\b(mil gaye|wapas mile|received)\b/i.test(s) || /मिल गए|वापस मिले/.test(s)) financeType = 'received'
+  else if (/\b(de diye|chukaya|bhara|paid)\b/i.test(s) || /दे दिए|चुकाया|भरा/.test(s)) financeType = 'paid'
+  else if (/\b(salary|kamai|income|aayi)\b/i.test(s) || /कमाई|आमदनी|सैलरी/.test(s)) financeType = 'income'
+  else if (/\b(bachat|saving|saved)\b/i.test(s) || /बचत/.test(s)) financeType = 'saving'
+  else if (/\b(kharch|kharcha|expense|spent)\b/i.test(s) || /खर्च/.test(s)) financeType = 'expense'
 
   return { amount, financeType }
 }
@@ -1356,14 +1356,14 @@ export function handleMemoryIntent(
       const m = matched[0]
       return {
         text: hi
-          ? `हाँ राजेश, मुझे याद है! ${m.dateHi} (${m.category}) को आपने बताया था: ${m.text}।`
-          : `Yes Rajesh, I remember from ${m.dateStr} (${m.category}): "${m.text}".`,
+          ? `हाँ पंवार जी, मुझे याद है! ${m.dateHi} (${m.category}) को आपने बताया था: ${m.text}।`
+          : `Yes Panwar ji, I remember from ${m.dateStr} (${m.category}): "${m.text}".`,
       }
     }
     return {
       text: hi
-        ? 'राजेश, मैं झूठ नहीं बोलूँगा — मुझे इस बारे में कोई पुरानी बात Memory में सेव नहीं मिली। अगर आप अभी बता देंगे तो मैं तारीख़ के साथ याद रख लूँगा!'
-        : 'Honestly Rajesh, I do not have that saved in my Memory yet — I won’t make anything up. Tell me now and I will store it for next time!',
+        ? 'पंवार जी, मैं झूठ नहीं बोलूँगी — मुझे इस बारे में कोई पुरानी बात Memory में सेव नहीं मिली। अगर आप अभी बता देंगे तो मैं तारीख़ के साथ याद रख लूँगी!'
+        : 'Honestly Panwar ji, I do not have that saved in my Memory yet — I won’t make anything up. Tell me now and I will store it for next time!',
     }
   }
 
@@ -1380,6 +1380,45 @@ export function exportMemoriesJson() {
   a.download = 'rajesh-ai-dated-notes.json'
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function importMemoriesJson(rawJsonText) {
+  try {
+    const parsed = JSON.parse(String(rawJsonText || ''))
+    if (!Array.isArray(parsed)) {
+      return { ok: false, errorReason: 'Galat JSON file — "rajesh-ai-dated-notes.json" chunein.' }
+    }
+    const existing = loadMemories()
+    const seenTexts = new Set(existing.map((m) => String(m.text || '').toLowerCase().trim()))
+    const incoming = []
+    for (const item of parsed) {
+      const cleanText = String(item?.text || '').trim()
+      if (!cleanText || seenTexts.has(cleanText.toLowerCase())) continue
+      seenTexts.add(cleanText.toLowerCase())
+      incoming.push({
+        id: String(item.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
+        text: cleanText,
+        category: String(item.category || detectMemoryCategory(cleanText)),
+        ...(typeof item.amount === 'number' ? { amount: item.amount, financeType: item.financeType } : {}),
+        done: Boolean(item.done),
+        dateStr: String(item.dateStr || new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })),
+        dateHi: String(item.dateHi || new Date().toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric' })),
+        timeStr: String(item.timeStr || new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })),
+        iso: String(item.iso || new Date().toISOString()),
+      })
+    }
+    const merged = [...incoming, ...existing].slice(0, 300)
+    if (typeof window !== 'undefined') {
+      if (!window.localStorage) {
+        return { ok: false, errorReason: 'Browser localStorage uplabdh nahi hai.' }
+      }
+      window.localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(merged))
+      window.dispatchEvent(new CustomEvent('rajesh-memory-updated'))
+    }
+    return { ok: true, added: incoming.length, total: merged.length }
+  } catch {
+    return { ok: false, errorReason: 'JSON file padhne mein error — sahi Backup file upload karein.' }
+  }
 }
 
 export function buildLocalRajeshReply(
@@ -1503,20 +1542,18 @@ export function buildLocalRajeshReply(
     }
   }
   if (
-    /\b(palwal|badli|haryana|gaon|village|kahan se|kahan ke|where.*from|live|rehte|hometown|address|शहर|गाँव|कहाँ)\b/i.test(
-      raw
-    ) &&
-    !/\b(weather|mausam|taapman|temperature|barish|forecast|news|khabar|doori|duri|distance|route)\b|मौसम|बारिश|खबर|दूरी|रास्ता/i.test(
-      raw
-    )
+    /\b(palwal|badli|haryana|gaon|village|kahan se|kahan ke|where.*from|live|rehte|hometown|address)\b/i.test(raw) ||
+    /शहर|गाँव|कहाँ|पलवल|हरियाणा/.test(raw)
   ) {
-    return {
-      text: hi
-        ? `राजेश पंवार जी हरियाणा के पलवल ज़िले के बदली गाँव से हैं।`
-        : `${name} is from Badli village in Palwal district, Haryana.`,
+    if (!/\b(weather|mausam|taapman|temperature|barish|forecast|news|khabar|doori|duri|distance|route)\b|मौसम|बारिश|खबर|दूरी|रास्ता/i.test(raw)) {
+      return {
+        text: hi
+          ? `राजेश पंवार जी हरियाणा के पलवल ज़िले के बदली गाँव से हैं।`
+          : `${name} is from Badli village in Palwal district, Haryana.`,
+      }
     }
   }
-  if (/\b(edu|education|bca|glocal|college|university|degree|study|padhai|पढ़ाई|डिग्री|कॉलेज)\b/i.test(raw)) {
+  if (/\b(edu|education|bca|glocal|college|university|degree|study|padhai)\b/i.test(raw) || /पढ़ाई|डिग्री|कॉलेज/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी ने 2024 में ग्लोकल यूनिवर्सिटी से बीसीए की डिग्री पूरी की है।`
@@ -1525,7 +1562,7 @@ export function buildLocalRajeshReply(
       action: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
     }
   }
-  if (/\b(experience|exp|saal|year|years|अनुभव)\b/i.test(raw)) {
+  if (/\b(experience|exp|saal|year|years)\b/i.test(raw) || /अनुभव|एक्सपीरियंस/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी को लगभग दो साल का फुल स्टैक डेवलपमेंट अनुभव है, जिसमें उन्होंने React, Node.js, Angular, MySQL, HRMS, CRM और SFA पर काम किया है।`
@@ -1534,7 +1571,7 @@ export function buildLocalRajeshReply(
       action: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
     }
   }
-  if (/\b(phone|number|mobile|call|whatsapp|नंबर|फ़ोन|कॉल)\b/i.test(raw)) {
+  if (/\b(phone|number|mobile|call|whatsapp)\b/i.test(raw) || /नंबर|फ़ोन|मोबाइल|कॉल/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी का फ़ोन और व्हाट्सऐप नंबर ${phone} है।`
@@ -1542,7 +1579,7 @@ export function buildLocalRajeshReply(
       ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
     }
   }
-  if (/\b(email|mail|gmail|ईमेल)\b/i.test(raw)) {
+  if (/\b(email|mail|gmail)\b/i.test(raw) || /ईमेल/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी का ईमेल ${email} है।`
@@ -1550,12 +1587,48 @@ export function buildLocalRajeshReply(
       ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
     }
   }
-  if (/\b(contact|hire|job|available|availability|नौकरी|संपर्क)\b/i.test(raw)) {
+  if (/\b(contact|hire|job|available|availability)\b/i.test(raw) || /नौकरी|संपर्क/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी अभी ${availability === 'Open to Opportunities' ? 'नए अवसरों के लिए उपलब्ध हैं' : availability}। आप ${phone} या ${email} पर संपर्क कर सकते हैं।`
         : `${name} is currently ${availability}. You can reach him at ${phone} or ${email}.`,
       ...getActionForPrompt('hire', { onOpenGames, onOpenResume }),
+    }
+  }
+  if (
+    /\b(tumhara naam|aapka naam|your name|ai ka naam)\b/i.test(raw) ||
+    /तुम्हारा नाम|आपका नाम/.test(raw)
+  ) {
+    return {
+      text: hi
+        ? 'मेरा नाम Rajesh AI है पंवार जी! मैं आपकी दोस्त और Personal AI Assistant हूँ।'
+        : 'My name is Rajesh AI, Panwar ji — your friendly Personal AI Assistant!',
+    }
+  }
+  if (
+    /\b(mera naam|naam kya|naam bata|naam bta|my name)\b/i.test(raw) ||
+    /मेरा नाम|नाम क्या|नाम बता/.test(raw)
+  ) {
+    return {
+      text: hi
+        ? `अरे पंवार जी 😂! आपका नाम ${name} है (बदली, पलवल, हरियाणा)।`
+        : `Haha Panwar ji 😂 Your name is ${name}, from ${location}!`,
+    }
+  }
+  if (
+    /\b(sab kuch bata|sab kuch bta|sab bata|sab bta|all about|everything about)\b/i.test(raw) ||
+    /सब कुछ बता|सब बता/.test(raw)
+  ) {
+    const notes = isPersonalUnlocked ? loadMemories() : []
+    const memNote = notes.length
+      ? hi
+        ? ` आपकी ${notes.length} निजी बातें Memory में सेव हैं (ताज़ा: "${notes[0].text}")।`
+        : ` You also have ${notes.length} saved memory note(s) (latest: "${notes[0].text}").`
+      : ''
+    return {
+      text: hi
+        ? `पंवार जी, पूरा विवरण: आपका नाम ${name} है (${location}), शिक्षा ${education}, स्किल्स React, Angular, Node.js, PHP, MySQL और प्रोजेक्ट्स Rajesh Video Studio, Rajesh AI, HRMS, CRM/SFA व LocalMart हैं। संपर्क: ${phone} / ${email}।${memNote}`
+        : `Here is everything, Panwar ji: ${name} from ${location}, ${education}, skilled in React, Angular, Node.js, PHP, MySQL, with projects Rajesh Video Studio, Rajesh AI, HRMS, CRM/SFA & LocalMart. Contact: ${phone} / ${email}.${memNote}`,
     }
   }
   if (
@@ -1566,8 +1639,8 @@ export function buildLocalRajeshReply(
   ) {
     return {
       text: hi
-        ? `नमस्ते! मुझे राजेश पंवार जी ने बनाया है। राजेश जी बदली गाँव, पलवल, हरियाणा से एक फुल स्टैक डेवलपर हैं। उन्होंने 2024 में ग्लोकल यूनिवर्सिटी से बीसीए किया है और React, Node.js, Angular और MySQL पर काम करते हैं।`
-        : `Hello! ${name} is a Full Stack Developer from ${location}. He completed his ${education} and has around two years of experience building applications with React.js, Node.js, Angular, MySQL, and Prisma ORM.`,
+        ? `नमस्ते पंवार जी! मैं Rajesh AI हूँ, मुझे ${name} जी ने बनाया है। आप बदली गाँव, पलवल, हरियाणा से हैं, 2024 में ग्लोकल यूनिवर्सिटी से बीसीए किया है और React, Angular, Node.js, PHP और MySQL पर फुल स्टैक काम करते हैं।`
+        : `Hello! I am Rajesh AI, created by ${name} from ${location}. He completed his ${education} and works across React.js, Node.js, Angular, PHP, MySQL, and Prisma ORM.`,
       actionLabel: hi ? 'एक्सपीरियंस देखें' : 'View Experience',
       action: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
     }
@@ -1575,18 +1648,18 @@ export function buildLocalRajeshReply(
   if (/^(hi|hello|hey|namaste|नमस्ते|हेलो)[\s!?.]*$/i.test(raw.trim())) {
     return {
       text: hi
-        ? `नमस्ते! बताइए, मैं आपकी क्या मदद कर सकता हूँ?`
-        : `Hello! How can I help you today?`,
+        ? `नमस्ते पंवार जी! बताइए, आज क्या हाल है और क्या मदद करूँ?`
+        : `Hello Panwar ji! How can I help you today?`,
     }
   }
-  if (/\b(kaise ho|kya haal|how are you|how r u|कैसे हो|क्या हाल|kese ho)\b/i.test(raw)) {
+  if (/\b(kaise ho|kya haal|how are you|how r u|kese ho|kaisi ho)\b/i.test(raw) || /कैसे हो|कैसी हो|क्या हाल/.test(raw)) {
     return {
       text: hi
         ? `मस्त हूँ पंवार जी 😂! आप बताओ, आज कैसे हो और क्या नया चल रहा है?`
         : `Doing great Panwar ji! 😂 How are you today and what’s new?`,
     }
   }
-  if (/\b(thank|thanks|shukriya|dhanyavaad|धन्यवाद|शुक्रिया)\b/i.test(raw)) {
+  if (/\b(thank|thanks|shukriya|dhanyavaad)\b/i.test(raw) || /धन्यवाद|शुक्रिया/.test(raw)) {
     return {
       text: hi
         ? `अरे दोस्ती में कैसा धन्यवाद पंवार जी! 😂 कुछ और काम हो या कोई फोटो/जानकारी चाहिए तो बोलो!`
@@ -1595,18 +1668,18 @@ export function buildLocalRajeshReply(
   }
 
   // Honest guidance for Sarkari Naukri / live vacancies & city distances (never invent unverified dates or km)
-  if (/\b(sarkari naukri|bharti|vacancy|admit card|ssc|hssc|upsc|सरकारी नौकरी|भर्ती|वैकेंसी)\b/i.test(raw)) {
+  if (/\b(sarkari naukri|bharti|vacancy|admit card|ssc|hssc|upsc)\b/i.test(raw) || /सरकारी नौकरी|भर्ती|वैकेंसी/.test(raw)) {
     return {
       text: hi
-        ? `राजेश, बिना ताज़ा सरकारी नोटिफिकेशन जाँचे मैं कोई गलत तारीख़ नहीं बताऊँगी। एकदम पक्की ताज़ा भर्ती देखने के लिए official पोर्टल ssc.gov.in, hssc.gov.in या sarkariresult.com ज़रूर चेक करो, और Gemini API चालू करने पर मैं फॉर्म व सिलेबस की पूरी तैयारी में मदद करूँगी!`
-        : `Rajesh, I won’t guess exam or vacancy dates without checking live official portals — please check ssc.gov.in, hssc.gov.in, or sarkariresult.com for verified notifications, and I can help plan your syllabus!`,
+        ? `पंवार जी, बिना ताज़ा सरकारी नोटिफिकेशन जाँचे मैं कोई गलत तारीख़ नहीं बताऊँगी। एकदम पक्की ताज़ा भर्ती देखने के लिए official पोर्टल ssc.gov.in, hssc.gov.in या sarkariresult.com ज़रूर चेक करें, और लाइव सर्वर/Gemini चालू होने पर मैं ताज़ा अपडेट ढूँढकर बता दूँगी!`
+        : `Panwar ji, I won’t guess exam or vacancy dates without checking live official portals — please check ssc.gov.in, hssc.gov.in, or sarkariresult.com for verified notifications!`,
     }
   }
-  if (/\b(doori|duri|distance|kitna dur|kitne km|रस्ता|रास्ता|दूरी|कितनी दूर)\b/i.test(raw)) {
+  if (/\b(doori|duri|distance|kitna dur|kitne km)\b/i.test(raw) || /रस्ता|रास्ता|दूरी|कितनी दूर/.test(raw)) {
     return {
       text: hi
-        ? `राजेश, शहरों के बीच एकदम सटीक किलोमीटर और ताज़ा ट्रैफिक रूट के लिए Google Maps देखना सबसे सही रहता है — अगर तुम दोनों जगहों के नाम और अपने प्लान बताओगे (और Gemini API कनेक्ट होगा), तो मैं सफर की पूरी प्लानिंग में मदद कर सकती हूँ!`
-        : `For exact road distance and live routes between two cities, Google Maps gives the most accurate numbers — share your trip plan anytime and I will help organize it!`,
+        ? `पंवार जी, शहरों के बीच एकदम सटीक किलोमीटर और ताज़ा ट्रैफिक रूट के लिए लाइव सर्वर या Google Maps से चेक होता है — जैसे "नोएडा से पलवल कितनी दूर है" पूछेंगे (जब सर्वर जुड़ा हो), तो मैं असली सड़क दूरी और समय बता दूँगी!`
+        : `For exact road distance and driving time between two cities, ask when the server is connected or check Google Maps!`,
     }
   }
 
@@ -1650,15 +1723,30 @@ export function buildLocalRajeshReply(
     }
   }
 
-  // Live date / day / time
-  if (/\b(time|clock|baje|samay|समय|टाइम|बजे)\b/i.test(raw)) {
+  // Live date / day / time (supports Devanagari Hindi + Hinglish + combined day & time)
+  const asksTime = /\b(time|clock|baje|samay)\b/i.test(raw) || /समय|टाइम|बजे/.test(raw)
+  const asksDate = /\b(date|today|day|din|tarikh)\b/i.test(raw) || /तारीख|दिन|आज/.test(raw)
+  if (asksTime && asksDate) {
+    const now = new Date()
+    const timeStr = now.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })
+    const dateStr = now.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+    return {
+      text: hi ? `पंवार जी, आज ${dateStr} है और अभी समय ${timeStr} हो रहा है।` : `Today is ${dateStr} and the time is ${timeStr}.`,
+    }
+  }
+  if (asksTime) {
     const now = new Date()
     const timeStr = now.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })
     return {
-      text: hi ? `अभी समय ${timeStr} हो रहा है।` : `The current time is ${timeStr}.`,
+      text: hi ? `पंवार जी, अभी समय ${timeStr} हो रहा है।` : `The current time is ${timeStr}.`,
     }
   }
-  if (/\b(date|today|day|din|tarikh|तारीख|दिन|आज)\b/i.test(raw)) {
+  if (asksDate) {
     const now = new Date()
     const dateStr = now.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
       weekday: 'long',
@@ -1667,7 +1755,7 @@ export function buildLocalRajeshReply(
       year: 'numeric',
     })
     return {
-      text: hi ? `आज ${dateStr} है।` : `Today is ${dateStr}.`,
+      text: hi ? `पंवार जी, आज ${dateStr} है।` : `Today is ${dateStr}.`,
     }
   }
 
@@ -1733,7 +1821,7 @@ export function buildLocalRajeshReply(
   if (
     !isUnclearPrompt(raw) &&
     raw.split(/\s+/).length >= 3 &&
-    /\b(main|mai|me|mera|meri|mere|maine|kal|aaj|parson|अगले|मेरा|मेरी|मैंने)\b/i.test(raw) &&
+    (/\b(main|mai|me|mera|meri|mere|maine|kal|aaj|parson)\b/i.test(raw) || /अगले|मेरा|मेरी|मैंने/.test(raw)) &&
     !raw.trim().endsWith('?')
   ) {
     return {

@@ -24,6 +24,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Upload,
 } from 'lucide-react'
 import {
   UNCLEAR_VOICE_REPLY,
@@ -36,6 +37,7 @@ import {
   exportMemoriesJson,
   getSavedRealVoiceUrl,
   hasPrivacyPin,
+  importMemoriesJson,
   loadChatHistory,
   loadMemories,
   playRealVoiceAudio,
@@ -106,6 +108,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   const recognitionRef = useRef(null)
   const mediaRecorderRef = useRef(null)
   const audioChunksRef = useRef([])
+  const restoreInputRef = useRef(null)
 
   const stopSpeaking = () => stopRajeshSpeech(() => setSpeakingIdx(null))
 
@@ -116,7 +119,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
       onEnd: () => {
         setSpeakingIdx(null)
         if (afterSpeakMic && continuousRef.current && open) {
-          setTimeout(() => beginWidgetRecognition(), 260)
+          setTimeout(() => beginWidgetRecognition(), 450)
         }
       },
     })
@@ -266,6 +269,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
     rec.maxAlternatives = 1
 
     let finalTranscript = ''
+    let lastInterim = ''
     let minConfidence = 1
     let hadNoSpeech = false
     rec.onstart = () => setListening(true)
@@ -278,9 +282,10 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
           if (conf < minConfidence) minConfidence = conf
           finalTranscript += `${alt.transcript} `
         } else {
-          interim += alt.transcript
+          interim += `${alt.transcript} `
         }
       }
+      if (interim.trim()) lastInterim = interim.trim()
       setInput((finalTranscript + interim).trim())
     }
     rec.onerror = (ev) => {
@@ -295,7 +300,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
     rec.onend = () => {
       setListening(false)
       if (hadNoSpeech) return
-      const spokenText = finalTranscript.trim()
+      const spokenText = (finalTranscript.trim() || lastInterim.trim())
       if (!spokenText) return
       if (minConfidence < 0.42 || spokenText.length < 2) {
         setMsgs((prev) => [...prev, { role: 'user', text: spokenText }])
@@ -533,6 +538,33 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                       {pinUnlocked ? <Unlock size={10} /> : <Lock size={10} />}
                       <span>{pinUnlocked ? 'Lock' : 'Locked'}</span>
                     </button>
+                  )}
+                  {pinUnlocked && (
+                    <>
+                      <input
+                        ref={restoreInputRef}
+                        type="file"
+                        accept=".json,application/json"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0]
+                          e.target.value = ''
+                          if (!file) return
+                          const txt = await file.text()
+                          const res = importMemoriesJson(txt)
+                          if (!res.ok) setMemoryError(res.errorReason)
+                          else setMemoryError('')
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => restoreInputRef.current?.click()}
+                        title="Laptop se export kiya .json Backup phone par Restore karein"
+                        className="inline-flex items-center gap-1 font-mono text-[10px] text-amber-400 hover:underline"
+                      >
+                        <Upload size={10} /> Restore
+                      </button>
+                    </>
                   )}
                   {pinUnlocked && memories.length > 0 && (
                     <>

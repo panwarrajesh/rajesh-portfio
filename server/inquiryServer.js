@@ -322,9 +322,12 @@ function needsLiveWebSearch(text) {
   const raw = String(text || '')
   return (
     needsPhotoSearch(raw) ||
-    /\b(latest|today|current|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|door|dur|doori|duri|route|sarkari|bharti|vacancy|admit card|result|price|kimat|keemat|compare|stock|gold|petrol|match|score|ipl|cricket|who is|what is|about|history|science|india|world|capital|pm|cm|president|abhi|aaj|is samay|khabar|update)\b/i.test(
+    /\b(latest|today|current|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|door|dur|doori|duri|route|sarkari|bharti|vacancy|admit card|result|price|kimat|keemat|compare|stock|gold|petrol|match|score|ipl|cricket|who is|who are|what is|about|history|science|india|world|capital|pm|cm|president|abhi|aaj|is samay|khabar|update|kya hota|kahan hai|kaun hain|kisne)\b/i.test(
       raw
-    ) || /ताजा|ताज़ा|आज|अभी|इस समय|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|क्या है|कौन है/.test(raw)
+    ) ||
+    /ताजा|ताज़ा|आज|अभी|इस समय|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|क्या है|क्या होता|किसे कहते|कहाँ है|कब हुआ|कौन है|कौन हैं/.test(
+      raw
+    )
   )
 }
 
@@ -479,6 +482,8 @@ async function fetchLiveWebResearch(query) {
       clean
     )
 
+  const wikiHost = /[\u0900-\u097F]/.test(clean) ? 'hi.wikipedia.org' : 'en.wikipedia.org'
+
   const tasks = [
     fetchWeatherSnippet(clean),
     fetchRouteDistanceSnippet(clean),
@@ -488,7 +493,7 @@ async function fetchLiveWebResearch(query) {
       4000
     ),
     getJsonHttps(
-      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=2&utf8=&format=json`,
+      `https://${wikiHost}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=2&utf8=&format=json`,
       4000
     ),
     wantsNews ? fetchGoogleNewsSnippets(clean) : Promise.resolve([]),
@@ -550,7 +555,7 @@ async function fetchLiveWebResearch(query) {
         snippets.push(`Wikipedia (${hit.title}): ${snip}`)
         sources.push({
           title: `Wikipedia: ${hit.title}`,
-          url: `https://en.wikipedia.org/wiki/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`,
+          url: `https://${wikiHost}/wiki/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`,
         })
       }
     }
@@ -589,7 +594,7 @@ function postHttpsJson(urlString, headers, payload) {
           'Content-Length': Buffer.byteLength(data),
           ...headers,
         },
-        timeout: 12000,
+        timeout: 8500,
       },
       (resp) => {
         const chunks = []
@@ -801,7 +806,7 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
   const preferredModel = getEnv('GEMINI_MODEL')
   const candidateModels = preferredModel
     ? [preferredModel]
-    : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
+    : ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash']
 
   const webContextBlock =
     liveResearch?.snippets?.length > 0
@@ -810,6 +815,7 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
 
   const contents = buildAlternatingGeminiContents(history, `${message}${webContextBlock}`)
   const baseSystem = buildRajeshSystemPrompt(profile, memories, isPersonalUnlocked)
+  const useSearchTool = Boolean(liveResearch)
   const groundedPayload = {
     systemInstruction: { parts: [{ text: baseSystem }] },
     contents,
@@ -827,7 +833,7 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
     const baseUrl =
       customUrl ||
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
-    const payloadToUse = model.includes('1.5') ? plainPayload : groundedPayload
+    const payloadToUse = useSearchTool && !model.includes('1.5') ? groundedPayload : plainPayload
     try {
       const res = await postHttpsJson(baseUrl, { 'x-goog-api-key': apiKey }, payloadToUse)
       const parsed = JSON.parse(res.body || '{}')
@@ -898,7 +904,7 @@ export async function handleApiRequest(req, res) {
   }
 
   if (req.method === 'POST' && urlPath === '/api/ai/chat') {
-    const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown'
+    const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown'
     if (isRateLimited(clientIp)) {
       sendJson(res, 429, { ok: false, error: 'Too many AI requests. Please wait a moment.' })
       return
@@ -970,7 +976,7 @@ export async function handleApiRequest(req, res) {
   }
 
   if (req.method === 'POST' && urlPath === '/api/inquiries') {
-    const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown'
+    const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown'
     if (isRateLimited(clientIp)) {
       sendJson(res, 429, {
         ok: false,
