@@ -6,6 +6,7 @@ import { appendAuditLog, httpsRequestJson, signToken, verifyToken } from './goog
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const OWNER_AUTH_FILE = path.join(__dirname, 'data', 'owner-auth.json')
+const SERVER_REF_FACE_FILE = path.join(__dirname, 'assets', 'rajesh-face-ref.png')
 const OWNER_REF_FACE_FILE = path.join(__dirname, '..', 'public', 'images', 'rajesh-face-ref.png')
 const OWNER_SESSION_TTL_SEC = 30 * 60 // 30 minutes automatic session expiration
 let cachedOwnerRefFaceB64 = null
@@ -209,12 +210,14 @@ export function checkPrivacyFirewall(message, isOwnerVerified) {
 
 function getOwnerReferenceFaceBase64() {
   if (cachedOwnerRefFaceB64 !== null) return cachedOwnerRefFaceB64
-  try {
-    if (fs.existsSync(OWNER_REF_FACE_FILE)) {
-      cachedOwnerRefFaceB64 = fs.readFileSync(OWNER_REF_FACE_FILE).toString('base64')
-      return cachedOwnerRefFaceB64
-    }
-  } catch {}
+  for (const candidate of [SERVER_REF_FACE_FILE, OWNER_REF_FACE_FILE]) {
+    try {
+      if (fs.existsSync(candidate)) {
+        cachedOwnerRefFaceB64 = fs.readFileSync(candidate).toString('base64')
+        return cachedOwnerRefFaceB64
+      }
+    } catch {}
+  }
   cachedOwnerRefFaceB64 = ''
   return ''
 }

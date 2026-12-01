@@ -161,8 +161,26 @@ function hashApiKey(plaintextKey) {
   return crypto.createHash('sha256').update(String(plaintextKey || '')).digest('hex')
 }
 
+function getSigningSecret(getEnv) {
+  const explicit = getEnv('JWT_SECRET')
+  if (explicit) return explicit
+  // Derive a shared secret across separate Vercel serverless Lambdas from existing env secrets
+  const seed = [
+    getEnv('OWNER_ACCESS_PIN'),
+    getEnv('OWNER_PIN_HASH'),
+    getEnv('GEMINI_API_KEY'),
+    getEnv('VERCEL_PROJECT_ID'),
+  ]
+    .filter(Boolean)
+    .join('|')
+  if (seed) {
+    return crypto.createHash('sha256').update(`rajesh-portfolio-jwt-v1:${seed}`).digest('hex')
+  }
+  return EPHEMERAL_BOOT_SECRET
+}
+
 export function signToken(payloadObj, getEnv, expiresSec = 900) {
-  const secret = getEnv('JWT_SECRET') || EPHEMERAL_BOOT_SECRET
+  const secret = getSigningSecret(getEnv)
   const headerB64 = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
   const nowSec = Math.floor(Date.now() / 1000)
   const bodyB64 = Buffer.from(
@@ -174,7 +192,7 @@ export function signToken(payloadObj, getEnv, expiresSec = 900) {
 
 export function verifyToken(token, getEnv) {
   try {
-    const secret = getEnv('JWT_SECRET') || EPHEMERAL_BOOT_SECRET
+    const secret = getSigningSecret(getEnv)
     const parts = String(token || '').split('.')
     if (parts.length !== 3) return null
     const expectedSig = crypto

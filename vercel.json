@@ -3,10 +3,19 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    {
-      "source": "/api/(auth/.*|camera/.*|search|translate|books/.*|youtube/.*|maps/.*|drive/.*|calendar/.*|gmail/.*|oauth/.*|hub(?:/.*)?)",
-      "destination": "/api/hub?hubPath=/api/$1"
-    },
+    { "source": "/api/auth/:path*", "destination": "/api/hub?hubPath=/api/auth/:path*" },
+    { "source": "/api/camera/:path*", "destination": "/api/hub?hubPath=/api/camera/:path*" },
+    { "source": "/api/hub/:path*", "destination": "/api/hub?hubPath=/api/hub/:path*" },
+    { "source": "/api/hub", "destination": "/api/hub?hubPath=/api/hub" },
+    { "source": "/api/books/:path*", "destination": "/api/hub?hubPath=/api/books/:path*" },
+    { "source": "/api/youtube/:path*", "destination": "/api/hub?hubPath=/api/youtube/:path*" },
+    { "source": "/api/maps/:path*", "destination": "/api/hub?hubPath=/api/maps/:path*" },
+    { "source": "/api/drive/:path*", "destination": "/api/hub?hubPath=/api/drive/:path*" },
+    { "source": "/api/calendar/:path*", "destination": "/api/hub?hubPath=/api/calendar/:path*" },
+    { "source": "/api/gmail/:path*", "destination": "/api/hub?hubPath=/api/gmail/:path*" },
+    { "source": "/api/oauth/:path*", "destination": "/api/hub?hubPath=/api/oauth/:path*" },
+    { "source": "/api/search", "destination": "/api/hub?hubPath=/api/search" },
+    { "source": "/api/translate", "destination": "/api/hub?hubPath=/api/translate" },
     {
       "source": "/((?!api/|assets/|images/|favicon\\.svg).*)",
       "destination": "/index.html"
