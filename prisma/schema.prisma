@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String               @id @default(cuid())
+  email         String               @unique
+  name          String
+  role          String               @default("developer") // "admin" | "developer"
+  passwordHash  String?
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  apiKeys       ApiKey[]
+  oauthAccounts GoogleOAuthAccount[]
+  apiRequests   ApiRequest[]
+  auditLogs     AuditLog[]
+}
+
+model ApiKey {
+  id           String       @id @default(cuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label        String
+  keyPrefix    String
+  keyHash      String       @unique
+  isActive     Boolean      @default(true)
+  rateLimitMin Int          @default(60)
+  dailyQuota   Int          @default(1000)
+  monthlyQuota Int          @default(25000)
+  lastUsedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  requests     ApiRequest[]
+  rateLimits   RateLimit[]
+}
+
+model GoogleOAuthAccount {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  googleUserId String
+  email        String?
+  scopes       String[]
+  accessToken  String
+  refreshToken String?
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, googleUserId])
+}
+
+model ApiService {
+  id          String       @id @default(cuid())
+  slug        String       @unique // "gemini" | "books" | "maps" | "youtube" | "translate" | "search" | "drive" | "calendar" | "gmail"
+  name        String
+  endpoint    String
+  authType    String // "api_key" | "oauth2"
+  isEnabled   Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  requests    ApiRequest[]
+  usageStats  UsageStat[]
+}
+
+model ApiRequest {
+  id           String      @id @default(cuid())
+  userId       String?
+  user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  apiKeyId     String?
+  apiKey       ApiKey?     @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  serviceId    String?
+  service      ApiService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceSlug  String
+  method       String
+  path         String
+  statusCode   Int
+  latencyMs    Int
+  success      Boolean
+  errorMessage String?
+  ipAddress    String?
+  createdAt    DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([serviceSlug])
+}
+
+model UsageStat {
+  id            String     @id @default(cuid())
+  serviceId     String
+  service       ApiService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  bucketDate    String // "YYYY-MM-DD" or "YYYY-MM"
+  period        String // "daily" | "monthly"
+  totalCount    Int        @default(0)
+  successCount  Int        @default(0)
+  failedCount   Int        @default(0)
+  totalLatency  Int        @default(0)
+  updatedAt     DateTime   @updatedAt
+
+  @@unique([serviceId, bucketDate, period])
+}
+
+model RateLimit {
+  id          String   @id @default(cuid())
+  apiKeyId    String
+  apiKey      ApiKey   @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  windowStart DateTime
+  hitCount    Int      @default(1)
+
+  @@unique([apiKeyId, windowStart])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  target    String?
+  metadata  Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model OwnerCredential {
+  id              String         @id @default(cuid())
+  ownerEmail      String         @default("panwarrajesh2003@gmail.com")
+  type            String // "pin" | "webauthn"
+  label           String         @default("Owner Device")
+  pinHash         String?
+  credentialId    String?        @unique
+  publicKeyPem    String?
+  algorithm       Int?
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  sessions        OwnerSession[]
+}
+
+model OwnerSession {
+  id           String           @id @default(cuid())
+  credentialId String?
+  credential   OwnerCredential? @relation(fields: [credentialId], references: [id], onDelete: SetNull)
+  authMethod   String // "pin" | "webauthn"
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  ipHash       String?
+  createdAt    DateTime         @default(now())
+
+  @@index([expiresAt])
+}
