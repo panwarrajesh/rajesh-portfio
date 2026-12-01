@@ -428,7 +428,7 @@ function Hero3DVisual({ profile }) {
       onEnd: () => {
         setSpeaking(false)
         if (fromMic) {
-          setTimeout(() => beginRecognition(), 450)
+          setTimeout(() => beginRecognition(), 950)
         }
       },
     })

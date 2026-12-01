@@ -177,21 +177,30 @@ export function checkPrivacyFirewall(message, isOwnerVerified) {
 
   // Strictly protect owner's private contact, address, financial, family, memories, documents & credentials
   const asksPrivateContact =
-    (/\b(phone|number|mobile|whatsapp|call|contact number|email|gmail|mail|address|home address|house|ghar|pata)\b/i.test(
+    (/\b(phone number|mobile number|contact number|whatsapp number|home address|ghar ka pata|email address|personal email|private email|personal phone|private number)\b/i.test(
       raw
     ) ||
-      /फ़ोन|फोन|मोबाइल|नंबर|व्हाट्सऐप|ईमेल|पता|घर का पता/.test(raw)) &&
+      /\b(rajesh|panwar|owner|his|unki|unka)\b.*\b(phone|number|mobile|whatsapp|email|gmail|mail|address|residence|ghar|location)\b/i.test(
+        raw
+      ) ||
+      /फ़ोन नंबर|फोन नंबर|मोबाइल नंबर|व्हाट्सऐप नंबर|घर का पता|पर्सनल ईमेल|निजी ईमेल/.test(raw)) &&
     !/\b(emailjs|portfolio|hire|service|project|tech)\b/i.test(raw)
 
   const asksFinancialOrBank =
-    /\b(bank|account number|ifsc|upi|atm|cvv|pin|otp|password|credentials|login|salary|income|kamai|kharch|emi|loan|hisab|udhar|udhaar|aadhaar|aadhar|pan card)\b/i.test(
+    /\b(bank account|account number|ifsc|upi|atm pin|cvv|aadhaar|aadhar|pan card|hisab|udhar|udhaar|emi|loan|salary|income|kamai)\b/i.test(
       raw
-    ) || /बैंक|खाता|पासवर्ड|ओटीपी|पिन|सैलरी|कमाई|हिसाब|उधार|आधार|पैन/.test(raw)
+    ) ||
+    /\b(rajesh|panwar|owner|his|unki|my)\b.*\b(bank|pin|otp|password|credentials|login)\b/i.test(raw) ||
+    /बैंक|खाता|पासवर्ड|ओटीपी|सैलरी|कमाई|हिसाब|उधार|आधार|पैन/.test(raw)
 
   const asksPrivateLifeOrMemory =
-    /\b(family|parivar|wife|girlfriend|gf|parents|father|mother|papa|mummy|brother|sister|personal life|private notes|private details|personal conversation|personal memory|my memories|his memories|chat history|old chat|documents|private document|secret|notes)\b/i.test(
+    /\b(personal life|private notes|private details|personal conversation|personal memory|his memories|chat history|old chat|private document|yaad dilao|yaad dila|kya bataya|meri baatein)\b/i.test(
       raw
-    ) || /परिवार|पापा|मम्मी|पत्नी|निजी|पर्सनल|दस्तावेज़|पुरानी बातचीत|पुरानी याद|मेमोरी/.test(raw)
+    ) ||
+    /\b(rajesh|panwar|owner|his|unki|my)\b.*\b(family|parivar|wife|girlfriend|gf|parents|father|mother|papa|mummy|brother|sister|secret|notes|memories|documents)\b/i.test(
+      raw
+    ) ||
+    /परिवार|पापा|मम्मी|पत्नी|निजी|दस्तावेज़|पुरानी बातचीत|पुरानी याद|मेमोरी/.test(raw)
 
   if (asksPrivateContact || asksFinancialOrBank || asksPrivateLifeOrMemory) {
     return {

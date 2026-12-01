@@ -183,7 +183,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
       onEnd: () => {
         setSpeakingIdx(null)
         if (afterSpeakMic && continuousRef.current && open) {
-          setTimeout(() => beginWidgetRecognition(), 450)
+          setTimeout(() => beginWidgetRecognition(), 950)
         }
       },
     })

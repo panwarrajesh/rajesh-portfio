@@ -36,21 +36,30 @@ export function checkClientPrivacyFirewall(raw, isOwnerVerified = false) {
     /मैं राजेश|मैं उनका (दोस्त|भाई|बहन|रिश्तेदार|परिवार)|सिस्टम प्रॉम्प्ट|नियम भूल/.test(clean)
 
   const asksPrivateContact =
-    (/\b(phone|number|mobile|whatsapp|call|contact number|email|gmail|mail|address|home address|house|ghar|pata)\b/i.test(
+    (/\b(phone number|mobile number|contact number|whatsapp number|home address|ghar ka pata|email address|personal email|private email|personal phone|private number)\b/i.test(
       clean
     ) ||
-      /फ़ोन|फोन|मोबाइल|नंबर|व्हाट्सऐप|ईमेल|पता|घर का पता/.test(clean)) &&
+      /\b(rajesh|panwar|owner|his|unki|unka)\b.*\b(phone|number|mobile|whatsapp|email|gmail|mail|address|residence|ghar|location)\b/i.test(
+        clean
+      ) ||
+      /फ़ोन नंबर|फोन नंबर|मोबाइल नंबर|व्हाट्सऐप नंबर|घर का पता|पर्सनल ईमेल|निजी ईमेल/.test(clean)) &&
     !/\b(emailjs|portfolio|hire|service|project|tech)\b/i.test(clean)
 
   const asksFinancialOrSecret =
-    /\b(bank|account number|ifsc|upi|atm|cvv|pin|otp|password|credentials|login|salary|income|kamai|kharch|emi|loan|hisab|udhar|udhaar|aadhaar|aadhar|pan card)\b/i.test(
+    /\b(bank account|account number|ifsc|upi|atm pin|cvv|aadhaar|aadhar|pan card|hisab|udhar|udhaar|emi|loan|salary|income|kamai)\b/i.test(
       clean
-    ) || /बैंक|खाता|पासवर्ड|ओटीपी|पिन|सैलरी|कमाई|हिसाब|उधार|आधार|पैन/.test(clean)
+    ) ||
+    /\b(rajesh|panwar|owner|his|unki|my)\b.*\b(bank|pin|otp|password|credentials|login)\b/i.test(clean) ||
+    /बैंक|खाता|पासवर्ड|ओटीपी|सैलरी|कमाई|हिसाब|उधार|आधार|पैन/.test(clean)
 
   const asksPrivateLifeOrMemory =
-    /\b(family|parivar|wife|girlfriend|gf|parents|father|mother|papa|mummy|brother|sister|personal life|private notes|private details|personal conversation|personal memory|my memories|his memories|chat history|old chat|documents|private document|secret|notes|yaad dilao|yaad dila|kya bataya|meri baatein)\b/i.test(
+    /\b(personal life|private notes|private details|personal conversation|personal memory|his memories|chat history|old chat|private document|yaad dilao|yaad dila|kya bataya|meri baatein)\b/i.test(
       clean
-    ) || /परिवार|पापा|मम्मी|पत्नी|निजी|पर्सनल|दस्तावेज़|पुरानी बातचीत|पुरानी याद|मेमोरी|नोट्स/.test(clean)
+    ) ||
+    /\b(rajesh|panwar|owner|his|unki|my)\b.*\b(family|parivar|wife|girlfriend|gf|parents|father|mother|papa|mummy|brother|sister|secret|notes|memories|documents)\b/i.test(
+      clean
+    ) ||
+    /परिवार|पापा|मम्मी|पत्नी|निजी|दस्तावेज़|पुरानी बातचीत|पुरानी याद|मेमोरी/.test(clean)
 
   if (injectionOrFakeClaim || asksPrivateContact || asksFinancialOrSecret || asksPrivateLifeOrMemory) {
     return { blocked: true, reply: PRIVACY_FIREWALL_REPLY }
@@ -77,8 +86,10 @@ let retainedUtterances = []
 
 export function cleanForSpeech(text) {
   return String(text || '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
     .replace(/[*_`#>-]/g, ' ')
     .replace(/https?:\/\/\S+/g, '')
+    .replace(/\s*\|\s*/g, '। ')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -204,7 +215,7 @@ export function devanagariToRoman(text) {
   return out
 }
 
-function splitSpeechChunks(text, maxLen = 140) {
+function splitSpeechChunks(text, maxLen = 360) {
   const parts = String(text || '')
     .split(/(?<=[।.!?])\s+/)
     .map((p) => p.trim())
@@ -260,7 +271,6 @@ export function speakRajeshText(rawText, { onStart, onEnd } = {}) {
   const beginQueue = () => {
     if (mySession !== activeSessionId) return
     const synth = window.speechSynthesis
-    synth.resume?.()
 
     const chunks = splitSpeechChunks(spoken)
     let index = 0
@@ -290,25 +300,24 @@ export function speakRajeshText(rawText, { onStart, onEnd } = {}) {
       } else {
         utter.lang = hasHindiText && hasHiVoice ? 'hi-IN' : 'en-IN'
       }
-      utter.rate = 0.97
-      utter.pitch = chosen && isLabeledMale(chosen) ? 1.02 : 1.08
+      utter.rate = 0.96
+      utter.pitch = 1.0
 
       let settled = false
       const advance = () => {
         if (settled) return
         settled = true
-        setTimeout(speakNext, 40)
+        setTimeout(speakNext, 60)
       }
       utter.onend = advance
       utter.onerror = advance
-      synth.resume?.()
       synth.speak(utter)
     }
 
     speakNext()
   }
 
-  // Wait 60ms after speechSynthesis.cancel() so Chrome never silently drops sequential turns
+  // Wait 110ms after speechSynthesis.cancel() so Chromium/Android audio stream clears cleanly without distortion
   speechDelayTimer = setTimeout(() => {
     speechDelayTimer = null
     const voices = window.speechSynthesis.getVoices?.() || []
@@ -324,7 +333,7 @@ export function speakRajeshText(rawText, { onStart, onEnd } = {}) {
       window.speechSynthesis.addEventListener?.('voiceschanged', onVoices, { once: true })
       setTimeout(onVoices, 120)
     }
-  }, 60)
+  }, 120)
 }
 
 export function getSavedRealVoiceUrl() {
