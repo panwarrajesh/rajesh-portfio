@@ -4,6 +4,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/(search|translate|books/.*|youtube/.*|maps/.*|drive/.*|calendar/.*|gmail/.*|oauth/.*|hub(?:/.*)?)",
+      "destination": "/api/hub?hubPath=/api/$1"
+    },
+    {
       "source": "/((?!api/|assets/|images/|favicon\\.svg).*)",
       "destination": "/index.html"
     }

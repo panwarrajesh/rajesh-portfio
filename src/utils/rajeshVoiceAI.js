@@ -241,8 +241,8 @@ export function speakRajeshText(rawText, { onStart, onEnd } = {}) {
       } else {
         utter.lang = hasHindiText && hasHiVoice ? 'hi-IN' : 'en-IN'
       }
-      utter.rate = 0.94
-      utter.pitch = chosen && isLabeledMale(chosen) ? 0.95 : 0.88
+      utter.rate = 0.97
+      utter.pitch = chosen && isLabeledMale(chosen) ? 1.02 : 1.08
 
       let settled = false
       const advance = () => {
@@ -287,6 +287,110 @@ export function getSavedRealVoiceUrl() {
   }
 }
 
+export function startPatientVoiceRecognition({
+  lang = 'hi-IN',
+  silenceMs = 1650,
+  onStart,
+  onInterim,
+  onUnclear,
+  onError,
+  onResult,
+} = {}) {
+  if (typeof window === 'undefined') return null
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition
+  if (!SpeechRec) return null
+
+  const rec = new SpeechRec()
+  rec.lang = lang
+  rec.interimResults = true
+  rec.maxAlternatives = 1
+  try {
+    rec.continuous = true
+  } catch {}
+
+  let finalTranscript = ''
+  let lastInterim = ''
+  let minConfidence = 1
+  let hadSpeechError = false
+  let silenceTimer = null
+
+  const clearSilence = () => {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer)
+      silenceTimer = null
+    }
+  }
+
+  const scheduleAutoStop = () => {
+    clearSilence()
+    silenceTimer = setTimeout(() => {
+      try {
+        rec.stop()
+      } catch {}
+    }, silenceMs)
+  }
+
+  rec.onstart = () => {
+    onStart?.()
+  }
+
+  rec.onresult = (ev) => {
+    let interim = ''
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const alt = ev.results[i][0]
+      if (ev.results[i].isFinal) {
+        const conf = typeof alt.confidence === 'number' && alt.confidence > 0 ? alt.confidence : 1
+        if (conf < minConfidence) minConfidence = conf
+        finalTranscript += `${alt.transcript} `
+      } else {
+        interim += `${alt.transcript} `
+      }
+    }
+    if (interim.trim()) lastInterim = interim.trim()
+    const combined = (finalTranscript + interim).trim()
+    if (combined) {
+      onInterim?.(combined)
+      scheduleAutoStop()
+    }
+  }
+
+  rec.onerror = (ev) => {
+    clearSilence()
+    if (ev?.error === 'no-speech' || ev?.error === 'audio-capture') {
+      hadSpeechError = true
+      onUnclear?.(ev?.error)
+    } else if (ev?.error && ev.error !== 'aborted') {
+      hadSpeechError = true
+      onError?.(ev.error)
+    }
+  }
+
+  rec.onend = () => {
+    clearSilence()
+    if (hadSpeechError) return
+    const spoken = (finalTranscript.trim() || lastInterim.trim())
+    if (!spoken) {
+      onResult?.('')
+      return
+    }
+    if (minConfidence < 0.42 || spoken.length < 2) {
+      onUnclear?.('low-confidence', spoken)
+      return
+    }
+    onResult?.(spoken)
+  }
+
+  rec.start()
+  return {
+    stop: () => {
+      clearSilence()
+      try {
+        rec.stop()
+      } catch {}
+    },
+  }
+}
+
 export function playRealVoiceAudio(dataUrl, { onStart, onEnd, onFallback } = {}) {
   if (!dataUrl) {
     onFallback?.()
@@ -320,6 +424,12 @@ export function playRealVoiceAudio(dataUrl, { onStart, onEnd, onFallback } = {})
 
 export function getActionForPrompt(raw, { onOpenGames, onOpenResume } = {}) {
   const q = raw.toLowerCase()
+  if (q.includes('google hub') || q.includes('api hub') || q.includes('swagger') || q.includes('openapi')) {
+    return {
+      actionLabel: 'Open Google API Hub',
+      action: () => window.dispatchEvent(new CustomEvent('open-google-hub')),
+    }
+  }
   if (q.includes('game') || q.includes('arcade') || q.includes('play')) {
     return onOpenGames ? { actionLabel: 'Launch RAJESH ARCADE', action: onOpenGames } : {}
   }
@@ -1172,15 +1282,15 @@ export function handleMemoryIntent(
     if (!chrono.length) {
       return {
         text: hi
-          ? 'राजेश, अभी आपकी Life Timeline में कोई तारीख़ वाली घटना सेव नहीं है। जब आप कोई काम, प्रोजेक्ट या लक्ष्य शुरू करने की बात बताएँगे, मैं तारीख़ से जोड़ दूँगा!'
-          : 'Rajesh, your Life Timeline has no saved milestones yet. Share when you started a project, goal, or event and I will organize it by date!',
+          ? 'पंवार जी, अभी आपकी Life Timeline में कोई तारीख़ वाली घटना सेव नहीं है। जब आप कोई काम, प्रोजेक्ट या लक्ष्य शुरू करने की बात बताएँगी—सॉरी, बताएँगे, मैं तारीख़ से जोड़ दूँगी!'
+          : 'Panwar ji, your Life Timeline has no saved milestones yet. Share when you started a project, goal, or event and I will organize it by date!',
       }
     }
     const items = chrono.slice(-7).map((m) => `${m.dateStr} [${m.category}]: ${m.text}`).join(' → ')
     return {
       text: hi
-        ? `राजेश, आपकी Life Timeline इस प्रकार है: ${items}।`
-        : `Here is your chronological Life Timeline, Rajesh: ${items}.`,
+        ? `पंवार जी, आपकी Life Timeline इस प्रकार है: ${items}।`
+        : `Here is your chronological Life Timeline, Panwar ji: ${items}.`,
     }
   }
 
@@ -1197,8 +1307,8 @@ export function handleMemoryIntent(
     if (!entries.length) {
       return {
         text: hi
-          ? 'राजेश, अभी Memory में पैसों का कोई रिकॉर्ड सेव नहीं है (मैं बिना सबूत कोई रकम नहीं जोड़ता)। बोलें "अमित से 5000 रुपये लेने हैं" या "1500 EMI भरी", तो मैं तारीख़ के साथ हिसाब रख लूँगा।'
-          : 'Rajesh, you have no saved financial entries in Memory yet. Tell me an exact amount and person/expense to track it with today’s date.',
+          ? 'पंवार जी, अभी Memory में पैसों का कोई रिकॉर्ड सेव नहीं है। बोलें "अमित से 5000 रुपये लेने हैं" या "1500 EMI भरी", तो मैं तारीख़ के साथ हिसाब रख लूँगी।'
+          : 'Panwar ji, you have no saved financial entries in Memory yet. Tell me an exact amount and person/expense to track it with today’s date.',
       }
     }
     const recent = entries
@@ -1265,9 +1375,9 @@ export function handleMemoryIntent(
     /^(rajesh hoon|rajesh hu|मैं राजेश हूँ|मैं राजेश|राजेश बोल रहा)$/i.test(cleanRaw)
 
   const wantsSave =
-    /\b(yaad rakhna|yaad rakh|yaar rakhna|yaar raha|yaad rakho|store kar|store karo|store this|save kar|save karo|likh le|likh lo|rakh le|note kar|note karo|save note|save this|remember that|remember this|bhool mat|bhool na|apne bare me bta raha|apni bar me.*bta raha)\b/i.test(
+    /\b(yaad rakhna|yaad rakh|yaad rakhiye|yaar rakhna|yaar raha|yaad raha|yaad rakho|yad rakh|dhyan rakhna|store kar|store karo|store this|save kar|save karo|likh le|likh lo|rakh le|note kar|note karo|save note|save this|remember that|remember this|bhool mat|bhool na|apne bare me bta raha|apni bar me.*bta raha)\b/i.test(
       cleanRaw
-    ) || /याद रखना|याद रख|स्टोर कर|सेव कर|लिख ले|नोट कर|भूल मत/.test(cleanRaw)
+    ) || /याद रखना|याद रख|याद रखिए|याद रहे|ध्यान रखना|स्टोर कर|सेव कर|लिख ले|लिख लो|नोट कर|भूल मत/.test(cleanRaw)
 
   const autoPersonalStatement =
     !isPureQuestion &&
@@ -1302,9 +1412,9 @@ export function handleMemoryIntent(
   }
 
   const wantsRecall =
-    /\b(kya bataya|kya btaya|main bhool|mai bhool|me bhool|bhul gaya|bhool gaya|yaad dilao|yaad dila|meri yaad|purani baat|purani bat|saved note|saved notes|my notes|my memories|what did i tell|what did i save|remind me|maine kya kaha|meri baatein|show.*notes|read.*notes)\b/i.test(
+    /\b(kya bataya|kya btaya|pahle kya|pehle kya|pichli baat|main bhool|mai bhool|me bhool|bhul gaya|bhool gaya|yaad dilao|yaad dila|meri yaad|purani baat|purani bat|saved note|saved notes|my notes|my memories|what did i tell|what did i save|remind me|maine kya kaha|maine kya bola|meri baatein|show.*notes|read.*notes)\b/i.test(
       cleanRaw
-    ) || /क्या बताया|भूल गया|याद दिला|मेरी बातें|नोट्स दिखा/.test(cleanRaw)
+    ) || /क्या बताया|पहले क्या|पिछली बात|मैंने क्या कहा|मैंने क्या बोला|भूल गया|याद दिला|मेरी बातें|नोट्स दिखा/.test(cleanRaw)
 
   if (wantsRecall) {
     const matched = findMatchingMemories(cleanRaw)
@@ -1313,7 +1423,7 @@ export function handleMemoryIntent(
         .map((m) => (hi ? `${m.dateHi} [${m.category}] को आपने बताया था: ${m.text}` : `On ${m.dateStr} [${m.category}], you noted: ${m.text}`))
         .join('। ')
       return {
-        text: hi ? `हाँ राजेश, मुझे याद है! ${items}।` : `Yes Rajesh, I remember! ${items}.`,
+        text: hi ? `हाँ पंवार जी, मुझे बिल्कुल याद है! ${items}।` : `Yes Panwar ji, I remember! ${items}.`,
       }
     }
 
@@ -1321,12 +1431,12 @@ export function handleMemoryIntent(
     if (!notes.length) {
       return {
         text: hi
-          ? 'राजेश, अभी आपकी Memory में कोई बात सेव नहीं है और मैं झूठ नहीं बोलूँगा। जब आप कोई बात, हिसाब या प्लान बताएँगे, तो मैं तारीख़ के साथ सेव कर लूँगा।'
-          : 'Rajesh, honestly I do not have any saved personal notes in Memory yet. Share any plan, finance entry, or detail and I will store it with today’s date.',
+          ? 'पंवार जी, अभी आपकी Memory में कोई पुरानी बात सेव नहीं है। जब आप कोई बात, हिसाब या प्लान याद रखने को कहेंगे, तो मैं तारीख़ के साथ सेव कर लूँगी।'
+          : 'Panwar ji, I do not have any saved personal notes in Memory yet. Tell me anything to remember and I will save it with today’s date.',
       }
     }
     const items = notes
-      .slice(0, 6)
+      .slice(0, 5)
       .map((m) => {
         const tag = m.done ? ' [Done]' : m.category === 'task' || m.category === 'goal' ? ' [Pending]' : ''
         return hi ? `${m.dateHi} (${m.category}): ${m.text}${tag}` : `${m.dateStr} (${m.category}): ${m.text}${tag}`
@@ -1334,8 +1444,8 @@ export function handleMemoryIntent(
       .join('। ')
     return {
       text: hi
-        ? `दोस्त राजेश, आपकी Memory में ये बातें सेव हैं: ${items}।`
-        : `Here is what is saved in your Memory, Rajesh: ${items}.`,
+        ? `पंवार जी, आपकी Memory में ये बातें सेव हैं: ${items}।`
+        : `Here is what is saved in your Memory, Panwar ji: ${items}.`,
     }
   }
 
@@ -1798,9 +1908,19 @@ export function tryFixedPortfolioOrTimeReply(
   if (isAbusivePrompt(cleanTrim)) return null
 
   const isLiveExternalQuery =
-    /\b(news|latest|breaking|weather|mausam|taapman|temperature|barish|forecast|distance|door|doori|route|km|photo|pic|image|tasveer|youtube|song|gaana|gana|music|bhajan|chalisa|sidhu|bharti|vacancy)\b|न्यूज़|न्यूज|ताजा|ताज़ा|मौसम|बारिश|खबर|समाचार|फोटो|तस्वीर|गाना|गीत|दूरी|रास्ता|भर्ती/i.test(
+    /\b(news|latest|breaking|weather|mausam|taapman|temperature|barish|forecast|distance|door|doori|route|km|photo|pic|image|tasveer|youtube|song|gaana|gana|music|bhajan|chalisa|sidhu|bharti|vacancy|book|books|kitab|kitabe|novel|author|translate|anuvad)\b|न्यूज़|न्यूज|ताजा|ताज़ा|मौसम|बारिश|खबर|समाचार|फोटो|तस्वीर|गाना|गीत|दूरी|रास्ता|भर्ती|किताब|पुस्तक|लेखक|अनुवाद/i.test(
       cleanTrim
     )
+
+  if (/\b(google hub|api hub|google api hub)\b|गूगल हब|एपीआई हब/i.test(cleanTrim)) {
+    return {
+      text: hi
+        ? 'यह लीजिए पंवार जी — Universal Google API Hub खोल दिया है, जहाँ आप Gemini, Google Books, Translate, API Key Quotas और Admin Logs लाइव टेस्ट कर सकते हैं!'
+        : 'Opening Universal Google API Hub — test live Google endpoints, manage API keys & inspect analytics!',
+      actionLabel: hi ? 'Google API Hub खोलें' : 'Open Google API Hub',
+      action: () => window.dispatchEvent(new CustomEvent('open-google-hub')),
+    }
+  }
 
   if (!isLiveExternalQuery) {
     // Identity & Fixed Owner Facts

@@ -47,6 +47,7 @@ import {
   saveMemoryNote,
   setPrivacyPin,
   speakRajeshText,
+  startPatientVoiceRecognition,
   stopRajeshSpeech,
   summarizeFinanceLedger,
   toggleMemoryDone,
@@ -263,72 +264,45 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
 
   const beginWidgetRecognition = () => {
     if (typeof window === 'undefined') return
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SpeechRec) {
-      setVoiceStatus('Voice mic input works in Chrome, Edge, or Android browsers.')
-      return
-    }
+    stopSpeaking()
     try {
       recognitionRef.current?.stop?.()
     } catch {}
-    stopSpeaking()
     setVoiceStatus('')
-    const rec = new SpeechRec()
-    rec.lang = micLang
-    rec.interimResults = true
-    rec.maxAlternatives = 1
-
-    let finalTranscript = ''
-    let lastInterim = ''
-    let minConfidence = 1
-    let hadNoSpeech = false
-    rec.onstart = () => setListening(true)
-    rec.onresult = (ev) => {
-      let interim = ''
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const alt = ev.results[i][0]
-        if (ev.results[i].isFinal) {
-          const conf = typeof alt.confidence === 'number' && alt.confidence > 0 ? alt.confidence : 1
-          if (conf < minConfidence) minConfidence = conf
-          finalTranscript += `${alt.transcript} `
+    const handle = startPatientVoiceRecognition({
+      lang: micLang,
+      silenceMs: 1650,
+      onStart: () => setListening(true),
+      onInterim: (combined) => setInput(combined),
+      onUnclear: (reason, spokenText) => {
+        setListening(false)
+        if (reason === 'low-confidence' && spokenText) {
+          setMsgs((prev) => [...prev, { role: 'user', text: spokenText }])
+          setInput('')
+          pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, true)
         } else {
-          interim += `${alt.transcript} `
+          pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, false)
         }
-      }
-      if (interim.trim()) lastInterim = interim.trim()
-      setInput((finalTranscript + interim).trim())
-    }
-    rec.onerror = (ev) => {
-      setListening(false)
-      if (ev?.error === 'no-speech') {
-        hadNoSpeech = true
-        pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, false)
-      } else if (ev?.error !== 'aborted') {
+      },
+      onError: () => {
+        setListening(false)
         setVoiceStatus('Mic permission denied ya audio nahi mila.')
-      }
+      },
+      onResult: (spokenText) => {
+        setListening(false)
+        if (spokenText) send(spokenText, true)
+      },
+    })
+    if (!handle) {
+      setVoiceStatus('Voice mic input works in Chrome, Edge, or Android browsers.')
+      return
     }
-    rec.onend = () => {
-      setListening(false)
-      if (hadNoSpeech) return
-      const spokenText = (finalTranscript.trim() || lastInterim.trim())
-      if (!spokenText) return
-      if (minConfidence < 0.42 || spokenText.length < 2) {
-        setMsgs((prev) => [...prev, { role: 'user', text: spokenText }])
-        setInput('')
-        pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, true)
-        return
-      }
-      send(spokenText, true)
-    }
-    recognitionRef.current = rec
-    rec.start()
+    recognitionRef.current = handle
   }
 
   const toggleVoiceInput = () => {
     if (listening) {
-      try {
-        recognitionRef.current?.stop?.()
-      } catch {}
+      recognitionRef.current?.stop?.()
       setListening(false)
       return
     }

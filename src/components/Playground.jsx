@@ -172,7 +172,7 @@ function TechConstellation3D() {
   )
 }
 
-export default function Playground({ onOpenGames }) {
+export default function Playground({ onOpenGames, onOpenGoogleHub }) {
   const [file, setFile] = useState('portfolio.tsx')
   const [visibleCount, setVisibleCount] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -208,14 +208,24 @@ export default function Playground({ onOpenGames }) {
           title="Interactive Playground"
           subtitle="Live 3D technology constellation, typing code workspace, and RAJESH ARCADE with 50 playable games."
           action={
-            <button
-              type="button"
-              onClick={onOpenGames}
-              className="focus-ring self-start sm:self-auto inline-flex items-center gap-2 px-4 h-9 rounded-xl bg-gradient-to-r from-sky-500 to-violet-500 text-white text-xs font-semibold shadow-[0_0_20px_rgba(56,189,248,0.28)]"
-            >
-              <Gamepad2 size={14} />
-              <span>🎮 PLAY GAMES (50 Games)</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={onOpenGoogleHub}
+                className="focus-ring inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-xs font-mono font-semibold hover:bg-emerald-500/25 transition-colors"
+              >
+                <Globe2 size={14} />
+                <span>Google API Hub</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenGames}
+                className="focus-ring inline-flex items-center gap-2 px-4 h-9 rounded-xl bg-gradient-to-r from-sky-500 to-violet-500 text-white text-xs font-semibold shadow-[0_0_20px_rgba(56,189,248,0.28)]"
+              >
+                <Gamepad2 size={14} />
+                <span>🎮 PLAY GAMES (50 Games)</span>
+              </button>
+            </div>
           }
         />
 

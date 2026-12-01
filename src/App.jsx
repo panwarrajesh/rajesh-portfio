@@ -23,6 +23,7 @@ import HireMeModal from './components/HireMeModal.jsx'
 import NotFoundPage from './components/NotFoundPage.jsx'
 import SectionDots from './components/SectionDots.jsx'
 import RajeshAIWidget from './components/RajeshAIWidget.jsx'
+import GoogleHubModal from './components/GoogleHubModal.jsx'
 import { loadPortfolioData, savePortfolioData } from './data/portfolioData.js'
 
 const SECTION_IDS = ['top', 'about', 'skills', 'projects', 'experience', 'services', 'playground', 'contact']
@@ -41,6 +42,7 @@ export default function App() {
   const [resumeOpen, setResumeOpen] = useState(false)
   const [resumeMode, setResumeMode] = useState('landing')
   const [gamesOpen, setGamesOpen] = useState(false)
+  const [googleHubOpen, setGoogleHubOpen] = useState(false)
   const [editDataOpen, setEditDataOpen] = useState(false)
   const [hireOpen, setHireOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -53,8 +55,13 @@ export default function App() {
 
   useEffect(() => {
     const onOpenGames = () => setGamesOpen(true)
+    const onOpenHub = () => setGoogleHubOpen(true)
     window.addEventListener('open-game-arena', onOpenGames)
-    return () => window.removeEventListener('open-game-arena', onOpenGames)
+    window.addEventListener('open-google-hub', onOpenHub)
+    return () => {
+      window.removeEventListener('open-game-arena', onOpenGames)
+      window.removeEventListener('open-google-hub', onOpenHub)
+    }
   }, [])
 
   useEffect(() => {
@@ -163,7 +170,7 @@ export default function App() {
           <Projects projects={portfolioData.projects} onOpenEditData={() => setEditDataOpen(true)} />
           <Experience experience={portfolioData.experience} onOpenEditData={() => setEditDataOpen(true)} />
           <Services />
-          <Playground onOpenGames={() => setGamesOpen(true)} />
+          <Playground onOpenGames={() => setGamesOpen(true)} onOpenGoogleHub={() => setGoogleHubOpen(true)} />
           <Resume onOpen={openResume} onOpenBlank={openResumeBlank} />
           <Contact
             profile={portfolioData.profile}
@@ -187,6 +194,7 @@ export default function App() {
       />
       <ResumeEngine open={resumeOpen} onClose={closeResume} initialMode={resumeMode} />
       <GameArena open={gamesOpen} onClose={() => setGamesOpen(false)} />
+      <GoogleHubModal open={googleHubOpen} onClose={() => setGoogleHubOpen(false)} />
       <HireMeModal open={hireOpen} onClose={() => setHireOpen(false)} profile={portfolioData.profile} />
       <EditDataModal
         open={editDataOpen}

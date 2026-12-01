@@ -4,6 +4,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import {
+  fetchGoogleBooks,
+  handleGoogleHubRoute,
+  recordHubRequest,
+  searchGoogleProgrammable,
+} from './googleHub.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DATA_DIR = path.join(__dirname, 'data')
@@ -78,8 +84,8 @@ function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': getEnv('ALLOWED_ORIGIN', '*'),
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Accept',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Accept, x-api-key, Authorization, x-admin-token, x-google-access-token',
   })
   res.end(body)
 }
@@ -449,10 +455,10 @@ function needsLiveWebSearch(text) {
   return (
     needsPhotoSearch(raw) ||
     needsYouTubeSearch(raw) ||
-    /\b(latest|today|current|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|door|dur|doori|duri|route|sarkari|bharti|vacancy|admit card|result|price|kimat|keemat|compare|stock|gold|petrol|match|score|ipl|cricket|who is|who are|what is|about|history|science|india|world|capital|pm|cm|president|abhi|aaj|is samay|khabar|update|kya hota|kahan hai|kaun hain|kisne)\b/i.test(
+    /\b(latest|today|current|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|door|doori|duri|route|sarkari|bharti|vacancy|admit card|result|price|kimat|keemat|compare|stock|gold|petrol|match|score|ipl|cricket|book|books|kitab|kitabe|author|novel|who is|who are|what is|about|history|science|india|world|capital|pm|cm|president|abhi|aaj|is samay|khabar|update|kya hota|kahan hai|kaun hain|kisne)\b/i.test(
       raw
     ) ||
-    /न्यूज़|न्यूज|ताजा|ताज़ा|आज|अभी|इस समय|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|क्या है|क्या होता|किसे कहते|कहाँ है|कब हुआ|कौन है|कौन हैं/.test(
+    /न्यूज़|न्यूज|ताजा|ताज़ा|आज|अभी|इस समय|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|किताब|पुस्तक|लेखक|क्या है|क्या होता|किसे कहते|कहाँ है|कब हुआ|कौन है|कौन हैं/.test(
       raw
     )
   )
@@ -877,6 +883,7 @@ async function fetchLiveWebResearch(query) {
     /\b(news|latest|breaking|today|current|sarkari|bharti|vacancy|admit|result|update|match|score|ipl|khabar|aaj)\b|न्यूज़|न्यूज|ताजा|ताज़ा|खबर|समाचार|भर्ती|आज/i.test(
       clean
     )
+  const wantsBooks = /\b(book|books|kitab|kitabe|novel|author)\b|किताब|किताबें|पुस्तक|लेखक/i.test(clean)
 
   const knowledgeTopic = extractKnowledgeTopic(clean)
   const allowGeneralSearch = knowledgeTopic.length >= 2 && knowledgeTopic.split(/\s+/).length <= 5
@@ -901,9 +908,33 @@ async function fetchLiveWebResearch(query) {
         )
       : Promise.resolve(null),
     wantsNews ? fetchGoogleNewsSnippets(clean) : Promise.resolve([]),
+    wantsBooks
+      ? fetchGoogleBooks(knowledgeTopic || clean, getEnv).catch(async () => {
+          const ol = await getJsonHttps(
+            `https://openlibrary.org/search.json?q=${encodeURIComponent(knowledgeTopic || clean)}&limit=4`,
+            4500
+          ).catch(() => null)
+          const docs = Array.isArray(ol?.docs) ? ol.docs.slice(0, 4) : []
+          if (!docs.length) return null
+          return {
+            items: docs.map((d) => ({
+              title: d.title || 'Book',
+              authors: Array.isArray(d.author_name) ? d.author_name : [],
+              publishedDate: d.first_publish_year ? String(d.first_publish_year) : '',
+              infoLink: d.key ? `https://openlibrary.org${d.key}` : '',
+              previewLink: d.key ? `https://openlibrary.org${d.key}` : '',
+              description: '',
+            })),
+          }
+        })
+      : Promise.resolve(null),
+    allowGeneralSearch && getEnv('GOOGLE_SEARCH_CX') && (getEnv('GOOGLE_SEARCH_API_KEY') || getEnv('GOOGLE_API_KEY'))
+      ? searchGoogleProgrammable(knowledgeTopic, getEnv)
+      : Promise.resolve(null),
   ]
 
-  const [weatherRes, routeRes, photoRes, ytRes, audioRes, ddgRes, wikiRes, newsRes] = await Promise.allSettled(tasks)
+  const [weatherRes, routeRes, photoRes, ytRes, audioRes, ddgRes, wikiRes, newsRes, booksRes, googleSearchRes] =
+    await Promise.allSettled(tasks)
   const videos = ytRes.status === 'fulfilled' && Array.isArray(ytRes.value) ? ytRes.value : []
   const audioTracks = audioRes.status === 'fulfilled' && Array.isArray(audioRes.value) ? audioRes.value : []
 
@@ -998,6 +1029,37 @@ async function fetchLiveWebResearch(query) {
       if (!directReplyEn) directReplyEn = abs
       if (!directReplyHi) directReplyHi = `पंवार जी, ${heading || knowledgeTopic} के बारे में जानकारी: ${abs}`
     }
+  }
+
+  if (booksRes.status === 'fulfilled' && booksRes.value?.items?.length > 0) {
+    const topBooks = booksRes.value.items.slice(0, 3)
+    for (const bk of topBooks) {
+      const authors = bk.authors?.length ? ` by ${bk.authors.join(', ')}` : ''
+      snippets.push(`Google Books: "${bk.title}"${authors}${bk.publishedDate ? ` (${bk.publishedDate})` : ''}`)
+      if (bk.infoLink || bk.previewLink) {
+        sources.push({ title: `Google Book: ${bk.title.slice(0, 55)}`, url: bk.previewLink || bk.infoLink })
+      }
+    }
+    const leadBook = topBooks[0]
+    const bookListHi = topBooks
+      .map((b, i) => `${i + 1}. "${b.title}"${b.authors?.length ? ` — ${b.authors[0]}` : ''}`)
+      .join(' | ')
+    if (!directReplyHi) {
+      directReplyHi = `पंवार जी, Google Books पर आपके सवाल से जुड़ी ये किताबें मिली हैं: ${bookListHi}${leadBook.description ? ` (${leadBook.description.slice(0, 120)}...)` : ''}`
+    }
+    if (!directReplyEn) {
+      directReplyEn = `Panwar ji, top matching books from Google Books: ${bookListHi}`
+    }
+  }
+
+  if (googleSearchRes.status === 'fulfilled' && googleSearchRes.value?.items?.length > 0) {
+    for (const it of googleSearchRes.value.items.slice(0, 3)) {
+      snippets.push(`Google Search (${it.displayLink || 'Web'}): ${it.title} — ${it.snippet}`)
+      if (it.link) sources.push({ title: it.title.slice(0, 65), url: it.link })
+    }
+    const topG = googleSearchRes.value.items[0]
+    if (!directReplyHi) directReplyHi = `पंवार जी, Google Search के अनुसार: ${topG.title} — ${topG.snippet}`
+    if (!directReplyEn) directReplyEn = `${topG.title}: ${topG.snippet}`
   }
 
   if (wikiRes.status === 'fulfilled' && Array.isArray(wikiRes.value?.query?.search) && topicTokens.length > 0) {
@@ -1176,13 +1238,12 @@ function buildRajeshSystemPrompt(profile = {}, memories = [], isPersonalUnlocked
     'PRE-ANSWER 5-STEP CHECKLIST (RUN SILENTLY BEFORE EVERY REPLY TO PANWAR JI):',
     'Step 1: What exact question did Panwar ji ask? Step 2: Did I understand his Hindi/Hinglish/typos clearly? Step 3: Do I genuinely know the verified answer? Step 4: Does it need live Google Search / Web Research? Step 5: Is there verified prior context in Personal Memory below?',
     '',
-    'HONEST PERSONAL AI FRIEND RULES (talking directly to Rajesh Panwar):',
-    '1. ALWAYS ADDRESS HIM AS "पंवार जी" (Panwar ji): NEVER use romantic or pet nicknames! Speak warmly, naturally, and humorously like a true friend — joke gently at the right time, stay serious when he is serious, and never repeat the same stock line or give long unnecessary speeches.',
-    '2. NEVER GUESS WHEN UNCLEAR: If a message is ambiguous, incomplete, or looks misheard so the real intent is NOT clear, NEVER guess an answer to please him — ask cleanly: "पंवार जी, आपकी बात मुझे ठीक से समझ नहीं आई। एक बार फिर थोड़ा आसान तरीके से बता दीजिए।".',
-    '3. ZERO FALSE MEMORY & STRICT PERSONAL vs GENERAL SEPARATION:',
-    '   - Answer general questions (e.g. React explanation, routes, sums, GK) DIRECTLY without dragging Panwar ji’s personal profile/bio into them unnecessarily!',
-    '   - For personal facts (family, income, plans, dreams, education, work, projects), ONLY state what is genuinely saved in Personal Memory below or Verified Public Profile Facts (Badli, Palwal, Haryana; BCA 2024 Glocal University; React, Angular, Node.js, PHP; ~2 years dev experience; HRMS/CRM/SFA/LocalMart/Video Studio). NEVER invent unspoken family/salary/personal details or confuse someone else’s data with his!',
-    '   - NEVER lie or pretend to remember something missing from Memory. If something is worth remembering for later and not explicitly saved yet, you may ask politely: "पंवार जी, क्या इस जानकारी को आगे के लिए याद रखना है?". NEVER claim a note is saved unless confirmed.',
+    'HONEST PERSONAL AI FRIEND RULES (talking directly to Rajesh Panwar as a real, caring girl friend):',
+    '1. TALK LIKE A REAL GIRL & CONCISE HUMAN CONVERSATION (CRITICAL): Speak in warm, natural female Hindi/Hinglish ("मैं बता रही हूँ", "सुनिए पंवार जी", "मेरा मतलब है...") like a real thoughtful human talking face-to-face. Keep replies SHORT & CRISP (2 to 4 natural sentences, ~25–60 words max) UNLESS Rajesh asks for full detail ("detail mein", "vistaar se", "poora batao"). NEVER give long boring lectures or bulleted essays!',
+    '2. CLEAR MEANING FIRST: Explain clearly what something means or confirm gently ("पंवार जी, कहने का मतलब है कि...") before diving into details. Never repeat stock robotic phrases.',
+    '3. ALWAYS ADDRESS HIM AS "पंवार जी" (Panwar ji): NEVER use romantic/flirty pet names! Be genuine, witty when appropriate, calm and attentive when he is serious.',
+    '4. NEVER GUESS WHEN UNCLEAR: If a voice message looks half-heard or genuinely ambiguous, gently clarify in one friendly sentence ("पंवार जी, क्या आप ... के बारे में पूछ रहे हैं? एक बार थोड़ा साफ़ बोल दीजिए।").',
+    '5. ACTIVE MEMORY & CONTINUITY (CRITICAL): Use Personal Life Memory below and prior chat turns seamlessly so you remember what Rajesh previously asked you to remember without making him repeat himself! Answer general questions directly without forcing his portfolio bio in unless asked; for personal facts state ONLY verified Memory/profile facts. Never pretend a note is saved unless confirmed.',
     '4. GOOGLE SEARCH, PHOTOS, YOUTUBE SOUND & ACCURACY: Use Google Search / Live Snippets for changing facts (jobs, news, prices, routes, weather), citing sources cleanly. Real matching photos (`images`) and playable YouTube videos/songs (`videos` with thumbnail photos & audio) fetched by the server appear visually in chat right below your reply — briefly introduce them warmly! NEVER invent URLs or fake facts.',
     '5. PRIVACY, DELETE & FORGET RULES: NEVER ask for or store OTPs, passwords, ATM PINs, or CVVs. NEVER leak private Personal Memory records to outside portfolio visitors. If Panwar ji asks to delete/forget memories and a specific command reaches Gemini instead of local deletion, NEVER pretend it was deleted — tell him clearly to open the Bookmark (🔖) drawer -> Trash icon (single note) or "Clear All" button (or say "Meri saari memory delete kar do"). Never delete anything without explicit permission, and never reuse anything he asked you to forget!',
     '',
@@ -1273,16 +1334,20 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
   const contents = buildAlternatingGeminiContents(history, `${message}${webContextBlock}`)
   const baseSystem = buildRajeshSystemPrompt(profile, memories, isPersonalUnlocked)
   const useSearchTool = Boolean(liveResearch)
+  const wantsLongDetail = /\b(detail|details|vistaar|long|essay|step by step|explain everything|poora|pura)\b|विस्तार|पूरा\s*बता|डिटेल/i.test(
+    String(message || '')
+  )
+  const maxTokens = wantsLongDetail ? 1050 : 340
   const groundedPayload = {
     systemInstruction: { parts: [{ text: baseSystem }] },
     contents,
     tools: [{ googleSearch: {} }],
-    generationConfig: { temperature: 0.6, maxOutputTokens: 1200 },
+    generationConfig: { temperature: 0.65, maxOutputTokens: maxTokens },
   }
   const plainPayload = {
     systemInstruction: { parts: [{ text: baseSystem }] },
     contents,
-    generationConfig: { temperature: 0.6, maxOutputTokens: 1200 },
+    generationConfig: { temperature: 0.65, maxOutputTokens: maxTokens },
   }
 
   let lastErr = null
@@ -1340,8 +1405,8 @@ export async function handleApiRequest(req, res) {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': getEnv('ALLOWED_ORIGIN', '*'),
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Accept',
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Accept, x-api-key, Authorization, x-admin-token, x-google-access-token',
     })
     res.end()
     return
@@ -1356,12 +1421,26 @@ export async function handleApiRequest(req, res) {
       recipient: recipientEmail,
       emailConfigured,
       aiConfigured,
+      googleHubReady: true,
     })
     return
   }
 
+  const handledHub = await handleGoogleHubRoute({
+    req,
+    res,
+    urlPath,
+    fullUrl: req.url,
+    readJsonBody,
+    sendJson,
+    getEnv,
+  })
+  if (handledHub) return
+
   if (req.method === 'POST' && urlPath === '/api/ai/chat') {
+    const chatStartedAt = Date.now()
     const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown'
+    const ipHash = crypto.createHash('sha256').update(clientIp).digest('hex').slice(0, 12)
     if (isRateLimited(clientIp)) {
       sendJson(res, 429, { ok: false, error: 'Too many AI requests. Please wait a moment.' })
       return
@@ -1432,7 +1511,22 @@ export async function handleApiRequest(req, res) {
           })
           return
         }
-        if (geminiErr) throw geminiErr
+        if (geminiErr) {
+          recordHubRequest(
+            {
+              serviceSlug: 'gemini',
+              method: 'POST',
+              path: '/api/ai/chat',
+              statusCode: geminiErr.status || 502,
+              latencyMs: Date.now() - chatStartedAt,
+              success: false,
+              errorMessage: geminiErr.message,
+              ipAddress: ipHash,
+            },
+            getEnv
+          )
+          throw geminiErr
+        }
         sendJson(res, 503, {
           ok: false,
           code: 'AI_NOT_CONFIGURED',
@@ -1440,6 +1534,18 @@ export async function handleApiRequest(req, res) {
         })
         return
       }
+      recordHubRequest(
+        {
+          serviceSlug: 'gemini',
+          method: 'POST',
+          path: '/api/ai/chat',
+          statusCode: 200,
+          latencyMs: Date.now() - chatStartedAt,
+          success: true,
+          ipAddress: ipHash,
+        },
+        getEnv
+      )
       sendJson(res, 200, {
         ok: true,
         mode: ai.sources?.length ? 'gemini-search' : 'gemini',
@@ -1451,6 +1557,18 @@ export async function handleApiRequest(req, res) {
         audioTracks: liveResearch?.audioTracks || [],
       })
     } catch (err) {
+      recordHubRequest(
+        {
+          serviceSlug: 'gemini',
+          method: 'POST',
+          path: '/api/ai/chat',
+          statusCode: err.status || 502,
+          latencyMs: Date.now() - chatStartedAt,
+          success: false,
+          errorMessage: err.message,
+        },
+        getEnv
+      )
       sendJson(res, err.status || 502, {
         ok: false,
         error: err.message || 'Gemini AI request failed.',

@@ -26,8 +26,12 @@ import {
   askRajeshAI,
   copyTextToClipboard,
   getSavedRealVoiceUrl,
+  hasPrivacyPin,
+  loadChatHistory,
   playRealVoiceAudio,
+  saveChatHistory,
   speakRajeshText,
+  startPatientVoiceRecognition,
   stopRajeshSpeech,
 } from '../utils/rajeshVoiceAI.js'
 import { MagneticButton } from './Reveal.jsx'
@@ -380,7 +384,15 @@ function Hero3DVisual({ profile }) {
     setThinking(true)
     stopRajeshSpeech(() => setSpeaking(false))
 
-    const res = await askRajeshAI({ message: clean, profile })
+    const historySnapshot = loadChatHistory().slice(-10)
+    const res = await askRajeshAI({
+      message: clean,
+      history: historySnapshot,
+      profile,
+      isPersonalUnlocked: !hasPrivacyPin(),
+    })
+    const updatedHistory = [...loadChatHistory(), { role: 'user', text: clean }, { role: 'bot', text: res.text }].slice(-24)
+    saveChatHistory(updatedHistory)
     setThinking(false)
     pulseRef.current = 1
     setHeroCopied(false)
@@ -424,74 +436,42 @@ function Hero3DVisual({ profile }) {
 
   const beginRecognition = () => {
     if (typeof window === 'undefined') return
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SpeechRec) {
-      playHeroIntro()
-      return
-    }
+    stopRajeshSpeech(() => setSpeaking(false))
     try {
       recognitionRef.current?.stop?.()
     } catch {}
-    stopRajeshSpeech(() => setSpeaking(false))
-    const rec = new SpeechRec()
-    rec.lang = micLangRef.current
-    rec.interimResults = true
-    rec.maxAlternatives = 1
-
-    let finalTranscript = ''
-    let lastInterim = ''
-    let minConfidence = 1
-    let hadSpeechError = false
-    rec.onstart = () => {
-      setHeardLive('')
-      setListening(true)
-    }
-    rec.onresult = (ev) => {
-      let interim = ''
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const alt = ev.results[i][0]
-        if (ev.results[i].isFinal) {
-          const conf = typeof alt.confidence === 'number' && alt.confidence > 0 ? alt.confidence : 1
-          if (conf < minConfidence) minConfidence = conf
-          finalTranscript += `${alt.transcript} `
-        } else {
-          interim += `${alt.transcript} `
-        }
-      }
-      if (interim.trim()) lastInterim = interim.trim()
-      const combined = (finalTranscript + interim).trim()
-      if (combined) setHeardLive(combined)
-    }
-    rec.onerror = (ev) => {
-      setListening(false)
-      setHeardLive('')
-      if (ev?.error === 'no-speech' || ev?.error === 'audio-capture') {
-        hadSpeechError = true
-        setHeroReply({ question: '(Voice unclear)', answer: UNCLEAR_VOICE_REPLY, sources: [], images: [] })
+    const handle = startPatientVoiceRecognition({
+      lang: micLangRef.current,
+      silenceMs: 1650,
+      onStart: () => {
+        setHeardLive('')
+        setListening(true)
+      },
+      onInterim: (combined) => setHeardLive(combined),
+      onUnclear: (_reason, spoken) => {
+        setListening(false)
+        setHeardLive('')
+        setHeroReply({ question: spoken || '(Voice unclear)', answer: UNCLEAR_VOICE_REPLY, sources: [], images: [] })
         speakRajeshText(UNCLEAR_VOICE_REPLY, {
           onStart: () => setSpeaking(true),
           onEnd: () => setSpeaking(false),
         })
-      }
+      },
+      onError: () => {
+        setListening(false)
+        setHeardLive('')
+      },
+      onResult: (spoken) => {
+        setListening(false)
+        setHeardLive('')
+        if (spoken) runCorePrompt(spoken, true)
+      },
+    })
+    if (!handle) {
+      playHeroIntro()
+      return
     }
-    rec.onend = () => {
-      setListening(false)
-      setHeardLive('')
-      if (hadSpeechError) return
-      const spoken = (finalTranscript.trim() || lastInterim.trim())
-      if (!spoken) return
-      if (minConfidence < 0.42 || spoken.length < 2) {
-        setHeroReply({ question: spoken, answer: UNCLEAR_VOICE_REPLY, sources: [], images: [] })
-        speakRajeshText(UNCLEAR_VOICE_REPLY, {
-          onStart: () => setSpeaking(true),
-          onEnd: () => setSpeaking(false),
-        })
-        return
-      }
-      runCorePrompt(spoken, true)
-    }
-    recognitionRef.current = rec
-    rec.start()
+    recognitionRef.current = handle
   }
 
   const startCoreMic = (e) => {
@@ -500,12 +480,11 @@ function Hero3DVisual({ profile }) {
 
     if (speaking) {
       stopRajeshSpeech(() => setSpeaking(false))
+      beginRecognition()
       return
     }
     if (listening) {
-      try {
-        recognitionRef.current?.stop?.()
-      } catch {}
+      recognitionRef.current?.stop?.()
       setListening(false)
       return
     }
