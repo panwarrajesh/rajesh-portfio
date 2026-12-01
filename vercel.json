@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/api/(search|translate|books/.*|youtube/.*|maps/.*|drive/.*|calendar/.*|gmail/.*|oauth/.*|hub(?:/.*)?)",
+      "source": "/api/(auth/.*|search|translate|books/.*|youtube/.*|maps/.*|drive/.*|calendar/.*|gmail/.*|oauth/.*|hub(?:/.*)?)",
       "destination": "/api/hub?hubPath=/api/$1"
     },
     {
