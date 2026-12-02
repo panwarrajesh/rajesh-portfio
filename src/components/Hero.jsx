@@ -12,6 +12,7 @@ import {
   Mic,
   MicOff,
   Volume2,
+  VolumeX,
   MapPin,
   Eye,
   EyeOff,
@@ -27,6 +28,7 @@ import {
   askRajeshAI,
   copyTextToClipboard,
   getSavedRealVoiceUrl,
+  isVoiceEcho,
   loadChatHistory,
   playRealVoiceAudio,
   saveChatHistory,
@@ -137,6 +139,7 @@ function Hero3DVisual({ profile }) {
   const [heardLive, setHeardLive] = useState('')
   const [thinking, setThinking] = useState(false)
   const [speaking, setSpeaking] = useState(false)
+  const [muted, setMuted] = useState(false)
   const [micLang, setMicLang] = useState('hi-IN') // 'hi-IN' (understands Hindi + English) | 'en-IN'
   const [replyDisplayMode, setReplyDisplayMode] = useState('speak') // 'speak' | 'always' | 'hidden'
   const [heroReply, setHeroReply] = useState(null)
@@ -144,6 +147,12 @@ function Hero3DVisual({ profile }) {
   const [ownerSession, setOwnerSession] = useState(getStoredOwnerSession)
   const voiceStateRef = useRef('idle') // 'idle' | 'listening' | 'thinking' | 'speaking'
   const micLangRef = useRef('hi-IN')
+  const mutedRef = useRef(false)
+  const lastBotTextRef = useRef('')
+
+  useEffect(() => {
+    mutedRef.current = muted
+  }, [muted])
 
   useEffect(() => {
     const syncOwner = () => setOwnerSession(getStoredOwnerSession())
@@ -410,6 +419,7 @@ function Hero3DVisual({ profile }) {
     setThinking(false)
     pulseRef.current = 1
     setHeroCopied(false)
+    lastBotTextRef.current = res.text || ''
     setHeroReply({
       question: clean,
       answer: res.text,
@@ -419,7 +429,7 @@ function Hero3DVisual({ profile }) {
       audioTracks: res.audioTracks || [],
     })
 
-    if (res.audioTracks?.length > 0) {
+    if (res.audioTracks?.length > 0 || mutedRef.current) {
       return
     }
 
@@ -427,9 +437,6 @@ function Hero3DVisual({ profile }) {
       onStart: () => setSpeaking(true),
       onEnd: () => {
         setSpeaking(false)
-        if (fromMic) {
-          setTimeout(() => beginRecognition(), 950)
-        }
       },
     })
   }
@@ -437,7 +444,7 @@ function Hero3DVisual({ profile }) {
   const playHeroIntro = () => {
     pulseRef.current = 1
     const realVoice = getSavedRealVoiceUrl()
-    if (realVoice) {
+    if (realVoice && !mutedRef.current) {
       playRealVoiceAudio(realVoice, {
         onStart: () => setSpeaking(true),
         onEnd: () => setSpeaking(false),
@@ -478,7 +485,9 @@ function Hero3DVisual({ profile }) {
       onResult: (spoken) => {
         setListening(false)
         setHeardLive('')
-        if (spoken) runCorePrompt(spoken, true)
+        if (spoken && !isVoiceEcho(spoken, lastBotTextRef.current)) {
+          runCorePrompt(spoken, true)
+        }
       },
     })
     if (!handle) {
@@ -699,7 +708,7 @@ function Hero3DVisual({ profile }) {
       {/* Sleek Voice Control Capsule with Speak-Only / Show / Hide Text & Chat */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/15 bg-[#050814]/85 backdrop-blur-xl shadow-[0_0_24px_rgba(56,189,248,0.22)] max-w-full"
+        className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-2xl sm:rounded-full border border-white/15 bg-[#050814]/85 backdrop-blur-xl shadow-[0_0_24px_rgba(56,189,248,0.22)] max-w-full"
       >
         <span
           className={`w-2 h-2 rounded-full shrink-0 transition-all ${
@@ -733,6 +742,28 @@ function Hero3DVisual({ profile }) {
             />
           ))}
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (!muted) {
+              stopRajeshSpeech(() => setSpeaking(false))
+              setMuted(true)
+            } else {
+              setMuted(false)
+            }
+          }}
+          aria-label={muted ? 'Unmute AI voice' : 'Mute AI voice'}
+          title={muted ? 'Muted (tap to Unmute)' : 'Sound ON (tap to Mute)'}
+          className={`focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[9.5px] transition-colors ${
+            muted
+              ? 'bg-rose-500/25 text-rose-300 border border-rose-400/40'
+              : 'bg-white/10 text-sky-300 hover:bg-sky-500/25'
+          }`}
+        >
+          {muted ? <VolumeX size={11} /> : <Volume2 size={11} />}
+          <span>{muted ? 'Muted' : 'Mute'}</span>
+        </button>
 
         <button
           type="button"

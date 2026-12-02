@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { appendAuditLog, httpsRequestJson, signToken, verifyToken } from './googleHub.js'
+import { appendAuditLog, httpsRequestJson, resolveGeminiApiKey, signToken, verifyToken } from './googleHub.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const OWNER_AUTH_FILE = path.join(__dirname, 'data', 'owner-auth.json')
@@ -244,7 +244,7 @@ export async function handleOwnerAuthRoute({ req, res, urlPath, readJsonBody, se
     }
 
     const refB64 = getOwnerReferenceFaceBase64()
-    const geminiKey = getEnv('GEMINI_API_KEY')
+    const geminiKey = resolveGeminiApiKey(getEnv)
     if (!refB64 || !geminiKey) {
       sendJson(res, 200, {
         ok: true,
@@ -253,6 +253,7 @@ export async function handleOwnerAuthRoute({ req, res, urlPath, readJsonBody, se
         matchesOwner: false,
         confidence: 0,
         identityLabel: 'Unknown Visitor',
+        summary: !geminiKey ? 'GEMINI_API_KEY missing on server' : 'Owner reference photo missing',
         securityNote:
           'GEMINI_API_KEY needed on server for visual face comparison. Private access still requires PIN/Passkey.',
       })
@@ -266,7 +267,7 @@ export async function handleOwnerAuthRoute({ req, res, urlPath, readJsonBody, se
           parts: [
             {
               text:
-                'Image 1 is the verified portfolio owner (Rajesh Panwar). Image 2 is a live webcam frame. Compare carefully and respond ONLY with raw JSON {"personPresent": boolean, "matchesOwner": boolean, "confidence": number_0_to_1, "summary": "brief 5 word note"}. Set matchesOwner=true ONLY if Image 2 clearly shows the SAME person as Image 1 with confidence >= 0.72. If someone else or unclear, set matchesOwner=false.',
+                'Image 1 is the verified portfolio owner (Rajesh Panwar). Image 2 is a live webcam frame (may be slightly dimmer, mirrored, or angled). Compare facial structure (eyes, eyebrows, nose, mustache/beard shape, face shape) carefully and respond ONLY with raw JSON {"personPresent": boolean, "matchesOwner": boolean, "confidence": number_0_to_1, "summary": "brief 5 word note"}. Set matchesOwner=true if Image 2 shows the SAME person as Image 1 (confidence >= 0.58). If a different person or empty frame, set matchesOwner=false.',
             },
             { inlineData: { mimeType: 'image/png', data: refB64 } },
             { inlineData: { mimeType, data: liveB64 } },
@@ -285,6 +286,14 @@ export async function handleOwnerAuthRoute({ req, res, urlPath, readJsonBody, se
         url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
       },
+      ...(geminiKey.startsWith('AQ.')
+        ? [
+            {
+              url: `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          ]
+        : []),
     ]
 
     for (const ep of endpoints) {
@@ -305,7 +314,7 @@ export async function handleOwnerAuthRoute({ req, res, urlPath, readJsonBody, se
             .trim()
           const parsed = JSON.parse(cleaned)
           const confidence = Math.min(Math.max(Number(parsed.confidence) || 0, 0), 1)
-          const matchesOwner = Boolean(parsed.matchesOwner && parsed.personPresent !== false && confidence >= 0.72)
+          const matchesOwner = Boolean(parsed.matchesOwner && parsed.personPresent !== false && confidence >= 0.58)
           sendJson(res, 200, {
             ok: true,
             mode: 'gemini-vision',

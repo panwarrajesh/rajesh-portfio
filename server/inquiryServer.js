@@ -9,6 +9,7 @@ import {
   fetchGoogleBooks,
   handleGoogleHubRoute,
   recordHubRequest,
+  resolveGeminiApiKey,
   searchGoogleProgrammable,
 } from './googleHub.js'
 import {
@@ -745,6 +746,20 @@ function extractKnowledgeTopic(raw) {
     'please',
     'pls',
     'fixed',
+    'ki',
+    'ka',
+    'ke',
+    'ko',
+    'se',
+    'me',
+    'mein',
+    'pe',
+    'par',
+    'ne',
+    'bhi',
+    'ek',
+    'bata',
+    'btaiye',
     'kuch',
     'bolo',
     'bol',
@@ -1019,12 +1034,20 @@ async function fetchLiveWebResearch(query) {
   const topicTokens = knowledgeTopic
     .toLowerCase()
     .split(/\s+/)
-    .filter((t) => t.length >= 2)
+    .filter((t) => t.length >= 3)
+
+  const matchesTopicWord = (textLower, token) => {
+    if (!token || !textLower) return false
+    if (/^[a-z0-9]+$/i.test(token)) {
+      return new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(textLower)
+    }
+    return textLower.includes(token)
+  }
 
   if (ddgRes.status === 'fulfilled' && ddgRes.value?.AbstractText) {
     const abs = ddgRes.value.AbstractText
     const heading = String(ddgRes.value.Heading || '')
-    const headingMatches = topicTokens.some((t) => heading.toLowerCase().includes(t))
+    const headingMatches = topicTokens.some((t) => matchesTopicWord(heading.toLowerCase(), t))
     if (headingMatches) {
       snippets.push(`DuckDuckGo Reference: ${abs}`)
       if (ddgRes.value.AbstractURL) {
@@ -1070,10 +1093,12 @@ async function fetchLiveWebResearch(query) {
   }
 
   if (wikiRes.status === 'fulfilled' && Array.isArray(wikiRes.value?.query?.search) && topicTokens.length > 0) {
+    let topRelevantTitle = ''
     for (const hit of wikiRes.value.query.search.slice(0, 3)) {
       const titleLower = String(hit.title || '').toLowerCase()
-      const titleRelevant = topicTokens.some((t) => titleLower.includes(t))
+      const titleRelevant = topicTokens.some((t) => matchesTopicWord(titleLower, t))
       if (!titleRelevant) continue
+      if (!topRelevantTitle) topRelevantTitle = hit.title
       const snip = stripTags(hit.snippet)
       if (snip) {
         snippets.push(`Wikipedia (${hit.title}): ${snip}`)
@@ -1081,6 +1106,24 @@ async function fetchLiveWebResearch(query) {
           title: `Wikipedia: ${hit.title}`,
           url: `https://${wikiHost}/wiki/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`,
         })
+      }
+    }
+    if (topRelevantTitle && !directReplyHi && !directReplyEn) {
+      const introJson = await getJsonHttps(
+        `https://${wikiHost}/w/api.php?action=query&prop=extracts&exintro&explaintext&exsentences=2&titles=${encodeURIComponent(topRelevantTitle)}&format=json`,
+        3200
+      ).catch(() => null)
+      const pagesObj = introJson?.query?.pages || {}
+      const firstPage = Object.values(pagesObj)[0]
+      const cleanExtract = String(firstPage?.extract || '').replace(/\s+/g, ' ').trim()
+      if (cleanExtract && cleanExtract.length > 18) {
+        if (wikiHost === 'hi.wikipedia.org') {
+          directReplyHi = `पंवार जी, ${topRelevantTitle} के बारे में जानकारी: ${cleanExtract}`
+          directReplyEn = cleanExtract
+        } else {
+          directReplyEn = cleanExtract
+          directReplyHi = `${topRelevantTitle}: ${cleanExtract}`
+        }
       }
     }
   }
@@ -1323,7 +1366,7 @@ function extractGeminiSources(parsed) {
 }
 
 async function askGemini({ message, history = [], profile = {}, memories = [], isPersonalUnlocked = false, liveResearch = null }) {
-  const apiKey = getEnv('GEMINI_API_KEY')
+  const apiKey = resolveGeminiApiKey(getEnv)
   if (!apiKey) return null
 
   const customUrl = getEnv('GEMINI_API_URL')
@@ -1420,7 +1463,7 @@ export async function handleApiRequest(req, res) {
 
   if (req.method === 'GET' && urlPath === '/api/health') {
     const emailConfigured = Boolean(getEnv('RESEND_API_KEY') || getEnv('INQUIRY_WEBHOOK_URL'))
-    const aiConfigured = Boolean(getEnv('GEMINI_API_KEY'))
+    const aiConfigured = Boolean(resolveGeminiApiKey(getEnv))
     sendJson(res, 200, {
       ok: true,
       databaseRequired: false,

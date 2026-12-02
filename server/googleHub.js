@@ -258,6 +258,16 @@ export function httpsRequestJson({ method = 'GET', urlString, headers = {}, body
   })
 }
 
+export function resolveGeminiApiKey(getEnv) {
+  return (
+    getEnv('GEMINI_API_KEY') ||
+    getEnv('GOOGLE_GEMINI_API_KEY') ||
+    getEnv('GOOGLE_API_KEY') ||
+    getEnv('VITE_GEMINI_API_KEY') ||
+    ''
+  )
+}
+
 function firstConfiguredEnv(getEnv, keys) {
   for (const k of keys) {
     const v = getEnv(k)
@@ -447,7 +457,7 @@ export async function translateTextViaGoogle({ text, target = 'hi', source = '' 
     throw Object.assign(new Error(data?.error?.message || `Google Translate error (${status})`), { status: 502 })
   }
 
-  const geminiKey = getEnv('GEMINI_API_KEY')
+  const geminiKey = resolveGeminiApiKey(getEnv)
   if (geminiKey) {
     const payload = JSON.stringify({
       contents: [

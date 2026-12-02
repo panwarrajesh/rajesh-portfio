@@ -58,6 +58,7 @@ import {
   getSavedRealVoiceUrl,
   hasPrivacyPin,
   importMemoriesJson,
+  isVoiceEcho,
   loadChatHistory,
   loadMemories,
   playRealVoiceAudio,
@@ -93,8 +94,8 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   const [aiMode, setAiMode] = useState('local') // 'gemini' | 'local'
   const [voiceOn, setVoiceOn] = useState(true)
   const [textDisplayMode, setTextDisplayMode] = useState('all') // 'all' | 'speak' | 'hidden'
-  const [continuousTalk, setContinuousTalk] = useState(true)
-  const [micLang, setMicLang] = useState('en-IN') // 'en-IN' | 'hi-IN'
+  const [continuousTalk, setContinuousTalk] = useState(false)
+  const [micLang, setMicLang] = useState('hi-IN') // 'hi-IN' | 'en-IN'
   const [listening, setListening] = useState(false)
   const [speakingIdx, setSpeakingIdx] = useState(null)
   const [playingVideoId, setPlayingVideoId] = useState(null)
@@ -348,7 +349,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
         if (reason === 'low-confidence' && spokenText) {
           setMsgs((prev) => [...prev, { role: 'user', text: spokenText }])
           setInput('')
-          pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, true)
+          pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, false)
         } else {
           pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, false)
         }
@@ -359,7 +360,10 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
       },
       onResult: (spokenText) => {
         setListening(false)
-        if (spokenText) send(spokenText, true)
+        const lastBot = [...msgs].reverse().find((m) => m.role === 'bot')?.text || ''
+        if (spokenText && !isVoiceEcho(spokenText, lastBot)) {
+          send(spokenText, true)
+        }
       },
     })
     if (!handle) {
@@ -546,18 +550,19 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
               <button
                 type="button"
                 onClick={() => {
-                  if (voiceOn) stopSpeaking()
+                  stopSpeaking()
                   setVoiceOn((v) => !v)
                 }}
-                aria-label={voiceOn ? 'Mute AI voice' : 'Enable AI voice'}
-                title={voiceOn ? 'Auto-Speak ON (tap to mute)' : 'Auto-Speak OFF'}
-                className={`focus-ring p-1.5 rounded-lg border text-xs transition-colors ${
+                aria-label={voiceOn ? 'Mute AI voice' : 'Unmute AI voice'}
+                title={voiceOn ? 'Sound ON (tap to Mute)' : 'Muted (tap to Unmute)'}
+                className={`focus-ring inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border font-mono text-[9.5px] transition-colors ${
                   voiceOn
                     ? 'border-sky-400/40 bg-sky-500/15 text-sky-400'
-                    : 'border-paper-200 dark:border-white/10 text-ink-400'
+                    : 'border-rose-400/50 bg-rose-500/20 text-rose-400'
                 }`}
               >
-                {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                {voiceOn ? <Volume2 size={13} /> : <VolumeX size={13} />}
+                <span>{voiceOn ? 'Sound' : 'Muted'}</span>
               </button>
 
               <button

@@ -34,7 +34,7 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
     const video = videoRef.current
     if (!video || video.readyState < 2 || faceChecking) return
     const now = Date.now()
-    if (!manual && now - lastFaceCheckAtRef.current < 15000) return
+    if (!manual && now - lastFaceCheckAtRef.current < 8000) return
     lastFaceCheckAtRef.current = now
 
     setFaceChecking(true)
@@ -45,7 +45,7 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
       const sctx = snapCanvas.getContext('2d')
       if (!sctx) return
       sctx.drawImage(video, 0, 0, 240, 180)
-      const imageBase64 = snapCanvas.toDataURL('image/jpeg', 0.65)
+      const imageBase64 = snapCanvas.toDataURL('image/jpeg', 0.72)
 
       const res = await fetch('/api/camera/identify', {
         method: 'POST',
@@ -58,6 +58,7 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
           matchesOwner: Boolean(data.matchesOwner),
           identityLabel: data.identityLabel || (data.matchesOwner ? 'Panwar ji (Visual Face Match)' : 'Unknown Visitor'),
           confidence: Number(data.confidence || 0),
+          summary: data.summary || '',
           mode: data.mode,
         }
         setVisualIdentity(matchObj)
@@ -67,9 +68,11 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
           event: 'identified',
           visualMatch: matchObj,
         })
+      } else {
+        setErrorMsg(data?.error || 'Face check endpoint unreachable.')
       }
     } catch {
-      // Fail safely to visitor mode on network error
+      setErrorMsg('Camera face check network error.')
     } finally {
       setFaceChecking(false)
     }
@@ -184,7 +187,8 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
             lastPresentRef.current = true
             setPersonPresent(true)
             eventCbRef.current?.({ active: true, personPresent: true, event: 'entered' })
-            captureAndVerifyFace(false)
+            // Wait 650ms so camera auto-exposure settles before capturing snapshot
+            setTimeout(() => captureAndVerifyFace(false), 650)
           }
         } else if (lastPresentRef.current) {
           absentStreakRef.current += 1
@@ -286,7 +290,9 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
           />
           <p className="font-mono text-[9.5px] text-ink-500 dark:text-slate-400 leading-snug">
             <ShieldAlert size={10} className="inline mr-1 text-emerald-400" />
-            Live face match runs in-memory against Panwar ji’s photo (0 frames saved). Private data still requires PIN/Passkey.
+            {visualIdentity?.summary
+              ? `${visualIdentity.summary} (${Math.round((visualIdentity.confidence || 0) * 100)}%)`
+              : 'Live face match runs in-memory against Panwar ji’s photo (0 frames saved). Private data still requires PIN/Passkey.'}
           </p>
         </div>
       )}

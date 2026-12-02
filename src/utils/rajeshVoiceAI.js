@@ -236,6 +236,17 @@ function splitSpeechChunks(text, maxLen = 360) {
   return chunks
 }
 
+export function isVoiceEcho(spokenText, lastBotText) {
+  const s = cleanForSpeech(spokenText).toLowerCase()
+  const b = cleanForSpeech(lastBotText).toLowerCase()
+  if (!s || !b) return false
+  if (b.includes(s) && s.length >= 6) return true
+  const sWords = s.split(/\s+/).filter((w) => w.length >= 2)
+  if (!sWords.length) return false
+  const overlap = sWords.filter((w) => b.includes(w)).length
+  return sWords.length <= 14 && overlap / sWords.length >= 0.72
+}
+
 export function stopRajeshSpeech(onStop) {
   activeSessionId += 1
   if (speechDelayTimer) {
@@ -250,6 +261,13 @@ export function stopRajeshSpeech(onStop) {
     activeAudioPlayer.pause()
     activeAudioPlayer.currentTime = 0
     activeAudioPlayer = null
+  }
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('audio').forEach((el) => {
+      try {
+        el.pause()
+      } catch {}
+    })
   }
   onStop?.()
 }
