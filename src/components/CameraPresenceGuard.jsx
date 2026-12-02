@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Camera, CameraOff, Eye, ScanFace, ShieldAlert, UserCheck, UserX } from 'lucide-react'
+import { Camera, CameraOff, Eye, RefreshCw, RotateCcw, ScanFace, ShieldAlert, Upload, UserCheck, UserX } from 'lucide-react'
 
 /**
  * Browser Camera Presence & Optional Visual Face-Match Detector (Privacy-First):
@@ -7,23 +7,33 @@ import { Camera, CameraOff, Eye, ScanFace, ShieldAlert, UserCheck, UserX } from 
  * - Immediate Camera-Off stops all MediaStream tracks
  * - Uses native FaceDetector when available, else on-device luminance/skin-region presence
  * - Compares live snapshot in-memory ONLY against Rajesh reference photo (never saves frames)
- * - Face match greets warmly, while private data STILL requires PIN / WebAuthn verification
+ * - Re-checks periodically so switching to another person updates status smoothly
+ * - Authenticated Owner can update/change the reference face photo via live camera or upload
  */
-export default function CameraPresenceGuard({ onPresenceEvent }) {
+export default function CameraPresenceGuard({
+  onPresenceEvent,
+  isOwnerAuthenticated = false,
+  ownerToken = '',
+}) {
   const [status, setStatus] = useState('inactive') // 'inactive' | 'requesting' | 'active' | 'denied' | 'unsupported'
   const [personPresent, setPersonPresent] = useState(false)
   const [detectorKind, setDetectorKind] = useState('presence')
   const [faceChecking, setFaceChecking] = useState(false)
+  const [faceUpdating, setFaceUpdating] = useState(false)
+  const [faceMsg, setFaceMsg] = useState('')
   const [visualIdentity, setVisualIdentity] = useState(null) // { matchesOwner, identityLabel, confidence }
   const [errorMsg, setErrorMsg] = useState('')
 
   const videoRef = useRef(null)
+  const fileInputRef = useRef(null)
   const streamRef = useRef(null)
   const timerRef = useRef(null)
   const prevFrameRef = useRef(null)
   const lastPresentRef = useRef(false)
   const absentStreakRef = useRef(0)
   const lastFaceCheckAtRef = useRef(0)
+  const faceCheckingRef = useRef(false)
+  const lastEmittedMatchRef = useRef(null)
   const eventCbRef = useRef(onPresenceEvent)
 
   useEffect(() => {
@@ -32,11 +42,12 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
 
   const captureAndVerifyFace = async (manual = false) => {
     const video = videoRef.current
-    if (!video || video.readyState < 2 || faceChecking) return
+    if (!video || video.readyState < 2 || faceCheckingRef.current) return
     const now = Date.now()
-    if (!manual && now - lastFaceCheckAtRef.current < 8000) return
+    if (!manual && now - lastFaceCheckAtRef.current < 8500) return
     lastFaceCheckAtRef.current = now
 
+    faceCheckingRef.current = true
     setFaceChecking(true)
     try {
       const snapCanvas = document.createElement('canvas')
@@ -62,20 +73,98 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
           mode: data.mode,
         }
         setVisualIdentity(matchObj)
-        eventCbRef.current?.({
-          active: true,
-          personPresent: Boolean(data.personPresent ?? true),
-          event: 'identified',
-          visualMatch: matchObj,
-        })
+        const nextMatchKey = `${matchObj.matchesOwner}`
+        const identityChanged = lastEmittedMatchRef.current !== nextMatchKey
+        lastEmittedMatchRef.current = nextMatchKey
+        if (identityChanged || manual) {
+          eventCbRef.current?.({
+            active: true,
+            personPresent: Boolean(data.personPresent ?? true),
+            event: 'identified',
+            visualMatch: matchObj,
+          })
+        }
       } else {
         setErrorMsg(data?.error || 'Face check endpoint unreachable.')
       }
     } catch {
       setErrorMsg('Camera face check network error.')
     } finally {
+      faceCheckingRef.current = false
       setFaceChecking(false)
     }
+  }
+
+  const submitReferenceFaceUpdate = async ({ imageBase64 = '', reset = false }) => {
+    if (!isOwnerAuthenticated || !ownerToken) {
+      setErrorMsg('Face photo badalne ke liye pehle Owner Login (PIN / Phone Face) verify karein.')
+      return
+    }
+    setErrorMsg('')
+    setFaceMsg('')
+    setFaceUpdating(true)
+    try {
+      const res = await fetch('/api/camera/update-ref', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-owner-token': ownerToken,
+        },
+        body: JSON.stringify({ imageBase64, reset }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data?.ok) {
+        setErrorMsg(data?.error || 'Face photo update nahi ho paya.')
+        return
+      }
+      setFaceMsg(data.message || 'Owner face photo update ho gaya!')
+      lastEmittedMatchRef.current = null
+      if (status === 'active') {
+        lastFaceCheckAtRef.current = 0
+        setTimeout(() => captureAndVerifyFace(true), 250)
+      }
+    } catch {
+      setErrorMsg('Face update request fail ho gayi.')
+    } finally {
+      setFaceUpdating(false)
+    }
+  }
+
+  const handleCaptureNewOwnerFace = () => {
+    const video = videoRef.current
+    if (!video || video.readyState < 2) {
+      setErrorMsg('Pehle Camera On kijiye ya Photo Upload use karein.')
+      return
+    }
+    const c = document.createElement('canvas')
+    c.width = 480
+    c.height = 360
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(video, 0, 0, 480, 360)
+    submitReferenceFaceUpdate({ imageBase64: c.toDataURL('image/jpeg', 0.85) })
+  }
+
+  const handleUploadOwnerFace = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const scale = Math.min(1, 512 / Math.max(img.width || 1, img.height || 1))
+        const c = document.createElement('canvas')
+        c.width = Math.max(120, Math.round(img.width * scale))
+        c.height = Math.max(120, Math.round(img.height * scale))
+        const ctx = c.getContext('2d')
+        if (!ctx) return
+        ctx.drawImage(img, 0, 0, c.width, c.height)
+        submitReferenceFaceUpdate({ imageBase64: c.toDataURL('image/jpeg', 0.85) })
+      }
+      img.src = String(reader.result || '')
+    }
+    reader.readAsDataURL(file)
   }
 
   const stopCamera = () => {
@@ -94,6 +183,7 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
     const wasPresent = lastPresentRef.current
     lastPresentRef.current = false
     absentStreakRef.current = 0
+    lastEmittedMatchRef.current = null
     setPersonPresent(false)
     setVisualIdentity(null)
     setStatus('inactive')
@@ -189,11 +279,15 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
             eventCbRef.current?.({ active: true, personPresent: true, event: 'entered' })
             // Wait 650ms so camera auto-exposure settles before capturing snapshot
             setTimeout(() => captureAndVerifyFace(false), 650)
+          } else if (Date.now() - lastFaceCheckAtRef.current >= 9000) {
+            // Re-verify live every ~9s so switching to another person updates identity immediately
+            captureAndVerifyFace(false)
           }
         } else if (lastPresentRef.current) {
           absentStreakRef.current += 1
           if (absentStreakRef.current >= 4) {
             lastPresentRef.current = false
+            lastEmittedMatchRef.current = null
             setPersonPresent(false)
             setVisualIdentity(null)
             eventCbRef.current?.({ active: true, personPresent: false, event: 'left' })
@@ -292,11 +386,60 @@ export default function CameraPresenceGuard({ onPresenceEvent }) {
             <ShieldAlert size={10} className="inline mr-1 text-emerald-400" />
             {visualIdentity?.summary
               ? `${visualIdentity.summary} (${Math.round((visualIdentity.confidence || 0) * 100)}%)`
-              : 'Live face match runs in-memory against Panwar ji’s photo (0 frames saved). Private data still requires PIN/Passkey.'}
+              : 'Live face match har ~9 sec mein re-check hota hai (0 frames saved). Private data ke liye PIN / Phone Face zaroori hai.'}
           </p>
         </div>
       )}
 
+      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleUploadOwnerFace}
+          className="hidden"
+        />
+        {isOwnerAuthenticated ? (
+          <>
+            {status === 'active' && (
+              <button
+                type="button"
+                disabled={faceUpdating}
+                onClick={handleCaptureNewOwnerFace}
+                className="focus-ring inline-flex items-center gap-1 px-2 h-6 rounded-lg border border-emerald-400/40 bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 font-mono text-[9.5px] font-semibold disabled:opacity-60"
+              >
+                <RefreshCw size={10} className={faceUpdating ? 'animate-spin' : ''} />
+                <span>{faceUpdating ? 'Saving...' : 'Use Live Face as Owner'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={faceUpdating}
+              onClick={() => fileInputRef.current?.click()}
+              className="focus-ring inline-flex items-center gap-1 px-2 h-6 rounded-lg border border-sky-400/40 bg-sky-500/10 text-sky-500 dark:text-sky-300 font-mono text-[9.5px] font-semibold disabled:opacity-60"
+            >
+              <Upload size={10} />
+              <span>Change Face Photo</span>
+            </button>
+            <button
+              type="button"
+              disabled={faceUpdating}
+              onClick={() => submitReferenceFaceUpdate({ reset: true })}
+              title="Default Owner Photo restore karein"
+              className="focus-ring inline-flex items-center gap-1 px-2 h-6 rounded-lg border border-paper-200 dark:border-white/15 text-ink-500 dark:text-slate-300 font-mono text-[9.5px] disabled:opacity-60"
+            >
+              <RotateCcw size={10} />
+              <span>Reset</span>
+            </button>
+          </>
+        ) : (
+          <p className="font-mono text-[9px] text-ink-400 dark:text-slate-400">
+            Face photo badalne ke liye upar Login se PIN ya Phone Face Passkey verify karein.
+          </p>
+        )}
+      </div>
+
+      {faceMsg && <p className="font-mono text-[10px] text-emerald-400">{faceMsg}</p>}
       {errorMsg && <p className="font-mono text-[10px] text-rose-400">{errorMsg}</p>}
     </div>
   )

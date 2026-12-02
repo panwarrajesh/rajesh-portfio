@@ -13,13 +13,13 @@ export const VISITOR_CHAT_STORAGE_KEY = 'rp-rajesh-visitor-chat-v1'
 export const PRIVACY_PIN_STORAGE_KEY = 'rp-rajesh-privacy-pin-v1'
 
 export const PRIVACY_FIREWALL_REPLY =
-  'Maaf kijiye, ye Rajesh Panwar ki private information hai. Main bina unki permission ke share nahi kar sakta.'
+  'Maaf kijiye, ye Rajesh Panwar ki private information hai. Main bina unki permission ke share nahi kar sakti.'
 
 export const OWNER_GREETING =
-  'Namaste Panwar ji! Aapka swagat hai. Aaj main aapki kya help kar sakta hoon?'
+  'Namaste Panwar ji! Aapka swagat hai. Aaj main aapki kya help kar sakti hoon?'
 
 export const VISITOR_GREETING =
-  "Namaste! Welcome to Rajesh Panwar's portfolio. Main aapki kya help kar sakta hoon?"
+  "Namaste! Welcome to Rajesh Panwar's portfolio. Main aapki kya help kar sakti hoon?"
 
 export function checkClientPrivacyFirewall(raw, isOwnerVerified = false) {
   if (isOwnerVerified) return { blocked: false }
@@ -103,9 +103,10 @@ export function isHindiPrompt(text) {
 }
 
 const FEMALE_VOICE_HINTS = [
-  'female', 'neerja', 'swara', 'heera', 'kalpana', 'priya', 'kavya',
-  'lekha', 'veena', 'zira', 'jenny', 'aria', 'samantha', 'susan',
-  'hazel', 'libby', 'sonia', 'natasha', 'salli', 'joanna', 'amy', 'emma',
+  'female', 'woman', 'swara', 'neerja', 'heera', 'kalpana', 'priya', 'kavya',
+  'lekha', 'veena', 'aditi', 'raveena', 'kajal', 'ananya', 'shruti', 'meera',
+  'zira', 'jenny', 'aria', 'samantha', 'susan', 'hazel', 'libby', 'sonia',
+  'natasha', 'salli', 'joanna', 'amy', 'emma', 'google हिन्दी', 'hindi india',
 ]
 
 const MALE_VOICE_HINTS = [
@@ -115,56 +116,63 @@ const MALE_VOICE_HINTS = [
   'fred', 'aaron', 'matthew', 'joey', 'justin',
 ]
 
+function isLabeledFemale(voice) {
+  const n = (voice?.name || '').toLowerCase()
+  return FEMALE_VOICE_HINTS.some((w) => n.includes(w))
+}
+
 function isLabeledMale(voice) {
   const n = (voice?.name || '').toLowerCase()
-  return MALE_VOICE_HINTS.some((w) => n.includes(w)) && !n.includes('female')
+  if (n.includes('female') || n.includes('woman')) return false
+  return MALE_VOICE_HINTS.some((w) => new RegExp(`\\b${w}\\b`, 'i').test(n))
 }
 
 export function pickBestVoice(voices, text) {
   if (!voices?.length) return null
-  const wantsHindi = /[\u0900-\u097F]/.test(text)
+  const hasDevanagari = /[\u0900-\u097F]/.test(text)
+  const wantsHindi = hasDevanagari || isHindiPrompt(text)
 
   const hiVoices = voices.filter((v) => (v.lang || '').toLowerCase().startsWith('hi'))
   const enVoices = voices.filter((v) => (v.lang || '').toLowerCase().startsWith('en'))
+  const inEnVoices = enVoices.filter((v) => (v.lang || '').toLowerCase() === 'en-in')
 
-  if (wantsHindi) {
-    // Strictly select from Hindi (hi-IN) voices first so English voices never swallow Devanagari
-    if (hiVoices.length > 0) {
-      return [...hiVoices].sort((a, b) => {
-        const score = (v) => {
-          const lang = (v.lang || '').toLowerCase()
-          const name = (v.name || '').toLowerCase()
-          let s = lang === 'hi-in' ? 100 : 60
-          if (MALE_VOICE_HINTS.some((w) => name.includes(w))) s += 200
-          if (FEMALE_VOICE_HINTS.some((w) => name.includes(w))) s -= 120
-          if (name.includes('google') || name.includes('natural') || name.includes('neural')) s += 40
-          return s
-        }
-        return score(b) - score(a)
-      })[0]
+  const scoreFemaleIndian = (v, preferHi = false) => {
+    const lang = (v.lang || '').toLowerCase()
+    const name = (v.name || '').toLowerCase()
+    let s = 0
+    if (lang === 'hi-in') s += preferHi ? 220 : 120
+    else if (lang.startsWith('hi')) s += preferHi ? 160 : 90
+    else if (lang === 'en-in') s += preferHi ? 140 : 260
+    else if (lang.startsWith('en')) s += preferHi ? 20 : 80
+
+    if (isLabeledFemale(v)) s += 320
+    if (isLabeledMale(v)) s -= 340
+    if ((name.includes('google') || name.includes('natural') || name.includes('neural')) && !isLabeledMale(v)) {
+      s += 60
     }
-    // No hi-IN voice installed on system: fall back to Indian English voice (used with Hinglish transliteration)
-    const inEn = enVoices.filter((v) => (v.lang || '').toLowerCase() === 'en-in')
-    const pool = inEn.length ? inEn : enVoices.length ? enVoices : voices
-    return [...pool].sort((a, b) => (isLabeledMale(b) ? 1 : 0) - (isLabeledMale(a) ? 1 : 0))[0] || null
+    return s
   }
 
-  // English output: strictly prioritize Indian English (en-IN) first, then male preference within pool
-  const pool = enVoices.length ? enVoices : voices
-  return [...pool].sort((a, b) => {
-    const score = (v) => {
-      const lang = (v.lang || '').toLowerCase()
-      const name = (v.name || '').toLowerCase()
-      let s = 0
-      if (lang === 'en-in') s += 300
-      else if (lang === 'en-gb' || lang === 'en-us' || lang.startsWith('en')) s += 120
-      if (MALE_VOICE_HINTS.some((w) => name.includes(w))) s += 160
-      if (FEMALE_VOICE_HINTS.some((w) => name.includes(w))) s -= 140
-      if (name.includes('natural') || name.includes('google') || name.includes('neural')) s += 25
-      return s
+  if (hasDevanagari) {
+    // Strictly select from Hindi (hi-IN) Indian female voices first for Devanagari
+    if (hiVoices.length > 0) {
+      return [...hiVoices].sort((a, b) => scoreFemaleIndian(b, true) - scoreFemaleIndian(a, true))[0]
     }
-    return score(b) - score(a)
-  })[0] || null
+    const pool = inEnVoices.length ? inEnVoices : enVoices.length ? enVoices : voices
+    return [...pool].sort((a, b) => scoreFemaleIndian(b, false) - scoreFemaleIndian(a, false))[0] || null
+  }
+
+  if (wantsHindi) {
+    // Roman Hindi / Hinglish: prefer Indian English (en-IN) female or hi-IN female voices
+    const indianPool = [...inEnVoices, ...hiVoices]
+    if (indianPool.length > 0) {
+      return [...indianPool].sort((a, b) => scoreFemaleIndian(b, true) - scoreFemaleIndian(a, true))[0]
+    }
+  }
+
+  // English output: strictly prioritize Indian English (en-IN) female voice first
+  const pool = enVoices.length ? enVoices : voices
+  return [...pool].sort((a, b) => scoreFemaleIndian(b, false) - scoreFemaleIndian(a, false))[0] || null
 }
 
 const DEVA_CONS = {
@@ -1654,7 +1662,7 @@ export function buildLocalRajeshReply(
     onOpenGames?.()
     return {
       text: hi
-        ? 'मैं अभी 50 से ज़्यादा गेम्स वाला राजेश आर्केड खोल रहा हूँ!'
+        ? 'मैं अभी 50 से ज़्यादा गेम्स वाला राजेश आर्केड खोल रही हूँ!'
         : 'Launching RAJESH ARCADE with 50 playable games right now!',
     }
   }
@@ -2038,7 +2046,7 @@ export function tryFixedPortfolioOrTimeReply(
           ? hi
             ? `अरे पंवार जी 😂! आपका नाम ${name} है (बदली, पलवल, हरियाणा)।`
             : `Haha Panwar ji 😂 Your name is ${name}, from ${location}!`
-          : 'Aap abhi Visitor Mode mein hain — main bina authentication ke kisi ki pehchan guess nahi karta. Owner login karne par main Panwar ji ko pehchan sakta hoon.',
+          : 'Aap abhi Visitor Mode mein hain — main bina authentication ke kisi ki pehchan guess nahi karti. Owner login karne par main Panwar ji ko pehchan sakti hoon.',
       }
     }
     if (

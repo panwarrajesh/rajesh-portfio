@@ -12,13 +12,13 @@ const OWNER_SESSION_TTL_SEC = 30 * 60 // 30 minutes automatic session expiration
 let cachedOwnerRefFaceB64 = null
 
 export const PRIVACY_FIREWALL_REPLY =
-  'Maaf kijiye, ye Rajesh Panwar ki private information hai. Main bina unki permission ke share nahi kar sakta.'
+  'Maaf kijiye, ye Rajesh Panwar ki private information hai. Main bina unki permission ke share nahi kar sakti.'
 
 export const OWNER_GREETING =
-  'Namaste Panwar ji! Aapka swagat hai. Aaj main aapki kya help kar sakta hoon?'
+  'Namaste Panwar ji! Aapka swagat hai. Aaj main aapki kya help kar sakti hoon?'
 
 export const VISITOR_GREETING =
-  "Namaste! Welcome to Rajesh Panwar's portfolio. Main aapki kya help kar sakta hoon?"
+  "Namaste! Welcome to Rajesh Panwar's portfolio. Main aapki kya help kar sakti hoon?"
 
 const authMemory = {
   pinHash: '', // format: scrypt$<salt>$<hex>
@@ -217,9 +217,11 @@ export function checkPrivacyFirewall(message, isOwnerVerified) {
   return { blocked: false }
 }
 
+const TMP_OVERRIDE_FACE_FILE = `${process.env.TEMP || process.env.TMPDIR || '/tmp'}/rajesh-face-ref-override.png`
+
 function getOwnerReferenceFaceBase64() {
   if (cachedOwnerRefFaceB64 !== null) return cachedOwnerRefFaceB64
-  for (const candidate of [SERVER_REF_FACE_FILE, OWNER_REF_FACE_FILE]) {
+  for (const candidate of [TMP_OVERRIDE_FACE_FILE, SERVER_REF_FACE_FILE, OWNER_REF_FACE_FILE]) {
     try {
       if (fs.existsSync(candidate)) {
         cachedOwnerRefFaceB64 = fs.readFileSync(candidate).toString('base64')
@@ -229,6 +231,27 @@ function getOwnerReferenceFaceBase64() {
   }
   cachedOwnerRefFaceB64 = ''
   return ''
+}
+
+function updateOwnerReferenceFaceBase64({ imageBase64 = '', reset = false } = {}) {
+  if (reset) {
+    try {
+      if (fs.existsSync(TMP_OVERRIDE_FACE_FILE)) fs.unlinkSync(TMP_OVERRIDE_FACE_FILE)
+    } catch {}
+    cachedOwnerRefFaceB64 = null
+    const restored = getOwnerReferenceFaceBase64()
+    return { ok: true, reset: true, sizeBytes: Math.floor((restored.length * 3) / 4) }
+  }
+  const cleanB64 = String(imageBase64 || '').replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').trim()
+  if (!cleanB64 || cleanB64.length < 1500 || cleanB64.length > 5_000_000) {
+    return { ok: false, error: 'Valid reference face photo (JPEG/PNG) required.' }
+  }
+  const buf = Buffer.from(cleanB64, 'base64')
+  cachedOwnerRefFaceB64 = cleanB64
+  try {
+    fs.writeFileSync(TMP_OVERRIDE_FACE_FILE, buf)
+  } catch {}
+  return { ok: true, sizeBytes: buf.length }
 }
 
 export async function handleOwnerAuthRoute({ req, res, urlPath, readJsonBody, sendJson, getEnv }) {
@@ -338,6 +361,40 @@ export async function handleOwnerAuthRoute({ req, res, urlPath, readJsonBody, se
       confidence: 0,
       identityLabel: 'Unknown Visitor',
       securityNote: 'Could not visually confirm owner face; staying in Visitor Mode.',
+    })
+    return true
+  }
+
+  // Strictly Owner-authenticated endpoint to change/reset the Owner reference face photo
+  if (req.method === 'POST' && urlPath === '/api/camera/update-ref') {
+    loadOwnerAuthOnce()
+    const ownerSession = verifyOwnerSession(req, getEnv)
+    if (!ownerSession.verified) {
+      sendJson(res, 401, {
+        ok: false,
+        error: 'Sirf authenticated Owner (PIN / Phone Passkey verified) hi reference face badal sakte hain.',
+      })
+      return true
+    }
+    const body = await readJsonBody(req)
+    const updated = updateOwnerReferenceFaceBase64({
+      imageBase64: body.imageBase64,
+      reset: Boolean(body.reset),
+    })
+    if (!updated.ok) {
+      sendJson(res, 400, updated)
+      return true
+    }
+    const clientIp = req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown'
+    const ipHash = crypto.createHash('sha256').update(clientIp).digest('hex').slice(0, 12)
+    appendAuditLog('OWNER_REF_FACE_UPDATED', ownerSession.authMethod || 'owner', { reset: Boolean(body.reset) }, ipHash, getEnv)
+    sendJson(res, 200, {
+      ok: true,
+      reset: Boolean(updated.reset),
+      sizeBytes: updated.sizeBytes,
+      message: updated.reset
+        ? 'Default Owner face photo restore ho gaya hai.'
+        : 'Naya Owner face photo save ho gaya! Ab camera is naye chehre ko Panwar ji ke roop mein pehchanega.',
     })
     return true
   }

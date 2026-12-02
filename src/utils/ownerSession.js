@@ -136,7 +136,11 @@ export async function registerOwnerPasskey(label = 'Rajesh Passkey') {
         displayName: 'Rajesh Panwar (Owner)',
       },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-      authenticatorSelection: { userVerification: 'preferred' },
+      authenticatorSelection: {
+        authenticatorAttachment: 'platform',
+        residentKey: 'preferred',
+        userVerification: 'preferred',
+      },
       timeout: 60000,
     },
   })

@@ -611,13 +611,15 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
 
           {showCameraPanel && (
             <CameraPresenceGuard
+              isOwnerAuthenticated={isOwnerAuthenticated}
+              ownerToken={ownerSession?.token || ''}
               onPresenceEvent={({ event, visualMatch }) => {
                 if (event === 'identified' && visualMatch) {
                   const visualGreet = visualMatch.matchesOwner
                     ? isOwnerAuthenticated
                       ? OWNER_GREETING
-                      : 'Namaste Panwar ji! Aapka chehra pehchan liya — aapka swagat hai! Private details ya personal notes kholne ke liye upar Login se ek baar PIN ya Passkey verify kar lijiye.'
-                    : 'Namaste! Camera par naye visitor dikh rahe hain (Unknown Visitor). Welcome to Rajesh Panwar’s portfolio — main aapki kya help kar sakta hoon?'
+                      : 'Namaste Panwar ji! Aapka chehra pehchan liya — aapka swagat hai! Private details ya face settings kholne ke liye upar Login se PIN ya Phone Face verify kar lijiye.'
+                    : 'Namaste! Camera par naye visitor dikh rahe hain (Unknown Visitor). Welcome to Rajesh Panwar’s portfolio — main aapki kya help kar sakti hoon?'
                   setMsgs((prev) => {
                     const last = prev[prev.length - 1]
                     if (last?.text === visualGreet) return prev
@@ -677,12 +679,12 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                       const r = await registerOwnerPasskey('Owner Device Passkey')
                       setAuthBusy(false)
                       if (!r.ok) setAuthError(r.error)
-                      else setAuthSuccessMsg('WebAuthn Passkey registered cleanly on this device!')
+                      else setAuthSuccessMsg('Phone Face / Fingerprint Passkey device par save ho gayi! Agli baar seedhe usse unlock karein.')
                     }}
                     className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg border border-violet-400/40 bg-violet-500/15 font-mono text-[10px] text-violet-400"
                   >
                     <Fingerprint size={12} />
-                    <span>Register Device Passkey (WebAuthn)</span>
+                    <span>Register Phone Face / Fingerprint</span>
                   </button>
                 </div>
               ) : (
@@ -712,7 +714,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                 >
                   <p className="font-mono text-[10px] text-ink-500 dark:text-slate-300">
                     {ownerStatusInfo.pinConfigured
-                      ? 'Owner PIN dalein ya registered Passkey use karein (Visitor mode private details protect karta hai):'
+                      ? 'Owner PIN dalein ya registered Phone Face / Fingerprint use karein (Visitor mode private details protect karti hai):'
                       : 'First-time setup: 4+ digit secret Owner PIN set karein:'}
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -744,7 +746,7 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
                         }}
                         className="inline-flex items-center gap-1 px-2 h-7 rounded-lg border border-emerald-400/40 bg-emerald-500/15 font-mono text-[10px] text-emerald-400"
                       >
-                        <Fingerprint size={11} /> Passkey
+                        <Fingerprint size={11} /> Phone Face / Passkey
                       </button>
                     )}
                   </div>
