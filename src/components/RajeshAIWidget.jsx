@@ -117,7 +117,7 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
   const [aiMode, setAiMode] = useState('local') // 'gemini' | 'local'
   const [voiceOn, setVoiceOn] = useState(true)
   const [textDisplayMode, setTextDisplayMode] = useState('all') // 'all' | 'speak' | 'hidden'
-  const [continuousTalk, setContinuousTalk] = useState(false)
+  const [continuousTalk, setContinuousTalk] = useState(true)
   const [micLang, setMicLang] = useState('hi-IN') // 'hi-IN' | 'en-IN'
   const [listening, setListening] = useState(false)
   const [speakingIdx, setSpeakingIdx] = useState(null)
@@ -301,7 +301,7 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
       setAiMode('gemini')
     }
 
-    const textOut = res.notice ? `${res.text}\n\n(Google Gemini notice: ${res.notice})` : res.text
+    const textOut = res.text
 
     if (res.clearedAllMemories) {
       clearChatHistory(isOwnerAuthenticated)
@@ -374,7 +374,7 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
     setVoiceStatus('')
     const handle = startPatientVoiceRecognition({
       lang: micLang,
-      silenceMs: 1650,
+      silenceMs: 2300,
       onStart: () => setListening(true),
       onInterim: (combined) => setInput(combined),
       onUnclear: (reason, spokenText) => {
@@ -493,21 +493,25 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
                 <div className="flex items-center gap-1.5 font-mono text-[9.5px] text-sky-400 truncate">
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      speakingIdx !== null
-                        ? 'bg-emerald-400 animate-ping'
-                        : aiMode === 'gemini'
-                          ? 'bg-emerald-400 animate-pulse'
-                          : 'bg-sky-400'
+                      listening
+                        ? 'bg-rose-400 animate-ping'
+                        : speakingIdx !== null
+                          ? 'bg-emerald-400 animate-ping'
+                          : aiMode === 'gemini'
+                            ? 'bg-emerald-400 animate-pulse'
+                            : 'bg-sky-400'
                     }`}
                   />
                   <span>
-                    {speakingIdx !== null
-                      ? 'Speaking...'
-                      : isOwnerAuthenticated
-                        ? `Owner Verified · ${Math.max(1, Math.ceil((ownerSession.expiresAt - nowTick) / 60000))}m`
-                        : aiMode === 'gemini'
-                          ? 'Visitor Mode · Privacy Firewall ON'
-                          : 'Visitor Mode · Safe Shield'}
+                    {listening
+                      ? '🎧 सुन रही हूँ... बोलिए'
+                      : speakingIdx !== null
+                        ? '💬 बोल रही हूँ...'
+                        : isOwnerAuthenticated
+                          ? `Owner Verified · ${Math.max(1, Math.ceil((ownerSession.expiresAt - nowTick) / 60000))}m`
+                          : aiMode === 'gemini'
+                            ? 'Live AI · Best Friend Mode'
+                            : 'Live Voice · Safe Shield'}
                   </span>
                 </div>
               </div>

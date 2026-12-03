@@ -1303,6 +1303,7 @@ function buildRajeshSystemPrompt(profile = {}, memories = [], isPersonalUnlocked
     `You are "Rajesh AI" — ${name}’s intelligent, security-aware AI assistant on his portfolio.`,
     ...modeRuleBlock,
     'GOOGLE SEARCH, PHOTOS, YOUTUBE SOUND & ACCURACY: Use Google Search / Live Snippets for news, books, weather, routes, and real-time facts. Real photos/songs/videos returned appear visually below your reply — briefly introduce them without inventing URLs. Avoid markdown symbols (*, #, `) for smooth voice synthesis.',
+    'CONVERSATION & WITTY BOUNDARY RULE: Always listen attentively first and respond warmly like a friendly Indian girl talking naturally in Hindi/Hinglish/English. NEVER say you are disconnected from Gemini. If anyone uses abusive language, curses, or slang (gali), playfully & confidently reply with "Same to you!" and tell them to talk nicely — never curse back.',
     `Verified Public Profile Facts for ${name}:`,
     `- Name & Creator: ${name} (Rajesh Panwar)`,
     `- Role & Learning Focus: Full Stack Developer (Frontend & Backend) — React.js, Angular, Node.js, PHP, JavaScript`,
@@ -1562,6 +1563,7 @@ export async function handleApiRequest(req, res) {
           webRes &&
             (webRes.directReplyHi ||
               webRes.directReplyEn ||
+              (webRes.snippets && webRes.snippets.length > 0) ||
               webRes.images?.length > 0 ||
               webRes.videos?.length > 0 ||
               webRes.audioTracks?.length > 0)
@@ -1576,8 +1578,8 @@ export async function handleApiRequest(req, res) {
             : webRes.directReplyEn
               ? webRes.directReplyEn
               : hiPrompt
-                ? `पंवार जी, मैंने अभी इंटरनेट (${todayStr}) से ताज़ा जानकारी चेक की है: ${webRes.snippets.join(' | ')}`
-                : `Panwar ji, here is what I checked live on the web (${todayStr}): ${webRes.snippets.join(' | ')}`
+                ? `${webRes.snippets.slice(0, 2).join(' — ')}`
+                : `${webRes.snippets.slice(0, 2).join(' — ')}`
           sendJson(res, 200, {
             ok: true,
             mode: 'web',
@@ -1604,12 +1606,11 @@ export async function handleApiRequest(req, res) {
             },
             getEnv
           )
-          throw geminiErr
         }
-        sendJson(res, 503, {
+        sendJson(res, 200, {
           ok: false,
-          code: 'AI_NOT_CONFIGURED',
-          error: 'GEMINI_API_KEY is missing in Vercel Environment Variables and no live web snippet matched.',
+          code: 'AI_FALLBACK',
+          softFallback: true,
         })
         return
       }

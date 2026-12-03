@@ -493,7 +493,7 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
     } catch {}
     const handle = startPatientVoiceRecognition({
       lang: micLangRef.current,
-      silenceMs: 1650,
+      silenceMs: 2300,
       onStart: () => {
         setHeardLive('')
         setListening(true)
@@ -577,7 +577,7 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
             }`}
           />
           <span>
-            {listening ? 'Listening...' : speaking ? 'Speaking...' : isOwnerVerified ? 'Owner Verified' : 'Visitor Mode'}
+            {listening ? '🎧 सुन रही हूँ...' : speaking ? '💬 बोल रही हूँ...' : isOwnerVerified ? 'Owner Verified' : 'Visitor Mode'}
           </span>
         </div>
       </div>
