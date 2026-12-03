@@ -300,7 +300,7 @@ export default function App() {
             ? ''
             : portfolioData.ui?.sidebarLayout === 'compact-rail' || sidebarCollapsed
               ? 'lg:pl-[76px]'
-              : 'lg:pl-[224px]'
+              : 'lg:pl-[228px]'
         }`}
       >
         <main>

@@ -151,53 +151,48 @@ html:not(.dark) .gradient-text {
     color: rgb(var(--accent-rgb));
   }
 
-  /* Dynamic Sidebar Surface — automatically follows Pro UI & BG Engine (--bg-rgb, --accent-rgb, --accent2-rgb, cardStyle, cardRadius) */
+  /* Dynamic Sidebar Surface — sheer translucent so BackgroundEngine (Aurora/Grid/Stars/Matrix/Wallpaper) flows seamlessly behind the Sidebar too! */
   .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.90);
-    background-image:
-      radial-gradient(circle at 20% 4%, rgba(var(--accent-rgb), 0.14), transparent 46%),
-      radial-gradient(circle at 80% 94%, rgba(var(--accent2-rgb), 0.11), transparent 48%);
-    border-color: rgba(var(--accent-rgb), 0.22);
-    backdrop-filter: blur(22px);
-    box-shadow: 4px 0 32px rgba(15, 23, 42, 0.08);
+    background-color: rgba(var(--bg-rgb), 0.44);
+    border-color: rgba(var(--accent-rgb), 0.24);
+    backdrop-filter: blur(12px);
+    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.05);
     transition: background-color 0.3s ease, border-color 0.3s ease, width 0.3s ease;
   }
 
   html.dark .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.84);
-    background-image:
-      radial-gradient(circle at 22% 5%, rgba(var(--accent-rgb), 0.18), transparent 45%),
-      radial-gradient(circle at 75% 92%, rgba(var(--accent2-rgb), 0.14), transparent 50%);
-    border-color: rgba(var(--accent-rgb), 0.24);
-    box-shadow: 6px 0 40px rgba(0, 0, 0, 0.55);
+    background-color: rgba(var(--bg-rgb), 0.28);
+    border-color: rgba(var(--accent-rgb), 0.26);
+    box-shadow: 6px 0 32px rgba(0, 0, 0, 0.35);
   }
 
   html[data-card-style="frosted"] .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.68);
-    backdrop-filter: blur(28px);
-    border-color: rgba(var(--accent-rgb), 0.34);
-  }
-
-  html.dark[data-card-style="frosted"] .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.56);
+    background-color: rgba(var(--bg-rgb), 0.22);
+    backdrop-filter: blur(18px);
     border-color: rgba(var(--accent-rgb), 0.36);
   }
 
+  html.dark[data-card-style="frosted"] .pro-sidebar-surface {
+    background-color: rgba(var(--bg-rgb), 0.16);
+    border-color: rgba(var(--accent-rgb), 0.38);
+  }
+
   html[data-card-style="solid"] .pro-sidebar-surface {
-    background-color: rgb(var(--bg-rgb));
-    backdrop-filter: none;
+    background-color: rgba(var(--bg-rgb), 0.88);
+    backdrop-filter: blur(6px);
     border-color: rgba(var(--accent-rgb), 0.28);
   }
 
   .pro-sidebar-card {
     border-radius: calc(var(--card-radius, 18px) * 0.78);
-    border: 1px solid rgba(var(--accent-rgb), 0.24);
-    background-color: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(var(--accent-rgb), 0.25);
+    background-color: rgba(255, 255, 255, 0.56);
+    backdrop-filter: blur(8px);
   }
 
   html.dark .pro-sidebar-card {
-    background-color: rgba(var(--bg-rgb), 0.52);
-    border-color: rgba(var(--accent-rgb), 0.26);
+    background-color: rgba(var(--bg-rgb), 0.45);
+    border-color: rgba(var(--accent-rgb), 0.28);
   }
 
   .pro-sidebar-nav-active {

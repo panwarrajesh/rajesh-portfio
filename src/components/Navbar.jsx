@@ -209,11 +209,11 @@ export default function Navbar({
             isRail ? 'w-[76px]' : 'w-[228px]'
           }`}
         >
-          {/* Ambient Top Accent Glow */}
+          {/* Subtle Top Accent Shimmer */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 inset-x-0 h-28 opacity-25 dark:opacity-35"
-            style={{ background: 'radial-gradient(circle at 50% 0%, rgba(var(--accent-rgb), 0.45), transparent 72%)' }}
+            className="pointer-events-none absolute top-0 inset-x-0 h-20 opacity-20"
+            style={{ background: 'radial-gradient(circle at 50% 0%, rgba(var(--accent-rgb), 0.35), transparent 72%)' }}
           />
 
           {/* Top Profile Card + Collapse Toggle */}
@@ -567,7 +567,7 @@ export default function Navbar({
         >
           <div
             onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/35 backdrop-blur-[2px]"
           />
 
           <div className="relative z-10 w-72 max-w-[85vw] h-full border-r pro-sidebar-surface flex flex-col justify-between shadow-2xl overflow-y-auto">
