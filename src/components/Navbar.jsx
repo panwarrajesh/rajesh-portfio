@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Pencil,
   Palette,
+  Sparkles,
 } from 'lucide-react'
 import { unlockArcadeAudio } from '../services/arcadeSound.js'
 
@@ -54,9 +55,16 @@ export default function Navbar({
   const visibleLinks = LINKS.filter((l) => sections[l.key] !== false)
   const brandPrefix = profile.brandPrefix || 'Rajesh'
   const brandSuffix = profile.brandSuffix || '.dev'
+  const roleShort = profile.roleLine || 'Full-Stack Developer'
+  const avatarSrc = profile.avatarUrl || '/images/rajesh-face-ref.png'
   const availabilityLabel = profile.availabilityStatus || 'Open to Opportunities'
   const isRail = collapsed || sidebarLayout === 'compact-rail'
   const isTopBar = sidebarLayout === 'top-bar'
+
+  const scrollToContact = () => {
+    setDrawerOpen(false)
+    document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   const launchSidebarGame = (gameId) => {
     unlockArcadeAudio()
@@ -64,14 +72,23 @@ export default function Navbar({
     onOpenGame?.(gameId)
   }
 
-  const scrollToContact = () => {
-    setDrawerOpen(false)
-    document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })
-  }
+  const BrandAvatar = ({ size = 'w-10 h-10' }) => (
+    <span className={`relative ${size} rounded-xl p-[2px] pro-gradient-bg shadow-[0_0_18px_rgba(var(--accent-rgb),0.45)] shrink-0 block`}>
+      <img
+        src={avatarSrc}
+        alt={brandPrefix}
+        className="w-full h-full rounded-[10px] object-cover object-top bg-[#050814]"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-[#060916]"
+      />
+    </span>
+  )
 
   return (
     <>
-      {/* Desktop Top Floating Navigation Bar (when sidebarLayout === 'top-bar') */}
+      {/* 1. Desktop Top Floating Navigation Bar (when sidebarLayout === 'top-bar') */}
       {isTopBar ? (
         <header
           aria-label="Primary top navigation"
@@ -82,9 +99,7 @@ export default function Navbar({
               href="#top"
               className="focus-ring flex items-center gap-2.5 font-display font-bold text-base text-ink-900 dark:text-paper-50 shrink-0"
             >
-              <span className="w-9 h-9 rounded-xl pro-gradient-bg flex items-center justify-center text-white font-mono text-xs font-bold shadow">
-                RP
-              </span>
+              <BrandAvatar size="w-9 h-9" />
               <span className="tracking-tight">
                 {brandPrefix}<span className="gradient-text">{brandSuffix}</span>
               </span>
@@ -120,7 +135,7 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={() => launchSidebarGame('chess')}
-                title="Play Chess"
+                title="Play Grandmaster Chess"
                 className="px-2 h-8 rounded-lg border border-sky-400/35 bg-sky-500/10 text-sky-600 dark:text-sky-300 font-mono text-[11px] font-semibold"
               >
                 ♟️ Chess
@@ -128,7 +143,7 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={() => launchSidebarGame('tekken-3')}
-                title="Play Tekken 3"
+                title="Play Tekken 3D"
                 className="px-2 h-8 rounded-lg border border-amber-400/45 bg-amber-500/15 text-amber-600 dark:text-amber-300 font-mono text-[11px] font-semibold"
               >
                 🥊 Tekken 3
@@ -185,265 +200,297 @@ export default function Navbar({
           </div>
         </header>
       ) : (
-        /* Desktop / Laptop Fixed Left Side Navbar (left-glass or compact-rail) */
+        /* 2. Pro Glassmorphic Desktop / Laptop Fixed Left Side Navbar */
         <aside
           aria-label="Primary side navigation"
-          className={`hidden lg:flex fixed inset-y-0 left-0 z-50 flex-col justify-between border-r border-paper-200/80 dark:border-white/10 bg-white/95 dark:bg-[#050814]/95 backdrop-blur-2xl transition-[width,background-color,border-color] duration-300 shadow-sm dark:shadow-[4px_0_30px_rgba(0,0,0,0.45)] ${
-            isRail ? 'w-[76px]' : 'w-[224px]'
+          className={`hidden lg:flex fixed inset-y-0 left-0 z-50 flex-col justify-between border-r border-paper-200/80 dark:border-white/10 bg-white/95 dark:bg-[#060916]/95 backdrop-blur-2xl transition-[width,background-color,border-color] duration-300 shadow-[4px_0_32px_rgba(15,23,42,0.08)] dark:shadow-[6px_0_40px_rgba(0,0,0,0.55)] ${
+            isRail ? 'w-[76px]' : 'w-[228px]'
           }`}
         >
-        {/* Top Brand + Collapse Toggle */}
-        <div className="p-3 space-y-3 border-b border-paper-200/70 dark:border-white/10">
-          <div className={`flex items-center ${isRail ? 'justify-center' : 'justify-between'} gap-2`}>
-            <a
-              href="#top"
-              title="Rajesh Panwar — Top"
-              className="focus-ring flex items-center gap-2.5 font-display font-bold text-base text-ink-900 dark:text-paper-50 min-w-0"
-            >
-              <span className="w-9 h-9 rounded-xl pro-gradient-bg flex items-center justify-center text-white font-mono text-xs font-bold shadow-[0_0_20px_rgba(var(--accent-rgb),0.4)] shrink-0">
-                RP
-              </span>
-              {!isRail && (
-                <span className="tracking-tight truncate">
-                  {brandPrefix}<span className="gradient-text">{brandSuffix}</span>
-                </span>
-              )}
-            </a>
+          {/* Ambient Top Accent Glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 inset-x-0 h-28 opacity-25 dark:opacity-35"
+            style={{ background: 'radial-gradient(circle at 50% 0%, rgba(var(--accent-rgb), 0.45), transparent 72%)' }}
+          />
 
-            {!isRail && (
-              <button
-                type="button"
-                onClick={onToggleCollapse}
-                aria-label="Collapse sidebar"
-                title="Collapse sidebar"
-                className="focus-ring w-7 h-7 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center text-ink-500 dark:text-ink-300 hover:border-sky-400/50 hover:text-sky-400 transition-colors shrink-0"
+          {/* Top Profile Card + Collapse Toggle */}
+          <div className="relative p-3 space-y-2.5 border-b border-paper-200/75 dark:border-white/10">
+            <div className={`flex items-center ${isRail ? 'justify-center' : 'justify-between'} gap-2`}>
+              <a
+                href="#top"
+                title="Rajesh Panwar — Top"
+                className="focus-ring flex items-center gap-2.5 font-display font-bold text-ink-900 dark:text-paper-50 min-w-0"
               >
-                <ChevronLeft size={14} />
-              </button>
+                <BrandAvatar size="w-9 h-9" />
+                {!isRail && (
+                  <div className="min-w-0 leading-tight">
+                    <div className="text-[15px] tracking-tight truncate">
+                      {brandPrefix}<span className="gradient-text">{brandSuffix}</span>
+                    </div>
+                    <div className="font-mono text-[9.5px] font-normal text-ink-500 dark:text-slate-400 truncate">
+                      {roleShort}
+                    </div>
+                  </div>
+                )}
+              </a>
+
+              {!isRail && (
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  aria-label="Collapse sidebar"
+                  title="Collapse sidebar"
+                  className="focus-ring w-7 h-7 rounded-lg border border-paper-200 dark:border-white/10 bg-paper-100/70 dark:bg-white/[0.04] flex items-center justify-center text-ink-500 dark:text-ink-300 hover:border-sky-400/50 hover:text-sky-400 transition-colors shrink-0"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+              )}
+            </div>
+
+            {isRail ? (
+              sidebarLayout !== 'compact-rail' && (
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  aria-label="Expand sidebar"
+                  title="Expand sidebar"
+                  className="focus-ring w-full h-7 rounded-lg border border-paper-200 dark:border-white/10 bg-paper-100/60 dark:bg-white/[0.04] flex items-center justify-center text-ink-500 dark:text-ink-300 hover:border-sky-400/50 hover:text-sky-400 transition-colors"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              )
+            ) : (
+              <a
+                href="#contact"
+                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 transition-colors"
+              >
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                </span>
+                <span className="truncate">{availabilityLabel}</span>
+              </a>
             )}
           </div>
 
-          {isRail ? (
-            sidebarLayout !== 'compact-rail' && (
-              <button
-                type="button"
-                onClick={onToggleCollapse}
-                aria-label="Expand sidebar"
-                title="Expand sidebar"
-                className="focus-ring w-full h-7 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center text-ink-500 dark:text-ink-300 hover:border-sky-400/50 hover:text-sky-400 transition-colors"
-              >
-                <ChevronRight size={14} />
-              </button>
-            )
-          ) : (
-            <a
-              href="#contact"
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 font-mono text-[10.5px] text-emerald-600 dark:text-emerald-300"
-            >
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-              </span>
-              <span className="truncate">{availabilityLabel}</span>
-            </a>
-          )}
-        </div>
-
-        {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1 font-mono text-xs">
-          {visibleLinks.map((l) => {
-            const Icon = l.icon
-            const isActive = activeSection === l.href.slice(1)
-            return (
-              <a
-                key={l.href}
-                href={l.href}
-                title={isRail ? l.label : undefined}
-                className={`focus-ring relative flex items-center ${
-                  isRail ? 'justify-center px-2' : 'gap-3 px-3'
-                } h-9 rounded-xl transition-all ${
-                  isActive
-                    ? 'bg-gradient-to-r from-sky-500/20 via-violet-500/15 to-transparent theme-accent-text font-semibold border border-sky-400/30 shadow-[0_0_16px_rgba(var(--accent-rgb),0.16)]'
-                    : 'text-ink-600 dark:text-ink-300 hover:bg-paper-100/80 dark:hover:bg-white/5 hover:text-sky-500 dark:hover:text-sky-400'
-                }`}
-              >
-                {isActive && (
+          {/* Navigation Links with Glass Icon Pills */}
+          <nav className="relative flex-1 min-h-0 overflow-y-auto px-2.5 py-2.5 space-y-1 font-mono text-xs">
+            {!isRail && (
+              <div className="px-2 pb-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-ink-400 dark:text-slate-500">
+                Navigation
+              </div>
+            )}
+            {visibleLinks.map((l) => {
+              const Icon = l.icon
+              const isActive = activeSection === l.href.slice(1)
+              return (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  title={isRail ? l.label : undefined}
+                  className={`focus-ring group relative flex items-center ${
+                    isRail ? 'justify-center px-1.5' : 'gap-2.5 px-2'
+                  } h-9 rounded-xl transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-sky-500/15 via-violet-500/10 to-transparent text-ink-900 dark:text-white font-semibold border border-sky-400/35 shadow-[0_4px_16px_rgba(var(--accent-rgb),0.14)]'
+                      : 'text-ink-600 dark:text-slate-300 hover:bg-paper-100/90 dark:hover:bg-white/[0.05] hover:text-ink-900 dark:hover:text-white border border-transparent'
+                  }`}
+                >
                   <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full pro-gradient-bg"
-                  />
-                )}
-                <Icon size={15} className={`shrink-0 ${isActive ? 'theme-accent-text' : ''}`} />
-                {!isRail && <span className="truncate">{l.label}</span>}
-              </a>
-            )
-          })}
-        </nav>
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all ${
+                      isActive
+                        ? 'pro-gradient-bg text-white shadow-[0_0_12px_rgba(var(--accent-rgb),0.45)]'
+                        : 'bg-paper-100 dark:bg-white/[0.06] text-ink-500 dark:text-slate-400 group-hover:text-sky-500 dark:group-hover:text-sky-300'
+                    }`}
+                  >
+                    <Icon size={14} />
+                  </span>
+                  {!isRail && (
+                    <>
+                      <span className="truncate flex-1">{l.label}</span>
+                      {isActive && <span className="w-1.5 h-1.5 rounded-full pro-gradient-bg shrink-0" />}
+                    </>
+                  )}
+                </a>
+              )
+            })}
+          </nav>
 
-        {/* Bottom Actions Deck */}
-        <div className="p-2.5 border-t border-paper-200/70 dark:border-white/10 space-y-2">
-          <button
-            type="button"
-            onClick={scrollToContact}
-            title="HIRE RAJESH"
-            className={`focus-ring w-full inline-flex items-center justify-center ${
-              isRail ? 'px-0' : 'gap-2 px-3'
-            } h-9 rounded-xl bg-gradient-to-r from-emerald-500 via-sky-500 to-violet-500 text-white text-[11px] font-mono font-bold tracking-wide shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:opacity-95 transition-opacity`}
-          >
-            <Briefcase size={14} className="shrink-0" />
-            {!isRail && <span>HIRE RAJESH</span>}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenGames}
-            aria-label="Open RAJESH ARCADE"
-            title="Play 50+ Games (RAJESH ARCADE)"
-            className={`focus-ring w-full inline-flex items-center justify-center ${
-              isRail ? 'px-0' : 'gap-2 px-3'
-            } h-9 rounded-xl border border-sky-400/45 bg-gradient-to-r from-sky-500/15 via-violet-500/15 to-cyan-400/15 text-[11px] font-mono font-semibold text-sky-600 dark:text-cyan-200 hover:border-sky-400 transition-colors`}
-          >
-            <Gamepad2 size={15} className="theme-accent-text animate-pulse shrink-0" />
-            {!isRail && <span>PLAY GAMES</span>}
-          </button>
-
-          {/* Direct 2 Featured Sidebar Games: Chess & Tekken 3 */}
-          <div className={`grid ${isRail ? 'grid-cols-1 gap-1.5' : 'grid-cols-2 gap-1.5'}`}>
-            <button
-              type="button"
-              onClick={() => launchSidebarGame('chess')}
-              aria-label="Play Chess"
-              title="Play Chess"
-              className="focus-ring h-8 rounded-xl border border-sky-400/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-300 font-mono text-[10.5px] font-semibold flex items-center justify-center gap-1 transition-colors"
-            >
-              <span>♟️</span>
-              {!isRail && <span>Chess</span>}
-            </button>
-            <button
-              type="button"
-              onClick={() => launchSidebarGame('tekken-3')}
-              aria-label="Play Tekken 3"
-              title="Play Tekken 3 Arcade"
-              className="focus-ring h-8 rounded-xl border border-amber-400/45 bg-gradient-to-r from-amber-500/15 to-rose-500/15 hover:border-amber-400 text-amber-600 dark:text-amber-300 font-mono text-[10.5px] font-semibold flex items-center justify-center gap-1 transition-colors"
-            >
-              <span>🥊</span>
-              {!isRail && <span>Tekken 3</span>}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenResume}
-            title="Open Resume Builder & PDF"
-            className={`focus-ring w-full inline-flex items-center justify-center ${
-              isRail ? 'px-0' : 'gap-2 px-3'
-            } h-9 rounded-xl pro-gradient-bg text-white text-xs font-semibold hover:opacity-90 transition-opacity`}
-          >
-            <FileText size={14} className="shrink-0" />
-            {!isRail && <span>Resume PDF</span>}
-          </button>
-
-          {isRail ? (
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle dark or light theme"
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="focus-ring w-full h-8 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center text-ink-600 dark:text-paper-100 hover:border-sky-400/50 transition-colors"
-            >
-              {theme === 'dark' ? <Sun size={14} className="text-amber-400" /> : <Moon size={14} className="text-blue-600" />}
-            </button>
-          ) : (
-            <div
-              role="group"
-              aria-label="Theme mode switcher"
-              className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-paper-200 dark:border-white/10 bg-paper-100/70 dark:bg-white/5"
-            >
+          {/* Bottom Glass Arcade + Actions Deck */}
+          <div className="relative p-2.5 border-t border-paper-200/75 dark:border-white/10 space-y-2 bg-paper-50/60 dark:bg-white/[0.015]">
+            {/* Arcade Highlight Card */}
+            <div className={`${isRail ? 'space-y-1.5' : 'p-2 rounded-2xl border border-paper-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] space-y-1.5 shadow-sm'}`}>
               <button
                 type="button"
-                onClick={() => theme === 'dark' && toggleTheme()}
-                className={`focus-ring inline-flex items-center justify-center gap-1.5 h-7 rounded-lg font-mono text-[11px] transition-all ${
-                  theme === 'light'
-                    ? 'bg-white text-ink-900 shadow-sm font-semibold'
-                    : 'text-ink-400 hover:text-paper-100'
-                }`}
+                onClick={onOpenGames}
+                aria-label="Open RAJESH ARCADE"
+                title="Play 51+ Games (RAJESH ARCADE)"
+                className={`focus-ring w-full inline-flex items-center justify-center ${
+                  isRail ? 'px-0 h-9 rounded-xl' : 'justify-between px-2.5 h-8 rounded-xl'
+                } border border-sky-400/40 bg-gradient-to-r from-sky-500/15 via-violet-500/15 to-cyan-400/15 text-[11px] font-mono font-bold text-sky-700 dark:text-cyan-200 hover:border-sky-400 transition-colors`}
               >
-                <Sun size={12} className="text-amber-500" />
-                <span>Light</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Gamepad2 size={14} className="theme-accent-text shrink-0" />
+                  {!isRail && <span>ARCADE 51+</span>}
+                </span>
+                {!isRail && <Sparkles size={11} className="text-amber-400 animate-pulse" />}
+              </button>
+
+              {/* Direct 2 Featured Sidebar Games: Chess & Tekken 3 */}
+              <div className={`grid ${isRail ? 'grid-cols-1 gap-1.5' : 'grid-cols-2 gap-1.5'}`}>
+                <button
+                  type="button"
+                  onClick={() => launchSidebarGame('chess')}
+                  aria-label="Play Chess"
+                  title="Play Grandmaster Chess"
+                  className="focus-ring h-8 rounded-xl border border-sky-400/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono text-[10.5px] font-semibold flex items-center justify-center gap-1 transition-colors"
+                >
+                  <span>♟️</span>
+                  {!isRail && <span>Chess</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => launchSidebarGame('tekken-3')}
+                  aria-label="Play Tekken 3"
+                  title="Play Tekken 3D Arcade"
+                  className="focus-ring h-8 rounded-xl border border-amber-400/45 bg-gradient-to-r from-amber-500/15 to-rose-500/15 hover:border-amber-400 text-amber-700 dark:text-amber-300 font-mono text-[10.5px] font-semibold flex items-center justify-center gap-1 transition-colors"
+                >
+                  <span>🥊</span>
+                  {!isRail && <span>Tekken 3</span>}
+                </button>
+              </div>
+            </div>
+
+            {/* Primary CTA Pair: Hire & Resume */}
+            <div className={`grid ${isRail ? 'grid-cols-1 gap-1.5' : 'grid-cols-2 gap-1.5'}`}>
+              <button
+                type="button"
+                onClick={scrollToContact}
+                title="HIRE RAJESH"
+                className="focus-ring h-8 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[11px] font-mono font-bold shadow-[0_4px_14px_rgba(16,185,129,0.3)] hover:opacity-95 transition-opacity flex items-center justify-center gap-1"
+              >
+                <Briefcase size={13} className="shrink-0" />
+                {!isRail && <span>Hire Me</span>}
               </button>
               <button
                 type="button"
-                onClick={() => theme === 'light' && toggleTheme()}
-                className={`focus-ring inline-flex items-center justify-center gap-1.5 h-7 rounded-lg font-mono text-[11px] transition-all ${
-                  theme === 'dark'
-                    ? 'bg-[#0B1024] text-sky-300 border border-sky-400/30 shadow-sm font-semibold'
-                    : 'text-ink-500 hover:text-ink-900'
-                }`}
+                onClick={onOpenResume}
+                title="Open Resume Builder & PDF"
+                className="focus-ring h-8 rounded-xl pro-gradient-bg text-white text-[11px] font-mono font-bold shadow-[0_4px_14px_rgba(var(--accent-rgb),0.3)] hover:opacity-95 transition-opacity flex items-center justify-center gap-1"
               >
-                <Moon size={12} className="text-sky-400" />
-                <span>Dark</span>
+                <FileText size={13} className="shrink-0" />
+                {!isRail && <span>Resume</span>}
               </button>
             </div>
-          )}
 
-          <div className={`grid ${isRail ? 'grid-cols-1 gap-1.5' : 'grid-cols-4 gap-1'} pt-0.5`}>
-            <button
-              type="button"
-              onClick={onToggleEditMode}
-              title="Live Inline Edit Mode ON/OFF"
-              aria-label="Toggle Inline Edit Mode"
-              className={`focus-ring h-8 rounded-lg border flex items-center justify-center text-[10px] font-mono transition-colors ${
-                editMode
-                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-400 font-semibold'
-                  : 'border-paper-200 dark:border-white/10 text-sky-500 dark:text-sky-300 hover:border-sky-400/50'
-              }`}
-            >
-              <Pencil size={12} />
-            </button>
+            {/* Labeled Pro Workspace Tools Grid */}
+            <div className={`grid ${isRail ? 'grid-cols-1 gap-1' : 'grid-cols-2 gap-1.5'}`}>
+              <button
+                type="button"
+                onClick={onToggleEditMode}
+                title="Live Inline Edit Mode ON/OFF"
+                aria-label="Toggle Inline Edit Mode"
+                className={`focus-ring h-7 rounded-lg border flex items-center justify-center gap-1 text-[10px] font-mono transition-colors ${
+                  editMode
+                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-500 dark:text-emerald-300 font-bold'
+                    : 'border-paper-200 dark:border-white/10 bg-white/70 dark:bg-white/[0.04] text-ink-600 dark:text-sky-300 hover:border-sky-400/50'
+                }`}
+              >
+                <Pencil size={11} />
+                {!isRail && <span>{editMode ? 'Editing' : 'Edit UI'}</span>}
+              </button>
 
-            <button
-              type="button"
-              onClick={onOpenUiModal}
-              title="Open Pro UI Engine Modal"
-              aria-label="Open Pro UI Engine Modal"
-              className="focus-ring h-8 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center text-[10px] font-mono theme-accent-text hover:border-sky-400/50"
-            >
-              <Palette size={12} />
-            </button>
+              <button
+                type="button"
+                onClick={onOpenUiModal}
+                title="Open Pro UI Engine Modal"
+                aria-label="Open Pro UI Engine Modal"
+                className="focus-ring h-7 rounded-lg border border-paper-200 dark:border-white/10 bg-white/70 dark:bg-white/[0.04] flex items-center justify-center gap-1 text-[10px] font-mono theme-accent-text hover:border-sky-400/50"
+              >
+                <Palette size={11} />
+                {!isRail && <span>Themes</span>}
+              </button>
 
-            <button
-              type="button"
-              onClick={onOpenEditData}
-              title="Open Full Portfolio Studio"
-              aria-label="Edit Portfolio Details"
-              className="focus-ring h-8 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center text-[10px] font-mono text-violet-500 dark:text-violet-300 hover:border-violet-400/50 transition-colors"
-            >
-              <SlidersHorizontal size={12} />
-            </button>
+              <button
+                type="button"
+                onClick={onOpenEditData}
+                title="Open Full Portfolio Studio"
+                aria-label="Edit Portfolio Details"
+                className="focus-ring h-7 rounded-lg border border-paper-200 dark:border-white/10 bg-white/70 dark:bg-white/[0.04] flex items-center justify-center gap-1 text-[10px] font-mono text-violet-600 dark:text-violet-300 hover:border-violet-400/50 transition-colors"
+              >
+                <SlidersHorizontal size={11} />
+                {!isRail && <span>Studio</span>}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
-              aria-label="Open command palette"
-              title="Command Palette (Ctrl+K)"
-              className="focus-ring h-8 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center text-[10px] font-mono text-ink-500 dark:text-ink-300 hover:border-sky-400/50 transition-colors"
-            >
-              <Search size={12} className="theme-accent-text" />
-            </button>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
+                aria-label="Open command palette"
+                title="Command Palette (Ctrl+K)"
+                className="focus-ring h-7 rounded-lg border border-paper-200 dark:border-white/10 bg-white/70 dark:bg-white/[0.04] flex items-center justify-center gap-1 text-[10px] font-mono text-ink-600 dark:text-slate-300 hover:border-sky-400/50 transition-colors"
+              >
+                <Search size={11} className="theme-accent-text" />
+                {!isRail && <span>Search</span>}
+              </button>
+            </div>
+
+            {/* Clean Light / Dark Switcher */}
+            {isRail ? (
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Toggle dark or light theme"
+                title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                className="focus-ring w-full h-8 rounded-xl border border-paper-200 dark:border-white/10 flex items-center justify-center text-ink-600 dark:text-paper-100 hover:border-sky-400/50 transition-colors"
+              >
+                {theme === 'dark' ? <Sun size={14} className="text-amber-400" /> : <Moon size={14} className="text-blue-600" />}
+              </button>
+            ) : (
+              <div
+                role="group"
+                aria-label="Theme mode switcher"
+                className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-paper-200 dark:border-white/10 bg-paper-100/80 dark:bg-black/30"
+              >
+                <button
+                  type="button"
+                  onClick={() => theme === 'dark' && toggleTheme()}
+                  className={`focus-ring inline-flex items-center justify-center gap-1.5 h-7 rounded-lg font-mono text-[10.5px] transition-all ${
+                    theme === 'light'
+                      ? 'bg-white text-ink-900 shadow-sm font-semibold'
+                      : 'text-ink-400 hover:text-paper-100'
+                  }`}
+                >
+                  <Sun size={12} className="text-amber-500" />
+                  <span>Light</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => theme === 'light' && toggleTheme()}
+                  className={`focus-ring inline-flex items-center justify-center gap-1.5 h-7 rounded-lg font-mono text-[10.5px] transition-all ${
+                    theme === 'dark'
+                      ? 'bg-[#0B1024] text-sky-300 border border-sky-400/35 shadow-sm font-semibold'
+                      : 'text-ink-500 hover:text-ink-900'
+                  }`}
+                >
+                  <Moon size={12} className="text-sky-400" />
+                  <span>Dark</span>
+                </button>
+              </div>
+            )}
           </div>
-        </div>
-      </aside>
+        </aside>
       )}
 
-      {/* Mobile / Tablet Compact Top Bar + Side Slide-Over Drawer */}
-      <header className="lg:hidden sticky top-0 z-50 border-b border-paper-200/70 dark:border-white/10 bg-white/85 dark:bg-[#050814]/85 backdrop-blur-xl">
+      {/* 3. Mobile / Tablet Compact Top Bar + Unified Pro Glass Drawer */}
+      <header className="lg:hidden sticky top-0 z-50 border-b border-paper-200/75 dark:border-white/10 bg-white/90 dark:bg-[#060916]/90 backdrop-blur-xl">
         <div className="dev-container h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open navigation menu"
-              className="focus-ring w-9 h-9 rounded-xl border border-paper-200 dark:border-white/10 flex items-center justify-center text-ink-700 dark:text-paper-100 shrink-0"
+              className="focus-ring w-9 h-9 rounded-xl border border-paper-200 dark:border-white/10 bg-paper-100/70 dark:bg-white/[0.04] flex items-center justify-center text-ink-700 dark:text-paper-100 shrink-0"
             >
               <Menu size={17} />
             </button>
@@ -452,11 +499,9 @@ export default function Navbar({
               href="#top"
               className="focus-ring flex items-center gap-2 font-display font-bold text-sm sm:text-base text-ink-900 dark:text-paper-50 truncate"
             >
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 via-violet-500 to-cyan-400 flex items-center justify-center text-white font-mono text-xs font-bold shrink-0">
-                RP
-              </span>
+              <BrandAvatar size="w-8 h-8" />
               <span className="truncate">
-                Rajesh<span className="gradient-text">.dev</span>
+                {brandPrefix}<span className="gradient-text">{brandSuffix}</span>
               </span>
             </a>
           </div>
@@ -475,10 +520,10 @@ export default function Navbar({
               type="button"
               onClick={onOpenGames}
               aria-label="Open RAJESH ARCADE"
-              className="focus-ring inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg border border-sky-400/50 bg-gradient-to-r from-sky-500/20 via-violet-500/20 to-cyan-400/20 text-[11px] font-mono font-semibold text-sky-600 dark:text-cyan-200"
+              className="focus-ring inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg border border-sky-400/50 bg-gradient-to-r from-sky-500/20 via-violet-500/20 to-cyan-400/20 text-[11px] font-mono font-semibold text-sky-700 dark:text-cyan-200"
             >
               <Gamepad2 size={14} className="text-sky-400 animate-pulse" />
-              <span>🎮 GAMES</span>
+              <span>GAMES</span>
             </button>
 
             <button
@@ -493,7 +538,7 @@ export default function Navbar({
         </div>
       </header>
 
-      {/* Mobile Left Side Drawer */}
+      {/* Mobile Left Side Drawer — Unified Pro UI */}
       {drawerOpen && (
         <div
           className="lg:hidden fixed inset-0 z-[95] flex"
@@ -506,34 +551,37 @@ export default function Navbar({
             className="fixed inset-0 bg-black/65 backdrop-blur-sm"
           />
 
-          <div className="relative z-10 w-72 max-w-[85vw] h-full border-r border-paper-200 dark:border-white/10 bg-white dark:bg-[#050814] flex flex-col justify-between shadow-2xl overflow-y-auto">
+          <div className="relative z-10 w-72 max-w-[85vw] h-full border-r border-paper-200 dark:border-white/10 bg-white dark:bg-[#060916] flex flex-col justify-between shadow-2xl overflow-y-auto">
             <div className="p-4 space-y-3 border-b border-paper-200 dark:border-white/10">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <a
                   href="#top"
                   onClick={() => setDrawerOpen(false)}
-                  className="flex items-center gap-2 font-display font-bold text-base text-ink-900 dark:text-paper-50"
+                  className="flex items-center gap-2.5 font-display font-bold text-ink-900 dark:text-paper-50 min-w-0"
                 >
-                  <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 via-violet-500 to-cyan-400 flex items-center justify-center text-white font-mono text-xs font-bold">
-                    RP
-                  </span>
-                  <span>
-                    Rajesh<span className="gradient-text">.dev</span>
-                  </span>
+                  <BrandAvatar size="w-9 h-9" />
+                  <div className="min-w-0 leading-tight">
+                    <div className="text-base truncate">
+                      {brandPrefix}<span className="gradient-text">{brandSuffix}</span>
+                    </div>
+                    <div className="font-mono text-[10px] font-normal text-ink-500 dark:text-slate-400 truncate">
+                      {roleShort}
+                    </div>
+                  </div>
                 </a>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   aria-label="Close navigation menu"
-                  className="focus-ring w-8 h-8 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center text-ink-500 dark:text-ink-300"
+                  className="focus-ring w-8 h-8 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center text-ink-500 dark:text-ink-300 shrink-0"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 font-mono text-[10.5px] text-emerald-500 dark:text-emerald-300">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-emerald-400/35 bg-emerald-500/10 font-mono text-[10.5px] text-emerald-700 dark:text-emerald-300">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Open to Opportunities</span>
+                <span>{availabilityLabel}</span>
               </div>
             </div>
 
@@ -546,57 +594,77 @@ export default function Navbar({
                     key={l.href}
                     href={l.href}
                     onClick={() => setDrawerOpen(false)}
-                    className={`flex items-center gap-3 px-3 h-10 rounded-xl transition-colors ${
+                    className={`flex items-center gap-2.5 px-2.5 h-10 rounded-xl transition-all ${
                       isActive
-                        ? 'bg-sky-500/15 border border-sky-400/35 text-sky-600 dark:text-sky-400 font-semibold'
-                        : 'text-ink-700 dark:text-ink-200 hover:bg-paper-100 dark:hover:bg-white/5 hover:text-sky-500 dark:hover:text-sky-400'
+                        ? 'bg-gradient-to-r from-sky-500/15 to-transparent border border-sky-400/35 text-ink-900 dark:text-white font-semibold'
+                        : 'text-ink-700 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-white/5'
                     }`}
                   >
-                    <Icon size={15} />
-                    <span>{l.label}</span>
+                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${isActive ? 'pro-gradient-bg text-white' : 'bg-paper-100 dark:bg-white/[0.06] text-ink-500 dark:text-slate-400'}`}>
+                      <Icon size={14} />
+                    </span>
+                    <span className="flex-1">{l.label}</span>
                   </a>
                 )
               })}
             </nav>
 
-            <div className="p-3.5 border-t border-paper-200 dark:border-white/10 space-y-2">
-              <button
-                type="button"
-                onClick={scrollToContact}
-                className="w-full flex items-center justify-center gap-2 h-10 rounded-xl bg-gradient-to-r from-emerald-500 via-sky-500 to-violet-500 text-white font-mono text-xs font-bold"
-              >
-                <Briefcase size={14} />
-                <span>HIRE RAJESH</span>
-              </button>
+            <div className="p-3.5 border-t border-paper-200 dark:border-white/10 space-y-2.5 bg-paper-50/60 dark:bg-white/[0.015]">
+              <div className="p-2.5 rounded-2xl border border-paper-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false)
+                    onOpenGames?.()
+                  }}
+                  className="w-full flex items-center justify-between px-3 h-9 rounded-xl border border-sky-400/45 bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono text-xs font-bold"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Gamepad2 size={15} />
+                    <span>ARCADE 51+</span>
+                  </span>
+                  <Sparkles size={12} className="text-amber-400" />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false)
-                  onOpenGames?.()
-                }}
-                className="w-full flex items-center justify-center gap-2 h-10 rounded-xl border border-sky-400/45 bg-sky-500/15 text-sky-400 font-mono text-xs font-semibold"
-              >
-                <Gamepad2 size={15} />
-                <span>🎮 PLAY GAMES</span>
-              </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => launchSidebarGame('chess')}
+                    className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 font-mono text-xs font-semibold"
+                  >
+                    <span>♟️</span>
+                    <span>Chess</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => launchSidebarGame('tekken-3')}
+                    className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-rose-500/20 text-amber-700 dark:text-amber-300 font-mono text-xs font-semibold"
+                  >
+                    <span>🥊</span>
+                    <span>Tekken 3</span>
+                  </button>
+                </div>
+              </div>
 
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => launchSidebarGame('chess')}
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-sky-400/40 bg-sky-500/10 text-sky-400 font-mono text-xs font-semibold"
+                  onClick={scrollToContact}
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-mono text-xs font-bold"
                 >
-                  <span>♟️</span>
-                  <span>Chess</span>
+                  <Briefcase size={13} />
+                  <span>Hire Me</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => launchSidebarGame('tekken-3')}
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-rose-500/20 text-amber-300 font-mono text-xs font-semibold"
+                  onClick={() => {
+                    setDrawerOpen(false)
+                    onOpenResume?.()
+                  }}
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl pro-gradient-bg text-white text-xs font-semibold"
                 >
-                  <span>🥊</span>
-                  <span>Tekken 3</span>
+                  <FileText size={13} />
+                  <span>Resume</span>
                 </button>
               </div>
 
@@ -605,27 +673,27 @@ export default function Navbar({
                   type="button"
                   onClick={() => {
                     setDrawerOpen(false)
-                    onOpenResume?.()
+                    onToggleEditMode?.()
                   }}
-                  className="flex items-center justify-center gap-1 h-9 rounded-xl pro-gradient-bg text-white text-[11px] font-semibold"
+                  className={`flex items-center justify-center gap-1 h-8 rounded-xl border font-mono text-[10.5px] ${
+                    editMode
+                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-400 font-semibold'
+                      : 'border-sky-400/40 text-sky-600 dark:text-sky-400'
+                  }`}
                 >
-                  <FileText size={12} />
-                  <span>Resume</span>
+                  <Pencil size={11} />
+                  <span>{editMode ? 'Done' : 'Edit UI'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setDrawerOpen(false)
-                    onToggleEditMode?.()
+                    onOpenUiModal?.()
                   }}
-                  className={`flex items-center justify-center gap-1 h-9 rounded-xl border font-mono text-[11px] ${
-                    editMode
-                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-400 font-semibold'
-                      : 'border-sky-400/40 text-sky-400'
-                  }`}
+                  className="flex items-center justify-center gap-1 h-8 rounded-xl border border-paper-200 dark:border-white/15 theme-accent-text font-mono text-[10.5px]"
                 >
-                  <Pencil size={12} />
-                  <span>{editMode ? 'Done' : 'Inline'}</span>
+                  <Palette size={11} />
+                  <span>Themes</span>
                 </button>
                 <button
                   type="button"
@@ -633,9 +701,9 @@ export default function Navbar({
                     setDrawerOpen(false)
                     onOpenEditData?.()
                   }}
-                  className="flex items-center justify-center gap-1 h-9 rounded-xl border border-violet-400/40 text-violet-400 font-mono text-[11px]"
+                  className="flex items-center justify-center gap-1 h-8 rounded-xl border border-violet-400/40 text-violet-600 dark:text-violet-400 font-mono text-[10.5px]"
                 >
-                  <SlidersHorizontal size={12} />
+                  <SlidersHorizontal size={11} />
                   <span>Studio</span>
                 </button>
               </div>
@@ -655,7 +723,7 @@ export default function Navbar({
                   }`}
                 >
                   <Sun size={13} className="text-amber-500" />
-                  <span>Light Mode</span>
+                  <span>Light</span>
                 </button>
                 <button
                   type="button"
@@ -667,7 +735,7 @@ export default function Navbar({
                   }`}
                 >
                   <Moon size={13} className="text-sky-400" />
-                  <span>Dark Mode</span>
+                  <span>Dark</span>
                 </button>
               </div>
             </div>
