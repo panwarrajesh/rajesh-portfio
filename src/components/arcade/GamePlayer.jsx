@@ -216,14 +216,14 @@ export default function GamePlayer({ game, isFav, onToggleFav, onBack, onRecordO
   return (
     <div
       ref={containerRef}
-      className={`flex-1 flex flex-col bg-[#04050B] text-white overflow-y-auto ${
+      className={`flex-1 flex flex-col min-h-0 bg-[#04050B] text-white overflow-y-auto overscroll-contain touch-pan-y ${
         isFullscreen ? 'fixed inset-0 z-[200]' : ''
       }`}
     >
       <ConfettiFX active={phase === 'over' && result?.won} />
 
       {/* Game HUD Top Bar */}
-      <div className="shrink-0 border-b border-white/10 bg-[#080B18]/90 backdrop-blur-md px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="shrink-0 border-b border-white/10 bg-[#080B18]/90 backdrop-blur-md px-3 sm:px-6 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -319,7 +319,7 @@ export default function GamePlayer({ game, isFav, onToggleFav, onBack, onRecordO
       </div>
 
       {/* Main Stage */}
-      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 relative">
+      <div className="flex-1 min-h-0 flex items-start sm:items-center justify-center p-2 sm:p-6 relative overflow-y-auto touch-pan-y">
         {phase === 'start' && (
           <div className="max-w-md w-full rounded-2xl border border-white/15 bg-[#0B1022]/90 backdrop-blur-xl p-6 text-center space-y-5 shadow-[0_0_50px_rgba(56,189,248,0.18)]">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-sky-500/25 to-violet-500/25 border border-sky-400/40 flex items-center justify-center text-3xl">

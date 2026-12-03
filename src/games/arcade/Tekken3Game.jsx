@@ -139,9 +139,10 @@ export default function Tekken3Game({
 }) {
   const [screen, setScreen] = useState('select') // 'select' | 'fight'
   const [vsMode, setVsMode] = useState('cpu') // 'cpu' | '2p'
-  const [p1Idx, setP1Idx] = useState(0)
-  const [p2Idx, setP2Idx] = useState(1)
+  const [p1Idx, setP1Idx] = useState(3) // King (or any fighter)
+  const [p2Idx, setP2Idx] = useState(0) // Jin Kazama
   const [stageIdx, setStageIdx] = useState(0)
+  const [showPs1Pad, setShowPs1Pad] = useState(true)
 
   const canvasRef = useRef(null)
   const keysRef = useRef({})
@@ -156,18 +157,20 @@ export default function Tekken3Game({
   const initFight = useCallback(() => {
     unlockArcadeAudio()
     endedRef.current = false
-    const f1 = TEKKEN_FIGHTERS[p1Idx] || TEKKEN_FIGHTERS[0]
-    const f2 = TEKKEN_FIGHTERS[p2Idx] || TEKKEN_FIGHTERS[1]
+    const f1 = TEKKEN_FIGHTERS[p1Idx] || TEKKEN_FIGHTERS[3]
+    const f2 = TEKKEN_FIGHTERS[p2Idx] || TEKKEN_FIGHTERS[0]
     gameStateRef.current = {
       p1: makeFighterState(f1, 260, 1),
       p2: makeFighterState(f2, W - 260, -1),
       stage: STAGES[stageIdx] || STAGES[0],
+      vsMode,
       round: 1,
       roundsToWin: 2,
-      timer: 99,
+      timer: 40,
       timerFrames: 0,
+      elapsedFrames: 0,
       banner: 'ROUND 1',
-      bannerSub: 'GET READY FOR THE NEXT BATTLE!',
+      bannerSub: 'READY?',
       bannerFrames: 95,
       hitStop: 0,
       shake: 0,
@@ -178,14 +181,14 @@ export default function Tekken3Game({
     }
     setScreen('fight')
     playSfx('score')
-  }, [p1Idx, p2Idx, stageIdx])
+  }, [p1Idx, p2Idx, stageIdx, vsMode])
 
   const triggerAction = useCallback((who, move) => {
     unlockArcadeAudio()
     actionQueueRef.current.push({ who, move })
   }, [])
 
-  // Keyboard bindings
+  // Keyboard bindings (Laptop: Q W A S + D Move/Guard & O P K L 4-Button Diamond)
   useEffect(() => {
     const onDown = (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && screen === 'fight') {
@@ -194,13 +197,15 @@ export default function Tekken3Game({
       keysRef.current[e.code] = true
 
       if (screen !== 'fight' || paused) return
-      // P1 attacks
-      if (e.code === 'KeyJ' || e.code === 'KeyF') triggerAction('p1', 'jab')
+      // P1 4-Button Tekken Diamond: O (Jab), P (Heavy), K (Kick), L (Special/Finisher) + J fallback
+      if (e.code === 'KeyO' || e.code === 'KeyJ' || e.code === 'KeyF') triggerAction('p1', 'jab')
+      else if (e.code === 'KeyP' || e.code === 'KeyI') triggerAction('p1', 'heavy')
       else if (e.code === 'KeyK' || e.code === 'KeyG') triggerAction('p1', 'kick')
       else if (e.code === 'KeyL' || e.code === 'Space' || e.code === 'KeyH') triggerAction('p1', 'special')
       // P2 attacks (in 2P mode)
       if (vsMode === '2p') {
         if (e.code === 'Numpad1' || e.code === 'Comma') triggerAction('p2', 'jab')
+        else if (e.code === 'Numpad4' || e.code === 'Semicolon') triggerAction('p2', 'heavy')
         else if (e.code === 'Numpad2' || e.code === 'Period') triggerAction('p2', 'kick')
         else if (e.code === 'Numpad3' || e.code === 'Slash' || e.code === 'Enter') triggerAction('p2', 'special')
       }
@@ -246,15 +251,19 @@ export default function Tekken3Game({
 
     const startMove = (f, move) => {
       if (f.state === 'hit' || f.state === 'ko') return
-      if (f.state === 'jab' || f.state === 'kick' || f.state === 'special') return
+      if (f.state === 'jab' || f.state === 'heavy' || f.state === 'kick' || f.state === 'special') return
       if (move === 'special' && f.rage < 40) {
         move = 'kick'
       }
       f.state = move
       f.hitRegistered = false
       if (move === 'jab') {
-        f.stateTimer = 18
-        f.vx = f.facing * 2.5
+        f.stateTimer = 17
+        f.vx = f.facing * 2.6
+        playSfx('punch')
+      } else if (move === 'heavy') {
+        f.stateTimer = 22
+        f.vx = f.facing * 4.4
         playSfx('punch')
       } else if (move === 'kick') {
         f.stateTimer = 24
@@ -331,12 +340,12 @@ export default function Tekken3Game({
       gs.p2.state = 'idle'
       gs.p2.stateTimer = 0
 
-      gs.timer = 99
+      gs.timer = 40
       gs.timerFrames = 0
       gs.projectiles = []
       gs.banner = gs.p1.wins === gs.roundsToWin - 1 && gs.p2.wins === gs.roundsToWin - 1 ? 'FINAL ROUND' : `ROUND ${gs.round}`
-      gs.bannerSub = 'FIGHT!'
-      gs.bannerFrames = 80
+      gs.bannerSub = 'READY?'
+      gs.bannerFrames = 85
     }
 
     const step = () => {
@@ -358,7 +367,8 @@ export default function Tekken3Game({
           if (gs.bannerFrames > 0) {
             gs.bannerFrames -= 1
           } else if (gs.p1.state !== 'ko' && gs.p2.state !== 'ko') {
-            // Round clock
+            // Round clock + elapsed arcade timer
+            gs.elapsedFrames = (gs.elapsedFrames || 0) + 1
             gs.timerFrames += 1
             if (gs.timerFrames >= 60) {
               gs.timerFrames = 0
@@ -371,12 +381,12 @@ export default function Tekken3Game({
           const t2 = touchRef.current.p2
           const freezeInputs = gs.bannerFrames > 42 || gs.p1.state === 'ko' || gs.p2.state === 'ko'
 
-          // P1 movement
+          // P1 movement (Q/S Block · W Jump · A/D Move · + Arrow keys in 1P)
           if (!freezeInputs && (gs.p1.state === 'idle' || gs.p1.state === 'walk' || gs.p1.state === 'block' || gs.p1.state === 'jump')) {
             const left = k.KeyA || t1.left || (vsMode === 'cpu' && k.ArrowLeft)
             const right = k.KeyD || t1.right || (vsMode === 'cpu' && k.ArrowRight)
             const jump = k.KeyW || t1.up || (vsMode === 'cpu' && k.ArrowUp)
-            const block = k.KeyS || t1.down || (vsMode === 'cpu' && k.ArrowDown)
+            const block = k.KeyS || k.KeyQ || t1.down || (vsMode === 'cpu' && k.ArrowDown)
 
             if (block && gs.p1.y >= GROUND_Y - 1) {
               gs.p1.state = 'block'
@@ -441,14 +451,15 @@ export default function Tekken3Game({
                 gs.p2.vx *= 0.7
                 gs.p2.state = 'idle'
                 if (
-                  (gs.p1.state === 'jab' || gs.p1.state === 'kick' || gs.p1.state === 'special') &&
+                  (gs.p1.state === 'jab' || gs.p1.state === 'heavy' || gs.p1.state === 'kick' || gs.p1.state === 'special') &&
                   Math.random() < (difficulty === 'hard' ? 0.55 : 0.25)
                 ) {
                   gs.p2.state = 'block'
                 } else if (gs.aiCooldown === 0 && Math.random() < agg * 3) {
                   const roll = Math.random()
-                  if (gs.p2.rage >= 55 && roll < 0.25) startMove(gs.p2, 'special')
-                  else if (roll < 0.6) startMove(gs.p2, 'kick')
+                  if (gs.p2.rage >= 55 && roll < 0.24) startMove(gs.p2, 'special')
+                  else if (roll < 0.45) startMove(gs.p2, 'kick')
+                  else if (roll < 0.72) startMove(gs.p2, 'heavy')
                   else startMove(gs.p2, 'jab')
                   gs.aiCooldown = difficulty === 'hard' ? 16 : difficulty === 'easy' ? 42 : 26
                 }
@@ -467,20 +478,21 @@ export default function Tekken3Game({
               if (f.comboTimer === 0) f.combo = 0
             }
 
-            if (f.state !== 'jab' && f.state !== 'kick' && f.state !== 'special' && f.state !== 'hit' && f.state !== 'ko') {
+            if (f.state !== 'jab' && f.state !== 'heavy' && f.state !== 'kick' && f.state !== 'special' && f.state !== 'hit' && f.state !== 'ko') {
               f.facing = foe.x >= f.x ? 1 : -1
             }
 
             if (f.stateTimer > 0) {
               f.stateTimer -= 1
               // Active melee hit window
-              if (!f.hitRegistered && (f.state === 'jab' || f.state === 'kick' || f.state === 'special')) {
-                const reach = f.state === 'kick' ? 116 : f.state === 'special' ? 132 : 96
+              if (!f.hitRegistered && (f.state === 'jab' || f.state === 'heavy' || f.state === 'kick' || f.state === 'special')) {
+                const reach = f.state === 'kick' ? 116 : f.state === 'special' ? 132 : f.state === 'heavy' ? 106 : 96
                 const dx = (foe.x - f.x) * f.facing
                 const dy = Math.abs(foe.y - f.y)
                 if (dx >= -15 && dx <= reach && dy < 72 && f.stateTimer <= (f.state === 'jab' ? 13 : 18)) {
                   f.hitRegistered = true
-                  if (f.state === 'jab') applyHit(f, foe, 8, 5.5, 0, false)
+                  if (f.state === 'jab') applyHit(f, foe, 9, 5.5, 0, false)
+                  else if (f.state === 'heavy') applyHit(f, foe, 15, 8.5, -4.5, false)
                   else if (f.state === 'kick') applyHit(f, foe, 14, 9.5, -5.5, false)
                   else applyHit(f, foe, 24, 13, -9, true)
                 }
@@ -622,22 +634,37 @@ export default function Tekken3Game({
       // Draw Classic Tekken 3 Arcade HUD Bars
       drawArcadeHud(ctx, gs)
 
-      // Center Big Announcement Banner
+      // Center PS1 Tekken 3 Announcement Banner (ROUND 1 / READY? / FIGHT! / K.O.!)
       if (gs.bannerFrames > 0 && gs.banner) {
+        const subText =
+          gs.bannerSub === 'READY?' && gs.bannerFrames < 32 ? 'FIGHT!' : gs.bannerSub
         ctx.save()
         ctx.textAlign = 'center'
-        ctx.fillStyle = 'rgba(0,0,0,0.52)'
-        ctx.fillRect(0, 175, W, 92)
-        ctx.font = '900 46px "Space Grotesk", sans-serif'
-        ctx.fillStyle = '#FACC15'
-        ctx.shadowColor = '#EF4444'
-        ctx.shadowBlur = 18
-        ctx.fillText(gs.banner, W / 2, 224)
-        if (gs.bannerSub) {
-          ctx.font = '700 15px "JetBrains Mono", monospace'
-          ctx.shadowBlur = 0
-          ctx.fillStyle = '#F8FAFC'
-          ctx.fillText(gs.bannerSub, W / 2, 250)
+
+        // Metallic silver/white top banner title
+        ctx.font = 'italic 900 44px "Space Grotesk", sans-serif'
+        ctx.lineWidth = 6
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)'
+        ctx.strokeText(gs.banner, W / 2, 165)
+        const titleGrad = ctx.createLinearGradient(0, 125, 0, 170)
+        titleGrad.addColorStop(0, '#FFFFFF')
+        titleGrad.addColorStop(0.55, '#E2E8F0')
+        titleGrad.addColorStop(1, '#94A3B8')
+        ctx.fillStyle = titleGrad
+        ctx.fillText(gs.banner, W / 2, 165)
+
+        // Fiery Red-Orange Subtitle (READY? -> FIGHT!)
+        if (subText) {
+          ctx.font = 'italic 900 40px "Space Grotesk", sans-serif'
+          ctx.lineWidth = 6
+          ctx.strokeStyle = 'rgba(0,0,0,0.9)'
+          ctx.strokeText(subText, W / 2, 238)
+          const subGrad = ctx.createLinearGradient(0, 200, 0, 245)
+          subGrad.addColorStop(0, '#FDBA74')
+          subGrad.addColorStop(0.45, '#F97316')
+          subGrad.addColorStop(1, '#DC2626')
+          ctx.fillStyle = subGrad
+          ctx.fillText(subText, W / 2, 238)
         }
         ctx.restore()
       }
@@ -833,22 +860,29 @@ export default function Tekken3Game({
 
   /* ---------------- ACTIVE FIGHT ARENA ---------------- */
   return (
-    <div className={`w-full flex flex-col items-center justify-between gap-2.5 ${isFullscreen ? 'h-full' : 'max-w-5xl mx-auto'}`}>
-      {/* Arena Canvas Container */}
-      <div className={`relative w-full overflow-hidden rounded-2xl border border-amber-400/35 bg-black shadow-2xl ${isFullscreen ? 'flex-1 flex items-center justify-center' : ''}`}>
+    <div className={`w-full flex flex-col items-center justify-between gap-2 touch-pan-y ${isFullscreen ? 'h-full' : 'max-w-5xl mx-auto'}`}>
+      {/* Arena Canvas Container + Authentic Translucent PS1 Overlay Pad */}
+      <div className={`relative w-full overflow-hidden rounded-xl sm:rounded-2xl border border-amber-400/35 bg-black shadow-2xl ${isFullscreen ? 'flex-1 flex items-center justify-center' : ''}`}>
         <canvas
           ref={canvasRef}
           width={W}
           height={H}
-          className={`w-full h-auto block select-none ${isFullscreen ? 'max-h-[calc(100vh-170px)] object-contain mx-auto' : ''}`}
+          className={`w-full h-auto block select-none ${isFullscreen ? 'max-h-[calc(100vh-125px)] object-contain mx-auto' : ''}`}
         />
 
-        {/* Top-right Arena quick controls */}
-        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+        {/* Top Bar Quick Controls (Center-Right above fighters, out of L1/R1 path) */}
+        <div className="absolute top-1.5 right-10 sm:right-14 flex items-center gap-1 z-20">
+          <button
+            type="button"
+            onClick={() => setShowPs1Pad((v) => !v)}
+            className="px-2 h-6 rounded bg-black/75 border border-white/25 font-mono text-[9.5px] text-amber-300 hover:border-amber-400"
+          >
+            {showPs1Pad ? 'Pad ON' : 'Pad OFF'}
+          </button>
           <button
             type="button"
             onClick={() => setScreen('select')}
-            className="px-2.5 h-7 rounded-lg bg-black/70 border border-white/20 font-mono text-[10px] text-slate-200 hover:border-amber-400"
+            className="px-2 h-6 rounded bg-black/75 border border-white/25 font-mono text-[9.5px] text-slate-200 hover:border-amber-400"
           >
             Fighters
           </button>
@@ -857,77 +891,180 @@ export default function Tekken3Game({
               type="button"
               onClick={onToggleFullscreen}
               title="Toggle Full Screen"
-              className="px-2.5 h-7 rounded-lg bg-black/70 border border-sky-400/40 font-mono text-[10px] text-sky-300 inline-flex items-center gap-1"
+              className="px-2 h-6 rounded bg-black/75 border border-sky-400/45 font-mono text-[9.5px] text-sky-300 inline-flex items-center gap-1"
             >
-              {isFullscreen ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
-              <span>{isFullscreen ? 'Exit Full' : 'Full Screen'}</span>
+              {isFullscreen ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
+              <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
             </button>
           )}
         </div>
+
+        {/* Translucent PS1 Emulator Overlay Controls (matches PS1 mobile layout!) */}
+        {showPs1Pad && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-1.5 sm:p-3 z-10">
+            {/* Top Shoulder L1 & R1 */}
+            <div className="flex items-start justify-between">
+              <button
+                type="button"
+                onPointerDown={() => setPad('p1', 'down', true)}
+                onPointerUp={() => setPad('p1', 'down', false)}
+                onPointerLeave={() => setPad('p1', 'down', false)}
+                onPointerCancel={() => setPad('p1', 'down', false)}
+                aria-label="L1 Guard"
+                className="pointer-events-auto touch-none px-2 sm:px-3 h-6 sm:h-7 rounded border border-white/30 bg-white/[0.06] active:bg-sky-400/35 font-mono text-[10px] sm:text-xs font-bold text-white/65"
+              >
+                L1
+              </button>
+              <button
+                type="button"
+                onPointerDown={() => triggerAction('p1', 'special')}
+                aria-label="R1 Rage Special"
+                className="pointer-events-auto touch-none px-2 sm:px-3 h-6 sm:h-7 rounded border border-white/30 bg-white/[0.06] active:bg-rose-500/45 font-mono text-[10px] sm:text-xs font-bold text-white/65"
+              >
+                R1
+              </button>
+            </div>
+
+            {/* Bottom-Left Cross D-Pad & Bottom-Right △ ○ □ ✕ Diamond */}
+            <div className="flex items-end justify-between gap-2">
+              {/* PS1 D-Pad (bottom-left) */}
+              <div className="pointer-events-auto touch-none relative w-[104px] h-[104px] sm:w-[132px] sm:h-[132px] select-none">
+                <button
+                  type="button"
+                  onPointerDown={() => setPad('p1', 'up', true)}
+                  onPointerUp={() => setPad('p1', 'up', false)}
+                  onPointerLeave={() => setPad('p1', 'up', false)}
+                  onPointerCancel={() => setPad('p1', 'up', false)}
+                  aria-label="Jump (W)"
+                  className="absolute left-1/2 -translate-x-1/2 top-0 w-9 h-9 sm:w-11 sm:h-11 rounded-md border border-white/40 bg-white/[0.08] active:bg-sky-400/45 flex items-center justify-center text-white/80 text-xs sm:text-sm"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => setPad('p1', 'down', true)}
+                  onPointerUp={() => setPad('p1', 'down', false)}
+                  onPointerLeave={() => setPad('p1', 'down', false)}
+                  onPointerCancel={() => setPad('p1', 'down', false)}
+                  aria-label="Block / Crouch (S)"
+                  className="absolute left-1/2 -translate-x-1/2 bottom-0 w-9 h-9 sm:w-11 sm:h-11 rounded-md border border-white/40 bg-white/[0.08] active:bg-cyan-400/45 flex items-center justify-center text-white/80 text-xs sm:text-sm"
+                >
+                  ▼
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => setPad('p1', 'left', true)}
+                  onPointerUp={() => setPad('p1', 'left', false)}
+                  onPointerLeave={() => setPad('p1', 'left', false)}
+                  onPointerCancel={() => setPad('p1', 'left', false)}
+                  aria-label="Move Left (A)"
+                  className="absolute top-1/2 -translate-y-1/2 left-0 w-9 h-9 sm:w-11 sm:h-11 rounded-md border border-white/40 bg-white/[0.08] active:bg-sky-400/45 flex items-center justify-center text-white/80 text-xs sm:text-sm"
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => setPad('p1', 'right', true)}
+                  onPointerUp={() => setPad('p1', 'right', false)}
+                  onPointerLeave={() => setPad('p1', 'right', false)}
+                  onPointerCancel={() => setPad('p1', 'right', false)}
+                  aria-label="Move Right (D)"
+                  className="absolute top-1/2 -translate-y-1/2 right-0 w-9 h-9 sm:w-11 sm:h-11 rounded-md border border-white/40 bg-white/[0.08] active:bg-sky-400/45 flex items-center justify-center text-white/80 text-xs sm:text-sm"
+                >
+                  ▶
+                </button>
+              </div>
+
+              {/* PS1 △ ○ □ ✕ Diamond (bottom-right) */}
+              <div className="pointer-events-auto touch-none relative w-[108px] h-[108px] sm:w-[136px] sm:h-[136px] select-none">
+                {/* △ Heavy Punch (P) */}
+                <button
+                  type="button"
+                  onPointerDown={() => triggerAction('p1', 'heavy')}
+                  aria-label="Triangle Heavy Strike (P)"
+                  className="absolute left-1/2 -translate-x-1/2 top-0 w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-emerald-300/50 bg-white/[0.08] active:bg-emerald-400/45 flex items-center justify-center text-emerald-200/90 text-xs sm:text-sm font-bold"
+                >
+                  △
+                </button>
+                {/* □ Quick Punch / Jab (O) */}
+                <button
+                  type="button"
+                  onPointerDown={() => triggerAction('p1', 'jab')}
+                  aria-label="Square Jab (O)"
+                  className="absolute top-1/2 -translate-y-1/2 left-0 w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-pink-300/50 bg-white/[0.08] active:bg-pink-400/45 flex items-center justify-center text-pink-200/90 text-xs sm:text-sm font-bold"
+                >
+                  □
+                </button>
+                {/* ○ Special / Finisher (L) */}
+                <button
+                  type="button"
+                  onPointerDown={() => triggerAction('p1', 'special')}
+                  aria-label="Circle Special Finisher (L)"
+                  className="absolute top-1/2 -translate-y-1/2 right-0 w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-rose-300/60 bg-white/[0.08] active:bg-rose-500/50 flex items-center justify-center text-rose-200/90 text-xs sm:text-sm font-bold"
+                >
+                  ○
+                </button>
+                {/* ✕ Kick (K) */}
+                <button
+                  type="button"
+                  onPointerDown={() => triggerAction('p1', 'kick')}
+                  aria-label="Cross Kick (K)"
+                  className="absolute left-1/2 -translate-x-1/2 bottom-0 w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-sky-300/50 bg-white/[0.08] active:bg-sky-400/45 flex items-center justify-center text-sky-200/90 text-xs sm:text-sm font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Responsive Mobile & Desktop Arcade Pad */}
-      <div className="w-full rounded-2xl border border-white/10 bg-[#0B1022]/95 px-2.5 sm:px-4 py-2.5 flex items-center justify-between gap-2 sm:gap-4 select-none touch-none shadow-xl">
-        {/* Left Ergonomic D-Pad */}
-        <div className="flex items-center gap-1 sm:gap-1.5">
-          {[
-            { label: '◀', sub: 'BACK', dir: 'left' },
-            { label: '▲', sub: 'JUMP', dir: 'up' },
-            { label: '▼', sub: 'BLK', dir: 'down' },
-            { label: '▶', sub: 'FWD', dir: 'right' },
-          ].map((btn) => (
-            <button
-              key={btn.dir}
-              type="button"
-              onPointerDown={() => setPad('p1', btn.dir, true)}
-              onPointerUp={() => setPad('p1', btn.dir, false)}
-              onPointerLeave={() => setPad('p1', btn.dir, false)}
-              onPointerCancel={() => setPad('p1', btn.dir, false)}
-              className={`w-11 h-11 sm:w-12 sm:h-11 rounded-2xl border flex flex-col items-center justify-center leading-none transition-transform active:scale-90 ${
-                btn.dir === 'down'
-                  ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
-                  : 'border-white/20 bg-white/10 active:bg-sky-500/45 text-white'
-              }`}
-            >
-              <span className="text-sm font-bold">{btn.label}</span>
-              <span className="font-mono text-[8px] opacity-75 mt-0.5">{btn.sub}</span>
-            </button>
-          ))}
+      {/* Scroll-Friendly Laptop (QWAS + OPKL) & Mobile Action Legend */}
+      <div className="w-full rounded-xl border border-white/10 bg-[#0B1022]/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 touch-pan-y select-none">
+        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] sm:text-[11px] text-slate-300">
+          <span className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-sky-300 font-bold">
+            LAPTOP:
+          </span>
+          <span>
+            <strong className="text-white">Q W A S D</strong> Move/Block
+          </span>
+          <span className="text-slate-500">·</span>
+          <span>
+            <strong className="text-pink-300">O</strong> □ Jab · <strong className="text-emerald-300">P</strong> △ Heavy · <strong className="text-sky-300">K</strong> ✕ Kick · <strong className="text-rose-300">L</strong> ○ Rage
+          </span>
+          {vsMode === '2p' && (
+            <span className="text-amber-300 ml-1">| P2: Arrows · 1/4/2/3</span>
+          )}
         </div>
 
-        {/* Center Keyboard Hint (Large Desktops only) */}
-        <div className="hidden xl:block font-mono text-[10px] text-slate-400 text-center">
-          P1: WASD Move/Block · J Punch · K Kick · L Special {vsMode === '2p' ? '| P2: Arrows · 1/2/3' : ''}
-        </div>
-
-        {/* Right Arcade Action Buttons (Iconic Phone Fight Buttons) */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onPointerDown={() => triggerAction('p1', 'jab')}
-            aria-label="Punch"
-            className="w-12 h-12 sm:w-auto sm:px-3.5 sm:h-11 rounded-full sm:rounded-xl bg-sky-500/25 border-2 border-sky-400/70 active:scale-90 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 font-mono text-[9px] sm:text-xs font-bold text-sky-100 shadow-lg"
+            className="px-2.5 h-8 rounded-lg border border-pink-400/40 bg-pink-500/15 text-pink-200 font-mono text-[10px] font-bold"
           >
-            <span className="text-sm sm:text-base leading-none">👊</span>
-            <span>JAB</span>
+            O □ Jab
+          </button>
+          <button
+            type="button"
+            onPointerDown={() => triggerAction('p1', 'heavy')}
+            className="px-2.5 h-8 rounded-lg border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 font-mono text-[10px] font-bold"
+          >
+            P △ Hit
           </button>
           <button
             type="button"
             onPointerDown={() => triggerAction('p1', 'kick')}
-            aria-label="Kick"
-            className="w-12 h-12 sm:w-auto sm:px-3.5 sm:h-11 rounded-full sm:rounded-xl bg-amber-500/25 border-2 border-amber-400/70 active:scale-90 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 font-mono text-[9px] sm:text-xs font-bold text-amber-100 shadow-lg"
+            className="px-2.5 h-8 rounded-lg border border-sky-400/40 bg-sky-500/15 text-sky-200 font-mono text-[10px] font-bold"
           >
-            <span className="text-sm sm:text-base leading-none">🦶</span>
-            <span>KICK</span>
+            K ✕ Kick
           </button>
           <button
             type="button"
             onPointerDown={() => triggerAction('p1', 'special')}
-            aria-label="Special Rage Attack"
-            className="w-12 h-12 sm:w-auto sm:px-3.5 sm:h-11 rounded-full sm:rounded-xl bg-gradient-to-br from-rose-500 via-orange-500 to-amber-500 border-2 border-amber-200/60 active:scale-90 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 font-mono text-[9px] sm:text-xs font-bold text-white shadow-[0_0_18px_rgba(244,63,94,0.55)]"
+            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-gradient-to-r from-rose-500 to-amber-500 text-white font-mono text-[10px] font-bold"
           >
-            <Flame size={14} className="shrink-0" />
-            <span>RAGE</span>
+            <Flame size={12} /> L ○ Rage
           </button>
         </div>
       </div>
@@ -950,59 +1087,66 @@ function drawStageBackground(ctx, st) {
   ctx.fillRect(0, 0, W, GROUND_Y)
 
   if (st.id === 'dojo') {
-    // Sunset Sun behind mountains
-    const sun = ctx.createRadialGradient(W / 2, 185, 16, W / 2, 185, 130)
-    sun.addColorStop(0, 'rgba(251, 146, 60, 0.9)')
-    sun.addColorStop(0.5, 'rgba(239, 68, 68, 0.35)')
-    sun.addColorStop(1, 'rgba(239, 68, 68, 0)')
-    ctx.fillStyle = sun
-    ctx.beginPath()
-    ctx.arc(W / 2, 185, 130, 0, Math.PI * 2)
-    ctx.fill()
+    // Classic Tekken 3 Wooden Dojo Shoji Panels + Gold Tiger Mural (PS1 Style)
+    const wallGrad = ctx.createLinearGradient(0, 72, 0, GROUND_Y)
+    wallGrad.addColorStop(0, '#5B3A18')
+    wallGrad.addColorStop(0.5, '#8A5E26')
+    wallGrad.addColorStop(1, '#3B250E')
+    ctx.fillStyle = wallGrad
+    ctx.fillRect(0, 72, W, GROUND_Y - 72)
 
-    // Misty mountain silhouette
-    ctx.fillStyle = 'rgba(15, 12, 24, 0.55)'
-    ctx.beginPath()
-    ctx.moveTo(0, GROUND_Y)
-    ctx.lineTo(150, 260)
-    ctx.lineTo(310, 325)
-    ctx.lineTo(480, 230)
-    ctx.lineTo(660, 320)
-    ctx.lineTo(840, 250)
-    ctx.lineTo(W, 305)
-    ctx.lineTo(W, GROUND_Y)
-    ctx.closePath()
-    ctx.fill()
+    // Gold Parchment Fusuma Screens
+    ;[
+      [25, 190],
+      [230, 235],
+      [490, 235],
+      [740, 195],
+    ].forEach(([px, pw], idx) => {
+      const pGrad = ctx.createLinearGradient(px, 88, px, GROUND_Y - 10)
+      pGrad.addColorStop(0, '#9A6F2A')
+      pGrad.addColorStop(0.55, '#C89B45')
+      pGrad.addColorStop(1, '#6E4C1B')
+      ctx.fillStyle = pGrad
+      ctx.fillRect(px, 88, pw, GROUND_Y - 98)
 
-    // Classic Wooden Torii Gate centered in back
-    ctx.fillStyle = '#7C2D12'
-    ctx.fillRect(W / 2 - 125, 165, 18, GROUND_Y - 165)
-    ctx.fillRect(W / 2 + 107, 165, 18, GROUND_Y - 165)
-    ctx.fillStyle = '#B91C1C'
-    ctx.fillRect(W / 2 - 165, 148, 330, 22)
-    ctx.fillRect(W / 2 - 140, 195, 280, 14)
-    ctx.fillStyle = '#F59E0B'
-    ctx.fillRect(W / 2 - 10, 170, 20, 25)
-
-    // Swaying Glowing Dojo Lanterns
-    ;[150, 300, 660, 810].forEach((lx, i) => {
-      const sway = Math.sin(t + i) * 3
-      ctx.strokeStyle = 'rgba(245,158,11,0.4)'
-      ctx.lineWidth = 2
+      // Stylized Tiger / Bamboo Brushwork Silhouette inside screen
+      ctx.save()
+      ctx.fillStyle = idx % 2 === 0 ? 'rgba(104, 42, 12, 0.55)' : 'rgba(22, 34, 18, 0.45)'
       ctx.beginPath()
-      ctx.moveTo(lx, 0)
-      ctx.lineTo(lx + sway, 126)
-      ctx.stroke()
-
-      ctx.fillStyle = '#FBBF24'
-      ctx.beginPath()
-      ctx.ellipse(lx + sway, 144, 15, 22, 0, 0, Math.PI * 2)
+      ctx.ellipse(px + pw * 0.52, GROUND_Y - 82, pw * 0.34, 34, -0.1, 0, Math.PI * 2)
       ctx.fill()
-      ctx.fillStyle = 'rgba(251,191,36,0.22)'
       ctx.beginPath()
-      ctx.arc(lx + sway, 144, 34, 0, Math.PI * 2)
+      ctx.arc(px + pw * 0.28, GROUND_Y - 110, 20, 0, Math.PI * 2)
       ctx.fill()
+      // Subtle Tiger Stripes / Pine Branches
+      ctx.strokeStyle = 'rgba(28, 16, 6, 0.45)'
+      ctx.lineWidth = 4
+      for (let s = 0; s < 5; s++) {
+        ctx.beginPath()
+        ctx.moveTo(px + pw * 0.26 + s * 22, GROUND_Y - 105)
+        ctx.lineTo(px + pw * 0.22 + s * 22, GROUND_Y - 58)
+        ctx.stroke()
+      }
+      ctx.restore()
     })
+
+    // Heavy Dark Timber Dojo Columns & Top Crossbeam
+    ctx.fillStyle = '#1C140D'
+    ctx.fillRect(0, 0, W, 84)
+    ctx.fillRect(0, 74, W, 16)
+    ;[0, 215, 468, 725, W - 22].forEach((bx) => {
+      ctx.fillStyle = '#24190F'
+      ctx.fillRect(bx, 74, 22, GROUND_Y - 74)
+      ctx.fillStyle = 'rgba(255,215,150,0.08)'
+      ctx.fillRect(bx + 2, 74, 4, GROUND_Y - 74)
+    })
+
+    // Subtle Warm Lantern Glow Accent
+    const lantern = ctx.createRadialGradient(W / 2, 190, 20, W / 2, 190, 280)
+    lantern.addColorStop(0, 'rgba(253, 186, 116, 0.16)')
+    lantern.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = lantern
+    ctx.fillRect(0, 70, W, GROUND_Y - 70)
   } else if (st.id === 'kyoto') {
     // Full Glowing Moon
     const moon = ctx.createRadialGradient(720, 118, 18, 720, 118, 120)
@@ -1129,115 +1273,149 @@ function drawStageBackground(ctx, st) {
 }
 
 function drawArcadeHud(ctx, gs) {
-  const { p1, p2, timer, round } = gs
-  const barW = 328
-  const barH = 22
-  const topY = 24
+  const { p1, p2, timer, round, elapsedFrames = 0, vsMode = 'cpu' } = gs
+  const barW = 345
+  const barH = 20
+  const topY = 34
 
-  // Fighter Icon Badges + Names
-  ctx.font = '800 13px "Space Grotesk", sans-serif'
-  ctx.fillStyle = '#F8FAFC'
+  // Classic Gold Top Arcade Header: STAGE + Clock (left) & PUSH P2 START (right)
+  const totalCs = Math.floor((elapsedFrames / 60) * 100)
+  const mins = String(Math.floor(totalCs / 6000)).padStart(2, '0')
+  const secs = String(Math.floor((totalCs % 6000) / 100)).padStart(2, '0')
+  const cs = String(totalCs % 100).padStart(2, '0')
+
+  ctx.save()
+  ctx.font = '800 13px "JetBrains Mono", monospace'
+  ctx.fillStyle = '#FACC15'
+  ctx.shadowColor = 'rgba(0,0,0,0.9)'
+  ctx.shadowBlur = 4
   ctx.textAlign = 'left'
-  ctx.fillText(`${p1.def.icon || '🥊'} ${p1.def.name}`, 40, topY - 7)
+  ctx.fillText(`STAGE ${round}   ${mins}'${secs}"${cs}`, 40, 24)
   ctx.textAlign = 'right'
-  ctx.fillText(`${p2.def.name} ${p2.def.icon || '🤖'}`, W - 40, topY - 7)
+  if (vsMode === '2p' || Math.floor(Date.now() / 550) % 2 === 0) {
+    ctx.fillText(vsMode === '2p' ? '2P LOCAL BATTLE' : 'PUSH P2 START', W - 40, 24)
+  }
+  ctx.restore()
 
-  // P1 Health Bar (fills from center inward)
-  ctx.fillStyle = 'rgba(0,0,0,0.65)'
+  // P1 Aqua/Cyan Metallic Health Bar (fills inward to center)
+  ctx.fillStyle = 'rgba(0,0,0,0.75)'
   ctx.fillRect(40, topY, barW, barH)
-  ctx.fillStyle = '#EF4444'
+  ctx.fillStyle = '#DC2626'
   const p1TrailW = (Math.max(0, p1.trailHp) / 100) * (barW - 4)
   ctx.fillRect(42 + (barW - 4 - p1TrailW), topY + 2, p1TrailW, barH - 4)
   const p1HpW = (Math.max(0, p1.hp) / 100) * (barW - 4)
-  const p1Grad = ctx.createLinearGradient(40, 0, 40 + barW, 0)
-  p1Grad.addColorStop(0, '#F59E0B')
-  p1Grad.addColorStop(1, '#FACC15')
+  const p1Grad = ctx.createLinearGradient(0, topY, 0, topY + barH)
+  p1Grad.addColorStop(0, '#A5F3FC')
+  p1Grad.addColorStop(0.45, '#22D3EE')
+  p1Grad.addColorStop(1, '#0E7490')
   ctx.fillStyle = p1Grad
   ctx.fillRect(42 + (barW - 4 - p1HpW), topY + 2, p1HpW, barH - 4)
-  ctx.strokeStyle = '#FFFFFF'
+  ctx.strokeStyle = '#E2E8F0'
   ctx.lineWidth = 2
   ctx.strokeRect(40, topY, barW, barH)
 
-  // P2 Health Bar
+  // P2 Aqua/Cyan Metallic Health Bar
   const p2X = W - 40 - barW
-  ctx.fillStyle = 'rgba(0,0,0,0.65)'
+  ctx.fillStyle = 'rgba(0,0,0,0.75)'
   ctx.fillRect(p2X, topY, barW, barH)
-  ctx.fillStyle = '#EF4444'
+  ctx.fillStyle = '#DC2626'
   const p2TrailW = (Math.max(0, p2.trailHp) / 100) * (barW - 4)
   ctx.fillRect(p2X + 2, topY + 2, p2TrailW, barH - 4)
   const p2HpW = (Math.max(0, p2.hp) / 100) * (barW - 4)
-  const p2Grad = ctx.createLinearGradient(p2X, 0, p2X + barW, 0)
-  p2Grad.addColorStop(0, '#FACC15')
-  p2Grad.addColorStop(1, '#F59E0B')
+  const p2Grad = ctx.createLinearGradient(0, topY, 0, topY + barH)
+  p2Grad.addColorStop(0, '#A5F3FC')
+  p2Grad.addColorStop(0.45, '#22D3EE')
+  p2Grad.addColorStop(1, '#0E7490')
   ctx.fillStyle = p2Grad
   ctx.fillRect(p2X + 2, topY + 2, p2HpW, barH - 4)
-  ctx.strokeStyle = '#FFFFFF'
+  ctx.strokeStyle = '#E2E8F0'
   ctx.lineWidth = 2
   ctx.strokeRect(p2X, topY, barW, barH)
 
-  // Center Timer Badge
-  ctx.fillStyle = '#0B1024'
-  ctx.fillRect(W / 2 - 34, 12, 68, 42)
-  ctx.strokeStyle = '#FACC15'
-  ctx.lineWidth = 2
-  ctx.strokeRect(W / 2 - 34, 12, 68, 42)
+  // P1 & P2 Classic Name Pills Under Health Bars
+  ctx.fillStyle = 'rgba(8,14,28,0.88)'
+  ctx.fillRect(40, topY + barH + 3, 128, 16)
+  ctx.strokeStyle = '#38BDF8'
+  ctx.lineWidth = 1
+  ctx.strokeRect(40, topY + barH + 3, 128, 16)
+  ctx.font = '800 11px "Space Grotesk", sans-serif'
+  ctx.fillStyle = '#F8FAFC'
+  ctx.textAlign = 'left'
+  ctx.fillText(`${p1.def.icon || '🥊'} ${p1.def.name.split(' ')[0]}`, 46, topY + barH + 15)
+
+  ctx.fillStyle = 'rgba(8,14,28,0.88)'
+  ctx.fillRect(W - 40 - 128, topY + barH + 3, 128, 16)
+  ctx.strokeStyle = '#FB7185'
+  ctx.strokeRect(W - 40 - 128, topY + barH + 3, 128, 16)
+  ctx.textAlign = 'right'
+  ctx.fillStyle = '#F8FAFC'
+  ctx.fillText(`${p2.def.name.split(' ')[0]} ${p2.def.icon || '🤖'}`, W - 46, topY + barH + 15)
+
+  // Center Classic Big White Tekken Timer
+  ctx.save()
   ctx.textAlign = 'center'
-  ctx.font = '900 24px "JetBrains Mono", monospace'
-  ctx.fillStyle = timer <= 15 ? '#F43F5E' : '#FACC15'
-  ctx.fillText(String(timer).padStart(2, '0'), W / 2, 42)
-  ctx.font = '700 9px "JetBrains Mono", monospace'
-  ctx.fillStyle = '#94A3B8'
-  ctx.fillText(`RND ${round}`, W / 2, 64)
+  ctx.font = 'italic 900 36px "Space Grotesk", sans-serif'
+  ctx.lineWidth = 5
+  ctx.strokeStyle = '#000000'
+  const timerText = String(timer).padStart(2, '0')
+  ctx.strokeText(timerText, W / 2, 47)
+  ctx.fillStyle = timer <= 10 ? '#F43F5E' : '#FFFFFF'
+  ctx.fillText(timerText, W / 2, 47)
+  ctx.restore()
 
-  // Rage / Power Bars below Health
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'
-  ctx.fillRect(40, topY + 28, 170, 7)
-  ctx.fillStyle = p1.rage >= 40 ? '#38BDF8' : '#475569'
-  ctx.fillRect(41, topY + 29, (p1.rage / 100) * 168, 5)
-
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'
-  ctx.fillRect(W - 40 - 170, topY + 28, 170, 7)
-  ctx.fillStyle = p2.rage >= 40 ? '#FB7185' : '#475569'
-  ctx.fillRect(W - 40 - 170 + (170 - (p2.rage / 100) * 168), topY + 29, (p2.rage / 100) * 168, 5)
-
-  // Round Win Dots
+  // Metallic Silver Round Win Spheres below Timer
   for (let i = 0; i < gs.roundsToWin; i++) {
     ctx.beginPath()
-    ctx.arc(365 - i * 16, topY + 32, 5, 0, Math.PI * 2)
-    ctx.fillStyle = i < p1.wins ? '#FACC15' : 'rgba(255,255,255,0.2)'
+    ctx.arc(W / 2 - 48 - i * 20, 64, 6, 0, Math.PI * 2)
+    ctx.fillStyle = i < p1.wins ? '#FACC15' : '#475569'
     ctx.fill()
+    ctx.strokeStyle = '#E2E8F0'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
 
     ctx.beginPath()
-    ctx.arc(W - 365 + i * 16, topY + 32, 5, 0, Math.PI * 2)
-    ctx.fillStyle = i < p2.wins ? '#FACC15' : 'rgba(255,255,255,0.2)'
+    ctx.arc(W / 2 + 48 + i * 20, 64, 6, 0, Math.PI * 2)
+    ctx.fillStyle = i < p2.wins ? '#FACC15' : '#475569'
     ctx.fill()
+    ctx.stroke()
   }
+
+  // Thin Rage/Special Meter under Name Pills
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'
+  ctx.fillRect(40, topY + barH + 22, 128, 5)
+  ctx.fillStyle = p1.rage >= 40 ? '#22D3EE' : '#475569'
+  ctx.fillRect(41, topY + barH + 23, (p1.rage / 100) * 126, 3)
+
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'
+  ctx.fillRect(W - 40 - 128, topY + barH + 22, 128, 5)
+  ctx.fillStyle = p2.rage >= 40 ? '#FB7185' : '#475569'
+  ctx.fillRect(W - 40 - 128 + (128 - (p2.rage / 100) * 126), topY + barH + 23, (p2.rage / 100) * 126, 3)
 
   // Combo Callouts
   if (p1.combo >= 2) {
     ctx.textAlign = 'left'
-    ctx.font = '900 18px "Space Grotesk", sans-serif'
+    ctx.font = 'italic 900 18px "Space Grotesk", sans-serif'
     ctx.fillStyle = '#38BDF8'
-    ctx.fillText(`${p1.combo} HIT COMBO!`, 42, 92)
+    ctx.fillText(`${p1.combo} HIT COMBO!`, 40, 102)
   }
   if (p2.combo >= 2) {
     ctx.textAlign = 'right'
-    ctx.font = '900 18px "Space Grotesk", sans-serif'
+    ctx.font = 'italic 900 18px "Space Grotesk", sans-serif'
     ctx.fillStyle = '#FB7185'
-    ctx.fillText(`${p2.combo} HIT COMBO!`, W - 42, 92)
+    ctx.fillText(`${p2.combo} HIT COMBO!`, W - 40, 102)
   }
 }
 
 function drawFighter(ctx, f) {
   const { def, x, y, facing, state, stateTimer } = f
   const t = Date.now() * 0.008
-  const bob = state === 'idle' ? Math.sin(t) * 2.5 : state === 'walk' ? Math.abs(Math.sin(t * 2)) * 4 : 0
+  const bob = state === 'idle' ? Math.sin(t) * 2.2 : state === 'walk' ? Math.abs(Math.sin(t * 2)) * 4 : 0
 
   ctx.save()
-  // Ground shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.45)'
+  // Realistic angled PS1 floor shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.62)'
   ctx.beginPath()
-  ctx.ellipse(x, GROUND_Y + 4, state === 'ko' ? 52 : 28, 8, 0, 0, Math.PI * 2)
+  ctx.ellipse(x - facing * 12, GROUND_Y + 6, state === 'ko' ? 58 : 38, 10, 0, 0, Math.PI * 2)
   ctx.fill()
 
   ctx.translate(x, y - bob)
@@ -1245,7 +1423,7 @@ function drawFighter(ctx, f) {
     ctx.rotate(-facing * (Math.PI / 2))
     ctx.translate(0, 18)
   } else {
-    ctx.scale(facing, 1)
+    ctx.scale(facing * 1.12, 1.12)
   }
 
   if (state === 'hit' && stateTimer % 4 < 2) {
@@ -1258,104 +1436,156 @@ function drawFighter(ctx, f) {
     ctx.shadowBlur = state === 'special' ? 24 : 10
   }
 
-  // Legs
+  const walkSwing = state === 'walk' ? Math.sin(t * 2.4) * 15 : 0
+  const isKing = def.id === 'king'
+  const isJin = def.id === 'jin'
+
+  // Back Leg (muscular shaded trousers + sneakers/boots)
   ctx.lineCap = 'round'
-  ctx.lineWidth = 13
-  ctx.strokeStyle = def.pants
-
-  const walkSwing = state === 'walk' ? Math.sin(t * 2.4) * 14 : 0
-  // Back Leg
+  ctx.lineWidth = 16
+  ctx.strokeStyle = isKing ? '#1E293B' : def.pants
   ctx.beginPath()
-  ctx.moveTo(-8, -46)
-  ctx.lineTo(-16 - walkSwing, -2)
+  ctx.moveTo(-10, -48)
+  ctx.lineTo(-19 - walkSwing, -7)
   ctx.stroke()
-
-  // Front Leg (animated during Kick!)
+  // Back Shoe
+  ctx.fillStyle = isKing ? '#E2E8F0' : '#0F172A'
   ctx.beginPath()
-  ctx.moveTo(8, -46)
+  ctx.ellipse(-18 - walkSwing, -3, 10, 5, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Front Leg (animated during Kick / Special!)
+  ctx.lineWidth = 16
+  ctx.strokeStyle = isKing ? '#1E293B' : def.pants
+  ctx.beginPath()
+  ctx.moveTo(9, -48)
   if (state === 'kick') {
-    ctx.lineTo(52, -74)
+    ctx.lineTo(56, -78)
   } else if (state === 'special') {
-    ctx.lineTo(44, -66)
+    ctx.lineTo(48, -68)
   } else {
-    ctx.lineTo(18 + walkSwing, -2)
+    ctx.lineTo(22 + walkSwing, -7)
   }
   ctx.stroke()
 
-  // Torso / Jacket
-  ctx.fillStyle = def.top
+  // Jin's signature Red/White Flame stripe on front leg!
+  if (isJin && state !== 'kick') {
+    ctx.strokeStyle = '#EF4444'
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.moveTo(11, -44)
+    ctx.lineTo(22 + walkSwing, -11)
+    ctx.stroke()
+  }
+
+  // Front Shoe
+  ctx.fillStyle = isKing ? '#E2E8F0' : '#1E293B'
+  if (state !== 'kick' && state !== 'special') {
+    ctx.beginPath()
+    ctx.ellipse(25 + walkSwing, -3, 11, 5, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // King's Spotted Tail Sash hanging behind belt!
+  if (isKing) {
+    ctx.strokeStyle = '#CBD5E1'
+    ctx.lineWidth = 7
+    ctx.beginPath()
+    ctx.moveTo(-14, -52)
+    ctx.quadraticCurveTo(-30, -34, -22, -16)
+    ctx.stroke()
+    ctx.fillStyle = '#0F172A'
+    ctx.beginPath()
+    ctx.arc(-23, -36, 2.5, 0, Math.PI * 2)
+    ctx.arc(-24, -24, 2.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Sculpted Muscular Torso
+  ctx.fillStyle = isKing ? '#2563EB' : isJin ? '#F59E0B' : def.top
   ctx.beginPath()
-  ctx.roundRect(-18, -94, 36, 52, 8)
+  ctx.moveTo(-22, -95)
+  ctx.lineTo(22, -95)
+  ctx.lineTo(17, -46)
+  ctx.lineTo(-17, -46)
+  ctx.closePath()
   ctx.fill()
 
-  // Belt / Trim
+  // Jacket / Muscle Shading Detail
+  ctx.fillStyle = isJin ? '#111827' : 'rgba(0,0,0,0.22)'
+  ctx.fillRect(-16, -93, 12, 42)
   ctx.fillStyle = def.accent
-  ctx.fillRect(-18, -54, 36, 7)
+  ctx.fillRect(-17, -53, 34, 7)
 
-  // Head
-  ctx.fillStyle = def.mask ? '#D97706' : def.skin
+  // Head / Jaguar Mask
+  ctx.fillStyle = def.mask ? '#CBD5E1' : def.skin
   ctx.beginPath()
-  ctx.arc(2, -110, 16, 0, Math.PI * 2)
+  ctx.arc(2, -111, 16, 0, Math.PI * 2)
   ctx.fill()
 
-  // Hair / Jaguar Mask details
+  // Hair / Ears / Mask Shading
   ctx.fillStyle = def.hair
   if (def.mask) {
+    ctx.fillStyle = '#475569'
     ctx.beginPath()
-    ctx.moveTo(-10, -122)
-    ctx.lineTo(-14, -134)
-    ctx.lineTo(-2, -124)
+    ctx.moveTo(-9, -122)
+    ctx.lineTo(-14, -135)
+    ctx.lineTo(-1, -124)
     ctx.fill()
     ctx.beginPath()
     ctx.moveTo(6, -122)
-    ctx.lineTo(14, -134)
-    ctx.lineTo(15, -120)
+    ctx.lineTo(13, -135)
+    ctx.lineTo(15, -121)
     ctx.fill()
+    ctx.fillStyle = '#0F172A'
+    ctx.fillRect(6, -112, 10, 4)
   } else if (def.tallHair) {
-    ctx.fillRect(-7, -142, 16, 22)
+    ctx.fillRect(-7, -144, 16, 24)
   } else {
     ctx.beginPath()
-    ctx.moveTo(-14, -112)
-    ctx.lineTo(-10, -130)
-    ctx.lineTo(0, -124)
-    ctx.lineTo(8, -132)
-    ctx.lineTo(18, -116)
+    ctx.moveTo(-15, -112)
+    ctx.lineTo(-12, -132)
+    ctx.lineTo(-1, -125)
+    ctx.lineTo(8, -135)
+    ctx.lineTo(19, -117)
     ctx.closePath()
     ctx.fill()
   }
 
-  // Bandana / Eyes
-  ctx.fillStyle = def.accent
-  ctx.fillRect(-10, -115, 25, 4)
-
-  // Arms & Gloves
-  ctx.strokeStyle = def.skin
-  ctx.lineWidth = 10
+  // Front Muscular Arm + Red Gauntlets / Wrist Tape
+  ctx.strokeStyle = isJin ? '#F59E0B' : def.skin
+  ctx.lineWidth = 11
   ctx.beginPath()
   if (state === 'block') {
-    ctx.moveTo(10, -82)
-    ctx.lineTo(20, -96)
-  } else if (state === 'jab' || state === 'special') {
-    ctx.moveTo(8, -84)
-    ctx.lineTo(state === 'special' ? 58 : 48, -88)
+    ctx.moveTo(10, -84)
+    ctx.lineTo(21, -100)
+  } else if (state === 'jab' || state === 'heavy' || state === 'special') {
+    ctx.moveTo(10, -86)
+    ctx.lineTo(state === 'special' ? 60 : state === 'heavy' ? 54 : 48, state === 'heavy' ? -98 : -88)
   } else {
-    ctx.moveTo(8, -82)
-    ctx.lineTo(24, -72)
+    ctx.moveTo(10, -84)
+    ctx.lineTo(26, -74)
   }
   ctx.stroke()
 
-  // Fighting Glove Highlight
-  ctx.fillStyle = def.accent
-  if (state === 'jab' || state === 'special') {
+  // Studded Gloves / Wrist Tape Highlight
+  ctx.fillStyle = isJin ? '#EF4444' : isKing ? '#E2E8F0' : def.accent
+  if (state === 'jab' || state === 'heavy' || state === 'special') {
+    const gx = state === 'special' ? 62 : state === 'heavy' ? 56 : 50
+    const gy = state === 'heavy' ? -98 : -88
     ctx.beginPath()
-    ctx.arc(state === 'special' ? 60 : 50, -88, state === 'special' ? 10 : 7, 0, Math.PI * 2)
+    ctx.arc(gx, gy, state === 'special' ? 11 : 8, 0, Math.PI * 2)
     ctx.fill()
   } else if (state === 'block') {
-    ctx.strokeStyle = '#38BDF8'
+    ctx.strokeStyle = '#22D3EE'
     ctx.lineWidth = 3
     ctx.beginPath()
-    ctx.arc(22, -88, 22, -1.1, 1.1)
+    ctx.arc(23, -89, 23, -1.1, 1.1)
     ctx.stroke()
+  } else {
+    ctx.beginPath()
+    ctx.arc(27, -74, 6.5, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   ctx.restore()
