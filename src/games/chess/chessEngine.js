@@ -343,3 +343,52 @@ export function pickBestAiMove(state, difficulty = 'normal') {
   }
   return bestMoves[Math.floor(Math.random() * bestMoves.length)] || moves[0]
 }
+
+export function explainChessPiece(piece) {
+  if (!piece) return null
+  const isW = piece[0] === 'w'
+  const label = isW ? 'White' : 'Black'
+  const rules = {
+    P: { title: `${label} Pawn (Pyada)`, tip: 'Sidha 1 ya shuru me 2 kadam aage chalta hai; tirchha (diagonal) maarta hai.' },
+    R: { title: `${label} Rook (Haathi)`, tip: 'Sidhi line me (+ plus direction) aage, peeche, daayein-baayein kitna bhi chalta hai.' },
+    N: { title: `${label} Knight (Ghoda)`, tip: 'L-shape (2.5 ghar) chalta hai aur dusre pieces ke upar se jump kar sakta hai!' },
+    B: { title: `${label} Bishop (Oont)`, tip: 'Tirchhi line (X diagonal) me same color ke ghar par kitna bhi chalta hai.' },
+    Q: { title: `${label} Queen (Wazir)`, tip: 'Sabse taqatwar! Sidha + Tirchha har disha me kitne bhi ghar chal sakti hai.' },
+    K: { title: `${label} King (Raja)`, tip: 'Har disha me sirf 1 ghar chalta hai. Ise Check/Checkmate se bachana hota hai!' },
+  }
+  return rules[piece[1]] || null
+}
+
+export function getTopMoveSuggestions(state, count = 3) {
+  const moves = getAllLegalMoves(state)
+  if (!moves.length) return []
+  const turnSign = state.turn === 'b' ? 1 : -1
+
+  const scored = moves.map((mv) => {
+    const { nextState, captured, movedPiece } = applyChessMove(state, mv)
+    const notation = formatMoveNotation(mv, movedPiece, captured, nextState)
+    const oppMoves = getAllLegalMoves(nextState)
+    const givesCheck = isInCheck(nextState.board, nextState.turn)
+    const isMate = givesCheck && oppMoves.length === 0
+
+    let score = evaluateBoard(nextState.board) * turnSign
+    if (isMate) score += 50000
+    else if (givesCheck) score += 95
+    if (captured) score += (PIECE_VALUES[captured[1]] || 100) * 0.45
+    if (mv.castle) score += 85
+
+    let reason = 'Safe positional move'
+    if (isMate) reason = 'Checkmate in 1!'
+    else if (captured) reason = `Captures ${captured[1] === 'Q' ? 'Queen' : captured[1] === 'R' ? 'Rook' : captured[1] === 'N' ? 'Knight' : captured[1] === 'B' ? 'Bishop' : 'Pawn'}!`
+    else if (givesCheck) reason = 'Gives Check to King!'
+    else if (mv.castle) reason = 'King safety + Rook active'
+    else if (mv.r2 >= 2 && mv.r2 <= 5 && mv.c2 >= 2 && mv.c2 <= 5) reason = 'Controls board center'
+    else if (movedPiece[1] === 'N' || movedPiece[1] === 'B') reason = 'Develops active piece'
+
+    return { move: mv, notation, score, reason }
+  })
+
+  scored.sort((a, b) => b.score - a.score)
+  return scored.slice(0, count)
+}
+

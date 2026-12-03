@@ -21,6 +21,7 @@ import { FIGHTERS_3D, ARENAS_3D } from './fightersData.js'
 import { buildFighterRig3D, animateFighter3D } from './characterBuilder3D.js'
 import { buildArena3D } from './arenaBuilder3D.js'
 import TouchControls3D from './TouchControls3D.jsx'
+import { FighterPortraitSvg } from './FighterPortraitSvg.jsx'
 import {
   loadAudioSettings,
   saveAudioSettings,
@@ -65,6 +66,7 @@ export default function Tekken3DFightingGame({
   const [screen, setScreen] = useState('loading') // loading | menu | select | arena | battle | winner | settings
   const [loadPct, setLoadPct] = useState(12)
   const [mode, setMode] = useState('arcade') // arcade | 2p | practice | aivsai
+  const [arcadeStage, setArcadeStage] = useState(1) // 1..5 Arcade Tournament Ladder
   const [p1Idx, setP1Idx] = useState(0)
   const [p2Idx, setP2Idx] = useState(1)
   const [arenaIdx, setArenaIdx] = useState(0)
@@ -91,6 +93,8 @@ export default function Tekken3DFightingGame({
     round: 1,
     banner: 'ROUND 1',
     bannerSub: 'READY?',
+    callout: '',
+    calloutColor: 'text-amber-300',
     score: 0,
   })
   const [winnerInfo, setWinnerInfo] = useState(null)
@@ -275,9 +279,11 @@ export default function Tekken3DFightingGame({
     const rig2 = buildFighterRig3D(gs.p2.def)
     scene.add(rig1.root, rig2.root)
 
-    // 3D Impact Spark Particles
+    // 3D Impact Spark Particles + Glowing Special Energy Waves
     const sparks = []
+    const waves = []
     const sparkGeo = new THREE.SphereGeometry(0.06, 6, 6)
+    const waveGeo = new THREE.SphereGeometry(0.26, 12, 10)
     const spawnSparks3D = (x, y, z, color, count = 12) => {
       for (let i = 0; i < count; i++) {
         const mesh = new THREE.Mesh(
@@ -294,6 +300,21 @@ export default function Tekken3DFightingGame({
           life: 16 + Math.floor(Math.random() * 8),
         })
       }
+    }
+
+    const spawnEnergyWave3D = (attacker) => {
+      const orb = new THREE.Mesh(
+        waveGeo,
+        new THREE.MeshBasicMaterial({ color: attacker.def.body.glow, transparent: true, opacity: 0.9 })
+      )
+      orb.position.set(attacker.x + attacker.facing * 0.65, attacker.y + 1.22, 0)
+      scene.add(orb)
+      waves.push({
+        owner: attacker === gs.p1 ? 'p1' : 'p2',
+        mesh: orb,
+        vx: attacker.facing * 0.24,
+        life: 36,
+      })
     }
 
     const startMove = (f, move) => {
@@ -327,6 +348,7 @@ export default function Tekken3DFightingGame({
         f.stateTimer = 34
         f.vx = f.facing * 0.15
         if (f.y <= 0.02) f.vy = 0.14
+        spawnEnergyWave3D(f)
         playCombatSfx('special', settings)
       }
       f.hitRegistered = false
@@ -351,6 +373,9 @@ export default function Tekken3DFightingGame({
         attacker.comboDisplayFrames = 90
         gs.hitStop = isSpecial ? 5 : 2
         gs.shake = isSpecial ? 0.32 : 0.14
+        gs.callout = isSpecial ? `⚡ SPECIAL -${dmg}!` : `💥 HIT -${dmg}!`
+        gs.calloutColor = isSpecial ? 'text-amber-300' : 'text-rose-300'
+        gs.calloutFrames = 34
         if (attacker === gs.p1) {
           gs.score += dmg * 20 + attacker.comboHits * 50
           onScore?.(gs.score)
@@ -366,6 +391,9 @@ export default function Tekken3DFightingGame({
         if (defender.hp <= 0) speakArcadeCue('K.O.!', settings)
       } else {
         defender.vx = attacker.facing * (knockX * 0.45)
+        gs.callout = `🛡️ GUARDED (-${dmg})`
+        gs.calloutColor = 'text-cyan-300'
+        gs.calloutFrames = 26
         spawnSparks3D(defender.x - defender.facing * 0.35, defender.y + 1.2, 0.2, '#38bdf8', 7)
         playCombatSfx('block', settings)
       }
@@ -676,7 +704,27 @@ export default function Tekken3DFightingGame({
       rig2.root.rotation.y = cur.p2.facing === 1 ? Math.PI / 2 : -Math.PI / 2
       animateFighter3D(rig2, cur.p2, timeSec)
 
-      // Update 3D Sparks
+      // Update 3D Energy Wave Projectiles & Hit Sparks
+      for (let i = waves.length - 1; i >= 0; i--) {
+        const wv = waves[i]
+        wv.mesh.position.x += wv.vx
+        wv.mesh.rotation.z += 0.25
+        wv.life -= 1
+        const atk = wv.owner === 'p1' ? cur.p1 : cur.p2
+        const def = wv.owner === 'p1' ? cur.p2 : cur.p1
+        if (Math.abs(wv.mesh.position.x - def.x) < 0.72 && Math.abs(wv.mesh.position.y - (def.y + 1.2)) < 1.1 && def.state !== 'ko') {
+          applyHit3D(atk, def, 14, 0.18, 0.12, true)
+          scene.remove(wv.mesh)
+          waves.splice(i, 1)
+          continue
+        }
+        if (wv.life <= 0) {
+          scene.remove(wv.mesh)
+          waves.splice(i, 1)
+        }
+      }
+      if (cur.calloutFrames > 0) cur.calloutFrames -= 1
+
       for (let i = sparks.length - 1; i >= 0; i--) {
         const sp = sparks[i]
         sp.mesh.position.x += sp.vx
@@ -721,6 +769,8 @@ export default function Tekken3DFightingGame({
           round: cur.round,
           banner: cur.bannerFrames > 0 ? cur.banner : '',
           bannerSub: cur.bannerFrames > 0 ? (cur.bannerSub === 'READY?' && cur.bannerFrames < 32 ? 'FIGHT!' : cur.bannerSub) : '',
+          callout: cur.calloutFrames > 0 ? cur.callout : '',
+          calloutColor: cur.calloutColor || 'text-amber-300',
           score: cur.score,
         })
       }
@@ -824,6 +874,7 @@ export default function Tekken3DFightingGame({
                   unlockTekkenAudio()
                   playCombatSfx('menu', settings)
                   setMode(m.id)
+                  setArcadeStage(1)
                   setScreen('select')
                 }}
                 className={`text-left p-4 rounded-2xl border bg-gradient-to-br ${m.grad} hover:scale-[1.01] transition-transform flex items-center gap-4`}
@@ -881,19 +932,38 @@ export default function Tekken3DFightingGame({
           </button>
         </div>
 
+        {/* 3 Pro Difficulty Tiers Bar */}
+        <div className="grid grid-cols-3 gap-2 font-mono text-[10.5px] sm:text-xs">
+          {[
+            { id: 'easy', label: '🟢 Level 1: Rookie' },
+            { id: 'normal', label: '🔥 Level 2: Pro Warrior' },
+            { id: 'hard', label: '👑 Level 3: Iron Fist Pro' },
+          ].map((lvl) => (
+            <button
+              key={lvl.id}
+              type="button"
+              onClick={() => { unlockTekkenAudio(); playCombatSfx('click', settings); updateSetting({ difficulty: lvl.id }) }}
+              className={`h-8 px-2 rounded-xl border font-semibold transition-all ${
+                settings.difficulty === lvl.id
+                  ? 'border-amber-400 bg-gradient-to-r from-amber-500/25 to-rose-500/20 text-amber-200 shadow'
+                  : 'border-white/10 bg-white/5 text-slate-300 hover:border-white/25'
+              }`}
+            >
+              {lvl.label}
+            </button>
+          ))}
+        </div>
+
         {/* VS Preview Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[
             { tag: 'PLAYER 1', f: selectedP1, badge: 'bg-sky-500', border: 'border-sky-400/45 bg-sky-500/10' },
-            { tag: mode === '2p' ? 'PLAYER 2' : 'CPU OPPONENT', f: selectedP2, badge: 'bg-rose-500', border: 'border-rose-400/45 bg-rose-500/10' },
+            { tag: mode === '2p' ? 'PLAYER 2' : mode === 'arcade' ? `STAGE ${arcadeStage}/5 BOSS` : 'CPU OPPONENT', f: selectedP2, badge: 'bg-rose-500', border: 'border-rose-400/45 bg-rose-500/10' },
           ].map((slot) => (
             <div key={slot.tag} className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${slot.border}`}>
               <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl border border-white/20 shrink-0"
-                  style={{ backgroundColor: `${slot.f.body.top}55` }}
-                >
-                  {slot.f.icon}
+                <div className="w-14 h-14 rounded-xl overflow-hidden border-2 border-white/25 shrink-0 shadow-lg">
+                  <FighterPortraitSvg fighter={slot.f} />
                 </div>
                 <div className="min-w-0">
                   <div className="font-mono text-[10px] text-slate-300">{slot.tag}</div>
@@ -926,12 +996,9 @@ export default function Tekken3DFightingGame({
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <span
-                    className="w-9 h-9 rounded-lg flex items-center justify-center text-xl border border-white/15 shrink-0"
-                    style={{ backgroundColor: `${f.body.top}66` }}
-                  >
-                    {f.icon}
-                  </span>
+                  <div className="w-11 h-11 rounded-lg overflow-hidden border border-white/20 shrink-0 shadow">
+                    <FighterPortraitSvg fighter={f} />
+                  </div>
                   <div className="min-w-0">
                     <div className="font-display font-bold text-xs text-white truncate">{f.name}</div>
                     <div className="text-[9.5px] text-slate-400 truncate">{f.title}</div>
@@ -1088,23 +1155,40 @@ export default function Tekken3DFightingGame({
 
   /* ---------------- 6. WINNER SCREEN ---------------- */
   if (screen === 'winner' && winnerInfo) {
+    const canAdvanceLadder = mode === 'arcade' && winnerInfo.wonByP1 && arcadeStage < 5
     return (
       <div className="w-full max-w-2xl mx-auto rounded-2xl border border-amber-400/50 bg-gradient-to-b from-[#131936] to-[#070a17] p-6 sm:p-8 text-center space-y-5 shadow-[0_0_60px_rgba(245,158,11,0.3)] touch-pan-y">
-        <div className="w-20 h-20 mx-auto rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center text-4xl">
-          <Trophy size={36} className="text-amber-400" />
+        <div className="w-24 h-24 mx-auto rounded-2xl border-2 border-amber-400 overflow-hidden shadow-[0_0_30px_rgba(245,158,11,0.45)]">
+          <FighterPortraitSvg fighter={winnerInfo.winner} />
         </div>
         <div>
-          <div className="font-mono text-xs uppercase tracking-widest text-amber-300">
-            KNOCKOUT VICTORY · {winnerInfo.p1Wins} - {winnerInfo.p2Wins}
+          <div className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-amber-300">
+            <Trophy size={14} /> KNOCKOUT VICTORY · {winnerInfo.p1Wins} - {winnerInfo.p2Wins}
+            {mode === 'arcade' && ` · STAGE ${arcadeStage}/5`}
           </div>
           <h2 className="mt-1 font-display font-bold text-3xl sm:text-4xl text-white">
-            {winnerInfo.winner.icon} {winnerInfo.winner.name} WINS!
+            {winnerInfo.winner.name} WINS!
           </h2>
           <p className="mt-2 italic text-sm text-slate-300">“{winnerInfo.winner.quote}”</p>
           <div className="mt-3 font-mono text-xs text-cyan-300">Match Score: {winnerInfo.score.toLocaleString()}</div>
         </div>
 
         <div className="flex flex-wrap justify-center gap-3 pt-2">
+          {canAdvanceLadder && (
+            <button
+              type="button"
+              onClick={() => {
+                const nextStage = arcadeStage + 1
+                setArcadeStage(nextStage)
+                setP2Idx((cur) => (cur + 2) % FIGHTERS_3D.length === p1Idx ? (cur + 3) % FIGHTERS_3D.length : (cur + 2) % FIGHTERS_3D.length)
+                setArenaIdx((a) => (a + 1) % ARENAS_3D.length)
+                startBattle()
+              }}
+              className="px-5 h-10 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 text-white font-display font-bold text-sm shadow-lg"
+            >
+              ▶ Next Challenger (Stage {arcadeStage + 1}/5)
+            </button>
+          )}
           <button
             type="button"
             onClick={startBattle}
@@ -1183,8 +1267,12 @@ export default function Tekken3DFightingGame({
             </div>
           </div>
 
-          {/* Health Bars + Center Timer */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* Health Bars + Portraits + Center Timer */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg overflow-hidden border-2 border-sky-400/80 shrink-0 shadow-md hidden xs:block sm:block">
+              <FighterPortraitSvg fighter={selectedP1} />
+            </div>
+
             {/* P1 HP & Rage */}
             <div className="flex-1 space-y-1">
               <div className="h-4 sm:h-5 bg-black/75 border-2 border-slate-200 relative overflow-hidden">
@@ -1199,17 +1287,17 @@ export default function Tekken3DFightingGame({
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="px-2 py-0.5 rounded bg-black/75 border border-sky-400/50 font-display font-bold text-[10px] sm:text-xs text-white truncate">
-                  {selectedP1.icon} {selectedP1.name}
+                  {selectedP1.name}
                 </span>
-                <div className="w-20 sm:w-28 h-1.5 bg-black/70 rounded overflow-hidden">
+                <div className="w-16 sm:w-28 h-1.5 bg-black/70 rounded overflow-hidden">
                   <div style={{ width: `${hud.p1Rage}%` }} className={`h-full ${hud.p1Rage >= 35 ? 'bg-cyan-400' : 'bg-slate-500'}`} />
                 </div>
               </div>
             </div>
 
             {/* Center Arcade Timer */}
-            <div className="w-12 sm:w-16 text-center shrink-0">
-              <div className={`font-display italic font-black text-2xl sm:text-3xl drop-shadow-[0_2px_4px_#000] ${hud.timer <= 10 ? 'text-rose-400' : 'text-white'}`}>
+            <div className="w-11 sm:w-14 text-center shrink-0">
+              <div className={`font-display italic font-black text-xl sm:text-3xl drop-shadow-[0_2px_4px_#000] ${hud.timer <= 10 ? 'text-rose-400' : 'text-white'}`}>
                 {mode === 'practice' ? '∞' : String(hud.timer).padStart(2, '0')}
               </div>
               <div className="flex justify-center gap-1 mt-0.5">
@@ -1236,19 +1324,28 @@ export default function Tekken3DFightingGame({
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <div className="w-20 sm:w-28 h-1.5 bg-black/70 rounded overflow-hidden">
+                <div className="w-16 sm:w-28 h-1.5 bg-black/70 rounded overflow-hidden">
                   <div style={{ width: `${hud.p2Rage}%` }} className={`h-full ${hud.p2Rage >= 35 ? 'bg-rose-400' : 'bg-slate-500'}`} />
                 </div>
                 <span className="px-2 py-0.5 rounded bg-black/75 border border-rose-400/50 font-display font-bold text-[10px] sm:text-xs text-white truncate">
-                  {selectedP2.name} {selectedP2.icon}
+                  {selectedP2.name}
                 </span>
               </div>
             </div>
+
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg overflow-hidden border-2 border-rose-400/80 shrink-0 shadow-md hidden xs:block sm:block">
+              <FighterPortraitSvg fighter={selectedP2} />
+            </div>
           </div>
 
-          {/* Combo Popups */}
-          <div className="flex justify-between font-display italic font-black text-sm sm:text-lg">
+          {/* Combo Popups + Floating Impact Damage Callout */}
+          <div className="flex items-center justify-between font-display italic font-black text-xs sm:text-base">
             <span className="text-cyan-300 drop-shadow">{hud.p1Combo >= 2 ? `${hud.p1Combo} HIT COMBO!` : ''}</span>
+            {hud.callout && (
+              <span className={`px-2.5 py-0.5 rounded-full bg-black/60 border border-white/15 font-mono text-xs sm:text-sm ${hud.calloutColor} animate-bounce`}>
+                {hud.callout}
+              </span>
+            )}
             <span className="text-rose-300 drop-shadow">{hud.p2Combo >= 2 ? `${hud.p2Combo} HIT COMBO!` : ''}</span>
           </div>
         </div>
