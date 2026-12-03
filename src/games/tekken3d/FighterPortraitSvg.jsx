@@ -3,10 +3,30 @@ import React from 'react'
 /**
  * Illustrated Arcade Fighter Portrait SVG per fighter DNA (non-copyrighted original designs).
  */
-export function FighterPortraitSvg({ fighter, className = 'w-full h-full' }) {
+export function FighterPortraitSvg({ fighter, customPhoto = null, className = 'w-full h-full' }) {
   if (!fighter) return null
   const b = fighter.body
   const head = b.headgear
+  const photoSrc = customPhoto || fighter.facePhoto
+
+  if (photoSrc) {
+    return (
+      <div className={`${className} relative overflow-hidden bg-slate-900 select-none pointer-events-none`}>
+        <img
+          src={photoSrc}
+          alt={fighter.name}
+          className="w-full h-full object-cover object-top"
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            boxShadow: `inset 0 0 12px ${b.glow}88`,
+            background: `linear-gradient(180deg, transparent 58%, ${b.top}99 100%)`,
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <svg

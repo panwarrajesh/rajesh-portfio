@@ -16,6 +16,7 @@ import {
   Users,
   Dumbbell,
   Play,
+  Camera,
 } from 'lucide-react'
 import { FIGHTERS_3D, ARENAS_3D } from './fightersData.js'
 import { buildFighterRig3D, animateFighter3D } from './characterBuilder3D.js'
@@ -67,9 +68,21 @@ export default function Tekken3DFightingGame({
   const [loadPct, setLoadPct] = useState(12)
   const [mode, setMode] = useState('arcade') // arcade | 2p | practice | aivsai
   const [arcadeStage, setArcadeStage] = useState(1) // 1..5 Arcade Tournament Ladder
-  const [p1Idx, setP1Idx] = useState(0)
-  const [p2Idx, setP2Idx] = useState(1)
+  const [p1Idx, setP1Idx] = useState(0) // Rajesh Panwar (with /images/rajesh-face-ref.png)
+  const [p2Idx, setP2Idx] = useState(2) // Tae-Ho Park
   const [arenaIdx, setArenaIdx] = useState(0)
+  const [customFaces, setCustomFaces] = useState({ p1: null, p2: null })
+
+  const handleFaceUpload = (slot, file) => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCustomFaces((prev) => ({ ...prev, [slot]: reader.result }))
+      }
+    }
+    reader.readAsDataURL(file)
+  }
   const [settings, setSettings] = useState(() => ({
     ...loadAudioSettings(),
     shadows: true,
@@ -265,7 +278,7 @@ export default function Tekken3DFightingGame({
     camera.position.set(0, 2.35, 7.6)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
     renderer.setSize(width, height)
     renderer.shadowMap.enabled = settings.shadows
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -275,8 +288,8 @@ export default function Tekken3DFightingGame({
     const gs = gameRef.current
     buildArena3D(scene, gs.arena, settings.shadows)
 
-    const rig1 = buildFighterRig3D(gs.p1.def)
-    const rig2 = buildFighterRig3D(gs.p2.def)
+    const rig1 = buildFighterRig3D(gs.p1.def, customFaces.p1)
+    const rig2 = buildFighterRig3D(gs.p2.def, customFaces.p2)
     scene.add(rig1.root, rig2.root)
 
     // 3D Impact Spark Particles + Glowing Special Energy Waves
@@ -695,13 +708,13 @@ export default function Tekken3DFightingGame({
         }
       }
 
-      // Sync Three.js Rigs & Dynamic Camera
+      // Sync Three.js Rigs (3/4 angled stance so real faces & photo textures are clearly visible!)
       rig1.root.position.set(cur.p1.x, cur.p1.y, 0)
-      rig1.root.rotation.y = cur.p1.facing === 1 ? Math.PI / 2 : -Math.PI / 2
+      rig1.root.rotation.y = cur.p1.facing === 1 ? Math.PI * 0.34 : -Math.PI * 0.34
       animateFighter3D(rig1, cur.p1, timeSec)
 
       rig2.root.position.set(cur.p2.x, cur.p2.y, 0)
-      rig2.root.rotation.y = cur.p2.facing === 1 ? Math.PI / 2 : -Math.PI / 2
+      rig2.root.rotation.y = cur.p2.facing === 1 ? Math.PI * 0.34 : -Math.PI * 0.34
       animateFighter3D(rig2, cur.p2, timeSec)
 
       // Update 3D Energy Wave Projectiles & Hit Sparks
@@ -753,7 +766,7 @@ export default function Tekken3DFightingGame({
       renderer.render(scene, camera)
 
       hudSync += 1
-      if (hudSync % 3 === 0) {
+      if (hudSync % 4 === 0) {
         setHud({
           p1Hp: cur.p1.hp,
           p1Trail: cur.p1.trailHp,
@@ -784,7 +797,7 @@ export default function Tekken3DFightingGame({
       ro.disconnect()
       renderer.dispose()
     }
-  }, [screen, paused, mode, settings, onScore, on2PScore, onMatchEnd])
+  }, [screen, paused, mode, settings, customFaces, onScore, on2PScore, onMatchEnd])
 
   const selectedP1 = FIGHTERS_3D[p1Idx]
   const selectedP2 = FIGHTERS_3D[p2Idx]
@@ -954,28 +967,45 @@ export default function Tekken3DFightingGame({
           ))}
         </div>
 
-        {/* VS Preview Strip */}
+        {/* Arcade Header Banner */}
+        <div className="rounded-xl bg-black/55 border border-white/10 px-3 py-1.5 flex items-center justify-between font-mono text-[10px] sm:text-xs">
+          <span className="text-rose-400 font-bold tracking-widest">INSERT COIN · FREE PLAY</span>
+          <span className="text-amber-300 font-bold">SELECT YOUR FIGHTER · 11 CHAMPIONS</span>
+          <span className="text-cyan-300 font-bold">{mode === '2p' ? 'VS MODE' : 'ARCADE MODE'}</span>
+        </div>
+
+        {/* VS Preview Strip with Photo Face Upload */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[
-            { tag: 'PLAYER 1', f: selectedP1, badge: 'bg-sky-500', border: 'border-sky-400/45 bg-sky-500/10' },
-            { tag: mode === '2p' ? 'PLAYER 2' : mode === 'arcade' ? `STAGE ${arcadeStage}/5 BOSS` : 'CPU OPPONENT', f: selectedP2, badge: 'bg-rose-500', border: 'border-rose-400/45 bg-rose-500/10' },
-          ].map((slot) => (
-            <div key={slot.tag} className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${slot.border}`}>
+            { slot: 'p1', tag: 'PLAYER 1', f: selectedP1, photo: customFaces.p1, border: 'border-sky-400/50 bg-sky-500/10' },
+            { slot: 'p2', tag: mode === '2p' ? 'PLAYER 2' : mode === 'arcade' ? `STAGE ${arcadeStage}/5 BOSS` : 'CPU OPPONENT', f: selectedP2, photo: customFaces.p2, border: 'border-rose-400/50 bg-rose-500/10' },
+          ].map((item) => (
+            <div key={item.slot} className={`rounded-xl border p-3 flex items-center justify-between gap-2.5 ${item.border}`}>
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-14 h-14 rounded-xl overflow-hidden border-2 border-white/25 shrink-0 shadow-lg">
-                  <FighterPortraitSvg fighter={slot.f} />
+                <div className="w-16 h-16 rounded-xl overflow-hidden border-2 border-amber-400/70 shrink-0 shadow-lg">
+                  <FighterPortraitSvg fighter={item.f} customPhoto={item.photo} />
                 </div>
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] text-slate-300">{slot.tag}</div>
-                  <div className="font-display font-bold text-base sm:text-lg text-white truncate">{slot.f.name}</div>
-                  <div className="font-mono text-[10.5px] text-amber-300 truncate">{slot.f.title} · {slot.f.specialName}</div>
+                  <div className="font-mono text-[10px] text-slate-300">{item.tag}</div>
+                  <div className="font-display font-bold text-base sm:text-lg text-white truncate">{item.f.name}</div>
+                  <div className="font-mono text-[10px] text-amber-300 truncate">{item.f.title}</div>
+                  <label className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 border border-white/20 text-[9.5px] font-mono text-sky-200 cursor-pointer">
+                    <Camera size={10} />
+                    <span>{item.photo || item.f.facePhoto ? 'Change Face Photo' : 'Use My Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleFaceUpload(item.slot, e.target.files?.[0])}
+                    />
+                  </label>
                 </div>
               </div>
-              <div className="space-y-1 text-[9.5px] font-mono w-24 shrink-0">
-                <div className="flex justify-between"><span>PWR</span><span>{slot.f.stats.power}</span></div>
-                <div className="h-1 bg-white/10 rounded"><div style={{ width: `${slot.f.stats.power}%` }} className="h-full bg-rose-400 rounded" /></div>
-                <div className="flex justify-between"><span>SPD</span><span>{slot.f.stats.speed}</span></div>
-                <div className="h-1 bg-white/10 rounded"><div style={{ width: `${slot.f.stats.speed}%` }} className="h-full bg-cyan-400 rounded" /></div>
+              <div className="space-y-1 text-[9.5px] font-mono w-20 shrink-0">
+                <div className="flex justify-between"><span>PWR</span><span>{item.f.stats.power}</span></div>
+                <div className="h-1 bg-white/10 rounded"><div style={{ width: `${item.f.stats.power}%` }} className="h-full bg-rose-400 rounded" /></div>
+                <div className="flex justify-between"><span>SPD</span><span>{item.f.stats.speed}</span></div>
+                <div className="h-1 bg-white/10 rounded"><div style={{ width: `${item.f.stats.speed}%` }} className="h-full bg-cyan-400 rounded" /></div>
               </div>
             </div>
           ))}
@@ -1159,7 +1189,7 @@ export default function Tekken3DFightingGame({
     return (
       <div className="w-full max-w-2xl mx-auto rounded-2xl border border-amber-400/50 bg-gradient-to-b from-[#131936] to-[#070a17] p-6 sm:p-8 text-center space-y-5 shadow-[0_0_60px_rgba(245,158,11,0.3)] touch-pan-y">
         <div className="w-24 h-24 mx-auto rounded-2xl border-2 border-amber-400 overflow-hidden shadow-[0_0_30px_rgba(245,158,11,0.45)]">
-          <FighterPortraitSvg fighter={winnerInfo.winner} />
+          <FighterPortraitSvg fighter={winnerInfo.winner} customPhoto={winnerInfo.wonByP1 ? customFaces.p1 : customFaces.p2} />
         </div>
         <div>
           <div className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-amber-300">
@@ -1269,8 +1299,8 @@ export default function Tekken3DFightingGame({
 
           {/* Health Bars + Portraits + Center Timer */}
           <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg overflow-hidden border-2 border-sky-400/80 shrink-0 shadow-md hidden xs:block sm:block">
-              <FighterPortraitSvg fighter={selectedP1} />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg overflow-hidden border-2 border-sky-400/80 shrink-0 shadow-md">
+              <FighterPortraitSvg fighter={selectedP1} customPhoto={customFaces.p1} />
             </div>
 
             {/* P1 HP & Rage */}
@@ -1333,8 +1363,8 @@ export default function Tekken3DFightingGame({
               </div>
             </div>
 
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg overflow-hidden border-2 border-rose-400/80 shrink-0 shadow-md hidden xs:block sm:block">
-              <FighterPortraitSvg fighter={selectedP2} />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg overflow-hidden border-2 border-rose-400/80 shrink-0 shadow-md">
+              <FighterPortraitSvg fighter={selectedP2} customPhoto={customFaces.p2} />
             </div>
           </div>
 
