@@ -22,7 +22,7 @@ export const ARCADE_NAV = [
 
 export const GAMES_50 = [
   // ================= CLASSIC GAMES (1-10) =================
-  { id: 'chess', num: 1, title: 'Chess', cat: 'Classic', players: '1P / 2P', popular: true, icon: '♟️', grad: 'from-violet-600/30 to-sky-500/20', desc: 'Full 8x8 tactical chess with smart AI or 2-player local mode.', controls: 'Click / tap piece then target square' },
+  { id: 'chess', num: 1, title: 'Grandmaster Chess', cat: 'Classic', players: '1P / 2P', popular: true, icon: '♟️', grad: 'from-amber-600/30 via-emerald-600/20 to-sky-500/20', desc: 'Realistic tournament Staunton Chess with Castling, Promotion, Checkmate AI, live clocks, Move Log & 3 wooden/marble boards.', controls: 'Tap any piece to view legal dots/capture rings' },
   { id: 'ludo', num: 2, title: 'Ludo', cat: 'Classic', players: '1P / 2P', popular: true, icon: '🎲', grad: 'from-amber-500/30 to-rose-500/20', desc: 'Roll 6 to enter, race tokens around the board, capture rivals.', controls: 'Roll Dice & click highlighted token' },
   { id: 'tic-tac-toe', num: 3, title: 'Tic Tac Toe', cat: 'Classic', players: '1P', popular: false, icon: '⭕', grad: 'from-sky-500/30 to-cyan-500/20', desc: 'Classic 3x3 strategy against Minimax AI.', controls: 'Click / tap any empty cell' },
   { id: 'snake', num: 4, title: 'Snake', cat: 'Classic', players: '1P', popular: true, icon: '🐍', grad: 'from-emerald-500/30 to-cyan-500/20', desc: 'Eat glowing orbs, grow longer, avoid walls and yourself.', controls: 'Arrow keys / WASD or D-Pad' },
