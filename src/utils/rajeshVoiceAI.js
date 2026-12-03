@@ -1911,8 +1911,8 @@ export function buildLocalRajeshReply(
 
   // Helpful warm notices for real-time media/news when browser & server live sources couldn't respond
   if (
-    (/\b(youtube|yt|song|songs|gaana|gana|ganaa|music|sound|sunao|suna|bajao|chalao|bhajan|chalisa|sidhu)\b/i.test(raw) ||
-      /यूट्यूब|गाना|गाने|गीत|साउंड|आवाज़|सुनाओ|बजाओ/.test(raw)) &&
+    (/\b(youtube|yt|song|songs|gaana|gana|ganaa|music|bajao|bhajan|chalisa|sidhu)\b/i.test(raw) ||
+      /यूट्यूब|गाना|गाने|गीत|भजन|चालीसा|बजाओ/.test(raw)) &&
     !/\b(video studio|rajesh video|play games)\b/i.test(raw)
   ) {
     return {
@@ -2381,11 +2381,65 @@ async function fetchWikiForLang(lang, topic) {
   }
 }
 
+async function fetchClientLiveMusic(raw, hi = isHindiPrompt(raw)) {
+  if (typeof fetch !== 'function') return null
+  let subject = String(raw || '')
+    .replace(
+      /\b(youtube|yt|se|par|pe|from|on|mujhe|muze|ek|koi|vahi|wahi|hi|ka|ki|ke|avaj|aawaz|awaz|voice|mein|me|sunao|suna|bajao|baja|play|chalao|chala|dikhao|dikha|do|de|plz|please|sound|audio|song|songs|gaana|gana|ganaa|music|video|track)\b/gi,
+      ' '
+    )
+    .replace(/(?:यूट्यूब|से|पर|मुझे|कोई|एक|वही|ही|आवाज़|में|की|का|के|सुनाओ|बजाओ|चलाओ|दिखाओ|दो|साउंड|गाना|गाने|गीत|वीडियो)/g, ' ')
+    .replace(/[?!.,।]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (/^sidhu$/i.test(subject)) subject = 'Sidhu Moose Wala'
+  if (!subject || subject.length < 2) subject = 'Hindi Trending Hits'
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = controller ? setTimeout(() => controller.abort(), 3500) : null
+  try {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(subject)}&media=music&country=IN&limit=3`
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined)
+    if (!res.ok) return null
+    const data = await res.json().catch(() => null)
+    const tracks = (Array.isArray(data?.results) ? data.results : [])
+      .filter((x) => x?.previewUrl && x?.trackName)
+      .slice(0, 3)
+      .map((x) => {
+        const qYt = `${x.trackName} ${x.artistName || ''}`.trim()
+        return {
+          title: String(x.trackName).slice(0, 90),
+          artist: String(x.artistName || subject).slice(0, 60),
+          album: String(x.collectionName || '').slice(0, 70),
+          artwork: String(x.artworkUrl100 || '').replace('100x100bb', '400x400bb'),
+          previewUrl: x.previewUrl,
+          youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(qYt)}`,
+        }
+      })
+    if (!tracks.length) return null
+    const lead = tracks[0]
+    return {
+      text: hi
+        ? `यह लीजिए पंवार जी! ${lead.artist} की आवाज़ में "${lead.title}" मिल गया है — नीचे Play दबाकर सुनें और YouTube पर पूरा गाना खोलें!`
+        : `Here is "${lead.title}" by ${lead.artist} — tap Play below to listen or open the full song on YouTube!`,
+      mode: 'web',
+      sources: [{ title: `YouTube Search: ${lead.title}`, url: lead.youtubeSearchUrl }],
+      images: [],
+      videos: [],
+      audioTracks: tracks,
+    }
+  } catch {
+    return null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 export async function fetchClientLiveKnowledge(raw, hi = isHindiPrompt(raw)) {
   const clean = String(raw || '').trim()
   if (!clean || clean.length < 3 || isAbusivePrompt(clean)) return null
-  if (/\b(youtube|yt|song|songs|gaana|gana|music|bhajan|chalisa|sidhu)\b|गाना|गीत/i.test(clean)) {
-    return null
+  if (/\b(youtube|yt|song|songs|gaana|gana|ganaa|music|bajao|bhajan|chalisa|sidhu)\b|यूट्यूब|गाना|गाने|गीत|भजन|चालीसा|बजाओ/i.test(clean)) {
+    return await fetchClientLiveMusic(clean, hi)
   }
   const topic = cleanWikiSearchQuery(clean) || clean
   if (topic.length < 2) return null
