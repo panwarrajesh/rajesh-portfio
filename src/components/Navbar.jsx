@@ -40,6 +40,7 @@ export default function Navbar({
   toggleTheme,
   profile = {},
   sections = {},
+  ui = {},
   sidebarLayout = 'left-glass',
   editMode = false,
   onToggleEditMode,
@@ -58,6 +59,7 @@ export default function Navbar({
   const roleShort = profile.roleLine || 'Full-Stack Developer'
   const avatarSrc = profile.avatarUrl || '/images/rajesh-face-ref.png'
   const availabilityLabel = profile.availabilityStatus || 'Open to Opportunities'
+  const activePresetName = ui?.preset || 'Cobalt Aurora'
   const isRail = collapsed || sidebarLayout === 'compact-rail'
   const isTopBar = sidebarLayout === 'top-bar'
 
@@ -92,7 +94,7 @@ export default function Navbar({
       {isTopBar ? (
         <header
           aria-label="Primary top navigation"
-          className="hidden lg:block sticky top-0 z-50 border-b border-paper-200/80 dark:border-white/10 bg-white/90 dark:bg-[#050814]/90 backdrop-blur-2xl shadow-sm"
+          className="hidden lg:block sticky top-0 z-50 border-b pro-sidebar-surface"
         >
           <div className="dev-container h-16 flex items-center justify-between gap-3">
             <a
@@ -203,7 +205,7 @@ export default function Navbar({
         /* 2. Pro Glassmorphic Desktop / Laptop Fixed Left Side Navbar */
         <aside
           aria-label="Primary side navigation"
-          className={`hidden lg:flex fixed inset-y-0 left-0 z-50 flex-col justify-between border-r border-paper-200/80 dark:border-white/10 bg-white/95 dark:bg-[#060916]/95 backdrop-blur-2xl transition-[width,background-color,border-color] duration-300 shadow-[4px_0_32px_rgba(15,23,42,0.08)] dark:shadow-[6px_0_40px_rgba(0,0,0,0.55)] ${
+          className={`hidden lg:flex fixed inset-y-0 left-0 z-50 flex-col justify-between border-r pro-sidebar-surface ${
             isRail ? 'w-[76px]' : 'w-[228px]'
           }`}
         >
@@ -261,16 +263,33 @@ export default function Navbar({
                 </button>
               )
             ) : (
-              <a
-                href="#contact"
-                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 transition-colors"
-              >
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-                </span>
-                <span className="truncate">{availabilityLabel}</span>
-              </a>
+              <div className="space-y-1.5">
+                <a
+                  href="#contact"
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 transition-colors"
+                >
+                  <span className="relative flex h-2 w-2 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                  </span>
+                  <span className="truncate">{availabilityLabel}</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={onOpenUiModal}
+                  title="Change Pro UI & BG Engine Preset"
+                  className="focus-ring w-full flex items-center justify-between gap-2 px-2.5 py-1.5 pro-sidebar-card text-left hover:opacity-90 transition-opacity"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] theme-accent-text font-semibold truncate">
+                    <Palette size={11} className="shrink-0" />
+                    <span className="truncate">{activePresetName}</span>
+                  </span>
+                  <span className="font-mono text-[9px] text-ink-400 dark:text-slate-400 uppercase shrink-0">
+                    UI/BG
+                  </span>
+                </button>
+              </div>
             )}
           </div>
 
@@ -293,8 +312,8 @@ export default function Navbar({
                     isRail ? 'justify-center px-1.5' : 'gap-2.5 px-2'
                   } h-9 rounded-xl transition-all duration-200 ${
                     isActive
-                      ? 'bg-gradient-to-r from-sky-500/15 via-violet-500/10 to-transparent text-ink-900 dark:text-white font-semibold border border-sky-400/35 shadow-[0_4px_16px_rgba(var(--accent-rgb),0.14)]'
-                      : 'text-ink-600 dark:text-slate-300 hover:bg-paper-100/90 dark:hover:bg-white/[0.05] hover:text-ink-900 dark:hover:text-white border border-transparent'
+                      ? 'pro-sidebar-nav-active text-ink-900 dark:text-white font-semibold'
+                      : 'text-ink-600 dark:text-slate-300 hover:bg-paper-100/80 dark:hover:bg-white/[0.06] hover:text-ink-900 dark:hover:text-white border border-transparent'
                   }`}
                 >
                   <span
@@ -318,9 +337,9 @@ export default function Navbar({
           </nav>
 
           {/* Bottom Glass Arcade + Actions Deck */}
-          <div className="relative p-2.5 border-t border-paper-200/75 dark:border-white/10 space-y-2 bg-paper-50/60 dark:bg-white/[0.015]">
+          <div className="relative p-2.5 border-t border-paper-200/75 dark:border-white/10 space-y-2">
             {/* Arcade Highlight Card */}
-            <div className={`${isRail ? 'space-y-1.5' : 'p-2 rounded-2xl border border-paper-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] space-y-1.5 shadow-sm'}`}>
+            <div className={`${isRail ? 'space-y-1.5' : 'p-2 pro-sidebar-card space-y-1.5 shadow-sm'}`}>
               <button
                 type="button"
                 onClick={onOpenGames}
@@ -328,7 +347,7 @@ export default function Navbar({
                 title="Play 51+ Games (RAJESH ARCADE)"
                 className={`focus-ring w-full inline-flex items-center justify-center ${
                   isRail ? 'px-0 h-9 rounded-xl' : 'justify-between px-2.5 h-8 rounded-xl'
-                } border border-sky-400/40 bg-gradient-to-r from-sky-500/15 via-violet-500/15 to-cyan-400/15 text-[11px] font-mono font-bold text-sky-700 dark:text-cyan-200 hover:border-sky-400 transition-colors`}
+                } border theme-accent-soft text-[11px] font-mono font-bold hover:opacity-90 transition-opacity`}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Gamepad2 size={14} className="theme-accent-text shrink-0" />
@@ -483,7 +502,7 @@ export default function Navbar({
       )}
 
       {/* 3. Mobile / Tablet Compact Top Bar + Unified Pro Glass Drawer */}
-      <header className="lg:hidden sticky top-0 z-50 border-b border-paper-200/75 dark:border-white/10 bg-white/90 dark:bg-[#060916]/90 backdrop-blur-xl">
+      <header className="lg:hidden sticky top-0 z-50 border-b pro-sidebar-surface">
         <div className="dev-container h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -551,7 +570,7 @@ export default function Navbar({
             className="fixed inset-0 bg-black/65 backdrop-blur-sm"
           />
 
-          <div className="relative z-10 w-72 max-w-[85vw] h-full border-r border-paper-200 dark:border-white/10 bg-white dark:bg-[#060916] flex flex-col justify-between shadow-2xl overflow-y-auto">
+          <div className="relative z-10 w-72 max-w-[85vw] h-full border-r pro-sidebar-surface flex flex-col justify-between shadow-2xl overflow-y-auto">
             <div className="p-4 space-y-3 border-b border-paper-200 dark:border-white/10">
               <div className="flex items-center justify-between gap-2">
                 <a
@@ -579,9 +598,22 @@ export default function Navbar({
                 </button>
               </div>
 
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-emerald-400/35 bg-emerald-500/10 font-mono text-[10.5px] text-emerald-700 dark:text-emerald-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{availabilityLabel}</span>
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-emerald-400/35 bg-emerald-500/10 font-mono text-[10.5px] text-emerald-700 dark:text-emerald-300">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>{availabilityLabel}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setDrawerOpen(false); onOpenUiModal?.() }}
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 pro-sidebar-card font-mono text-[10.5px] theme-accent-text font-semibold"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Palette size={12} />
+                    <span className="truncate">{activePresetName}</span>
+                  </span>
+                  <span className="text-[9px] text-ink-400">UI/BG</span>
+                </button>
               </div>
             </div>
 
@@ -596,7 +628,7 @@ export default function Navbar({
                     onClick={() => setDrawerOpen(false)}
                     className={`flex items-center gap-2.5 px-2.5 h-10 rounded-xl transition-all ${
                       isActive
-                        ? 'bg-gradient-to-r from-sky-500/15 to-transparent border border-sky-400/35 text-ink-900 dark:text-white font-semibold'
+                        ? 'pro-sidebar-nav-active text-ink-900 dark:text-white font-semibold'
                         : 'text-ink-700 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-white/5'
                     }`}
                   >
@@ -609,15 +641,15 @@ export default function Navbar({
               })}
             </nav>
 
-            <div className="p-3.5 border-t border-paper-200 dark:border-white/10 space-y-2.5 bg-paper-50/60 dark:bg-white/[0.015]">
-              <div className="p-2.5 rounded-2xl border border-paper-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] space-y-2">
+            <div className="p-3.5 border-t border-paper-200 dark:border-white/10 space-y-2.5">
+              <div className="p-2.5 pro-sidebar-card space-y-2">
                 <button
                   type="button"
                   onClick={() => {
                     setDrawerOpen(false)
                     onOpenGames?.()
                   }}
-                  className="w-full flex items-center justify-between px-3 h-9 rounded-xl border border-sky-400/45 bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono text-xs font-bold"
+                  className="w-full flex items-center justify-between px-3 h-9 rounded-xl border theme-accent-soft font-mono text-xs font-bold"
                 >
                   <span className="inline-flex items-center gap-2">
                     <Gamepad2 size={15} />

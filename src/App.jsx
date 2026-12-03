@@ -251,6 +251,7 @@ export default function App() {
         toggleTheme={toggleTheme}
         profile={portfolioData.profile}
         sections={portfolioData.sections}
+        ui={portfolioData.ui}
         sidebarLayout={portfolioData.ui?.sidebarLayout || 'left-glass'}
         editMode={editMode}
         onToggleEditMode={() => setEditMode((m) => !m)}
