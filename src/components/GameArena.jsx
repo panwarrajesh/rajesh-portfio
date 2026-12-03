@@ -85,11 +85,23 @@ function GameCard({ game, best, isFav, onToggleFav, onPlay }) {
   )
 }
 
-export default function GameArena({ open, onClose }) {
+export default function GameArena({ open, onClose, initialGameId = null, onConsumeInitialGame }) {
   const [section, setSection] = useState('home')
   const [query, setQuery] = useState('')
   const [activeGame, setActiveGame] = useState(null)
   const [profile, setProfile] = useState(loadArcadeProfile)
+
+  useEffect(() => {
+    if (!open) {
+      setActiveGame(null)
+      return
+    }
+    if (initialGameId) {
+      const found = GAMES_50.find((g) => g.id === initialGameId)
+      if (found) setActiveGame(found)
+      onConsumeInitialGame?.()
+    }
+  }, [open, initialGameId, onConsumeInitialGame])
 
   useEffect(() => {
     if (!open) return
@@ -243,6 +255,32 @@ export default function GameArena({ open, onClose }) {
       <div className="flex-1 flex overflow-hidden">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex w-56 shrink-0 flex-col border-r border-white/10 bg-[#060915] p-3 overflow-y-auto space-y-1">
+          <div className="mb-2 pb-2.5 border-b border-white/10 space-y-1.5">
+            <div className="px-2 font-mono text-[9.5px] uppercase tracking-widest text-amber-300/80">
+              Featured 2 Games
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { id: 'chess', label: 'Chess', icon: '♟️', cls: 'border-sky-400/35 bg-sky-500/15 text-sky-200 hover:border-sky-400' },
+                { id: 'tekken-3', label: 'Tekken 3', icon: '🥊', cls: 'border-amber-400/40 bg-amber-500/15 text-amber-200 hover:border-amber-400' },
+              ].map((fg) => (
+                <button
+                  key={fg.id}
+                  type="button"
+                  onClick={() => {
+                    playSfx('click')
+                    const found = GAMES_50.find((g) => g.id === fg.id)
+                    if (found) setActiveGame(found)
+                  }}
+                  className={`flex items-center justify-center gap-1 h-8 px-1.5 rounded-lg border font-mono text-[10.5px] font-semibold transition-colors ${fg.cls}`}
+                >
+                  <span>{fg.icon}</span>
+                  <span className="truncate">{fg.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {ARCADE_NAV.map((item) => {
             const active = section === item.id
             return (

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { playSfx } from '../../services/arcadeSound.js'
+import { playSfx, unlockArcadeAudio } from '../../services/arcadeSound.js'
 
 /* =============================================================
  * 1. CHESS (8x8 Legal Moves + Smart AI + 2P Local Mode)
@@ -104,6 +104,7 @@ export function ChessGame({ difficulty, onScore, onMatchEnd }) {
   }
 
   const clickCell = (r, c) => {
+    unlockArcadeAudio()
     if (over) return
     if (vsAI && turn === 'b') return
 
@@ -192,7 +193,7 @@ export function ChessGame({ difficulty, onScore, onMatchEnd }) {
         </span>
       </div>
 
-      <div className="grid grid-cols-8 border-2 border-white/15 rounded-xl overflow-hidden w-full max-w-[360px] aspect-square shadow-2xl">
+      <div className="grid grid-cols-8 border-2 border-white/15 rounded-xl overflow-hidden w-[min(90vw,360px)] aspect-square shadow-2xl touch-manipulation">
         {board.map((row, r) =>
           row.map((cell, c) => {
             const dark = (r + c) % 2 === 1

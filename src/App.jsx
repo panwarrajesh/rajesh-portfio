@@ -45,6 +45,7 @@ export default function App() {
   const [resumeOpen, setResumeOpen] = useState(false)
   const [resumeMode, setResumeMode] = useState('landing')
   const [gamesOpen, setGamesOpen] = useState(false)
+  const [launchGameId, setLaunchGameId] = useState(null)
   const [googleHubOpen, setGoogleHubOpen] = useState(false)
   const [editDataOpen, setEditDataOpen] = useState(false)
   const [editInitialTab, setEditInitialTab] = useState('profile')
@@ -99,9 +100,11 @@ export default function App() {
         setEditDataOpen(true)
       } else if (cmd.type === 'open-google-hub') {
         setGoogleHubOpen(true)
-      } else if (cmd.type === 'open-tekken-3') {
+      } else if (cmd.type === 'open-tekken-3' || (cmd.type === 'open-arcade-game' && cmd.gameId)) {
+        const targetGame = cmd.type === 'open-tekken-3' ? 'tekken-3' : cmd.gameId
+        setLaunchGameId(targetGame)
         setGamesOpen(true)
-        setTimeout(() => window.dispatchEvent(new CustomEvent('launch-arcade-game', { detail: 'tekken-3' })), 80)
+        setTimeout(() => window.dispatchEvent(new CustomEvent('launch-arcade-game', { detail: targetGame })), 60)
       } else if (cmd.type === 'scroll-to' && cmd.sectionId) {
         document.getElementById(cmd.sectionId)?.scrollIntoView({ behavior: 'smooth' })
       } else if (cmd.type === 'patch-profile' && cmd.partial) {
@@ -252,7 +255,15 @@ export default function App() {
         editMode={editMode}
         onToggleEditMode={() => setEditMode((m) => !m)}
         onOpenResume={openResume}
-        onOpenGames={() => setGamesOpen(true)}
+        onOpenGames={() => {
+          setLaunchGameId(null)
+          setGamesOpen(true)
+        }}
+        onOpenGame={(gameId) => {
+          setLaunchGameId(gameId)
+          setGamesOpen(true)
+          setTimeout(() => window.dispatchEvent(new CustomEvent('launch-arcade-game', { detail: gameId })), 60)
+        }}
         onOpenEditData={() => openEditStudio('profile')}
         onOpenUiModal={() => dispatchPortfolioCommand({ type: 'open-ui-modal' })}
         collapsed={sidebarCollapsed}
@@ -405,7 +416,15 @@ export default function App() {
         onOpenGames={() => setGamesOpen(true)}
       />
       <ResumeEngine open={resumeOpen} onClose={closeResume} initialMode={resumeMode} />
-      <GameArena open={gamesOpen} onClose={() => setGamesOpen(false)} />
+      <GameArena
+        open={gamesOpen}
+        onClose={() => {
+          setGamesOpen(false)
+          setLaunchGameId(null)
+        }}
+        initialGameId={launchGameId}
+        onConsumeInitialGame={() => setLaunchGameId(null)}
+      />
       <GoogleHubModal open={googleHubOpen} onClose={() => setGoogleHubOpen(false)} />
       <HireMeModal open={hireOpen} onClose={() => setHireOpen(false)} profile={portfolioData.profile} />
       <EditDataModal

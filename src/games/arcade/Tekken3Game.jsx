@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Flame, Maximize2, Minimize2, Shield, Swords, Users, Cpu } from 'lucide-react'
-import { playSfx } from '../../services/arcadeSound.js'
+import { playSfx, unlockArcadeAudio } from '../../services/arcadeSound.js'
 
 const W = 960
 const H = 480
@@ -10,6 +10,7 @@ export const TEKKEN_FIGHTERS = [
   {
     id: 'jin',
     name: 'JIN KAZAMA',
+    icon: '⚡',
     style: 'Kazama Style Karate',
     hair: '#111827',
     skin: '#F1C27D',
@@ -24,6 +25,7 @@ export const TEKKEN_FIGHTERS = [
   {
     id: 'kazuya',
     name: 'KAZUYA MISHIMA',
+    icon: '😈',
     style: 'Mishima Karate',
     hair: '#0F172A',
     skin: '#E0AC69',
@@ -38,6 +40,7 @@ export const TEKKEN_FIGHTERS = [
   {
     id: 'hwoarang',
     name: 'HWOARANG',
+    icon: '🌪️',
     style: 'Taekwondo Master',
     hair: '#EA580C',
     skin: '#F5CBA7',
@@ -52,6 +55,7 @@ export const TEKKEN_FIGHTERS = [
   {
     id: 'king',
     name: 'KING',
+    icon: '🐯',
     style: 'Lucha Libre Wrestling',
     hair: '#D97706',
     skin: '#D97706',
@@ -67,6 +71,7 @@ export const TEKKEN_FIGHTERS = [
   {
     id: 'paul',
     name: 'PAUL PHOENIX',
+    icon: '🔥',
     style: 'Judo & Burning Fist',
     hair: '#FACC15',
     skin: '#F1C27D',
@@ -82,6 +87,7 @@ export const TEKKEN_FIGHTERS = [
   {
     id: 'nina',
     name: 'NINA WILLIAMS',
+    icon: '💜',
     style: 'Assassin Aikido',
     hair: '#FDE047',
     skin: '#FDE6C4',
@@ -96,10 +102,10 @@ export const TEKKEN_FIGHTERS = [
 ]
 
 const STAGES = [
-  { id: 'dojo', name: 'Mishima Dojo', skyTop: '#0F172A', skyBot: '#31102F', floor: '#78350F', accent: '#F59E0B' },
-  { id: 'kyoto', name: 'Kyoto Midnight', skyTop: '#061224', skyBot: '#1E1B4B', floor: '#1E293B', accent: '#38BDF8' },
-  { id: 'helipad', name: 'Skyline Helipad', skyTop: '#090D16', skyBot: '#1F2937', floor: '#334155', accent: '#10B981' },
-  { id: 'tiger', name: 'Crimson Arena', skyTop: '#1F080E', skyBot: '#450A0A', floor: '#292524', accent: '#F43F5E' },
+  { id: 'dojo', name: 'Mishima Dojo', icon: '⛩️', skyTop: '#0F172A', skyBot: '#451232', floor: '#78350F', accent: '#F59E0B' },
+  { id: 'kyoto', name: 'Kyoto Midnight', icon: '🌙', skyTop: '#040B1A', skyBot: '#1E1B4B', floor: '#1E293B', accent: '#38BDF8' },
+  { id: 'helipad', name: 'Skyline Helipad', icon: '🚁', skyTop: '#050814', skyBot: '#132A3E', floor: '#334155', accent: '#10B981' },
+  { id: 'tiger', name: 'Crimson Arena', icon: '🏟️', skyTop: '#1A060B', skyBot: '#450A0A', floor: '#292524', accent: '#F43F5E' },
 ]
 
 function makeFighterState(def, x, facing) {
@@ -148,6 +154,7 @@ export default function Tekken3Game({
   const endedRef = useRef(false)
 
   const initFight = useCallback(() => {
+    unlockArcadeAudio()
     endedRef.current = false
     const f1 = TEKKEN_FIGHTERS[p1Idx] || TEKKEN_FIGHTERS[0]
     const f2 = TEKKEN_FIGHTERS[p2Idx] || TEKKEN_FIGHTERS[1]
@@ -174,6 +181,7 @@ export default function Tekken3Game({
   }, [p1Idx, p2Idx, stageIdx])
 
   const triggerAction = useCallback((who, move) => {
+    unlockArcadeAudio()
     actionQueueRef.current.push({ who, move })
   }, [])
 
@@ -247,11 +255,11 @@ export default function Tekken3Game({
       if (move === 'jab') {
         f.stateTimer = 18
         f.vx = f.facing * 2.5
-        playSfx('click')
+        playSfx('punch')
       } else if (move === 'kick') {
         f.stateTimer = 24
         f.vx = f.facing * 4.2
-        playSfx('hit')
+        playSfx('kick')
       } else if (move === 'special') {
         f.rage = Math.max(0, f.rage - 40)
         f.stateTimer = 34
@@ -268,7 +276,7 @@ export default function Tekken3Game({
             color: f.def.glow,
           })
         }
-        playSfx('score')
+        playSfx('special')
       }
     }
 
@@ -296,11 +304,11 @@ export default function Tekken3Game({
           onScore?.(gs.score)
         }
         spawnSparks(defender.x, defender.y - 75, isSpecial ? attacker.def.glow : '#FBBF24', isSpecial ? 22 : 12)
-        playSfx(isSpecial ? 'win' : 'hit')
+        playSfx(defender.hp <= 0 ? 'ko' : isSpecial ? 'special' : 'hit')
       } else {
         defender.vx = attacker.facing * (knockX * 0.45)
         spawnSparks(defender.x - defender.facing * 18, defender.y - 75, '#38BDF8', 7)
-        playSfx('click')
+        playSfx('block')
       }
     }
 
@@ -580,56 +588,7 @@ export default function Tekken3Game({
         ctx.translate((Math.random() - 0.5) * gs.shake, (Math.random() - 0.5) * gs.shake)
       }
 
-      // Sky gradient
-      const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
-      sky.addColorStop(0, st.skyTop)
-      sky.addColorStop(1, st.skyBot)
-      ctx.fillStyle = sky
-      ctx.fillRect(0, 0, W, GROUND_Y)
-
-      // Distant mountains / pagoda silhouette
-      ctx.fillStyle = 'rgba(0,0,0,0.32)'
-      ctx.beginPath()
-      ctx.moveTo(0, GROUND_Y)
-      ctx.lineTo(140, 260)
-      ctx.lineTo(290, 330)
-      ctx.lineTo(480, 220)
-      ctx.lineTo(660, 320)
-      ctx.lineTo(830, 245)
-      ctx.lineTo(W, 310)
-      ctx.lineTo(W, GROUND_Y)
-      ctx.closePath()
-      ctx.fill()
-
-      // Stage Pillars / Neon Horizon
-      ctx.strokeStyle = `${st.accent}44`
-      ctx.lineWidth = 2
-      for (let gx = 80; gx < W; gx += 160) {
-        ctx.beginPath()
-        ctx.moveTo(gx, 110)
-        ctx.lineTo(gx, GROUND_Y)
-        ctx.stroke()
-      }
-
-      // 3D Perspective Arena Floor
-      const flr = ctx.createLinearGradient(0, GROUND_Y, 0, H)
-      flr.addColorStop(0, st.floor)
-      flr.addColorStop(1, '#020617')
-      ctx.fillStyle = flr
-      ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y)
-
-      ctx.strokeStyle = `${st.accent}66`
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(0, GROUND_Y)
-      ctx.lineTo(W, GROUND_Y)
-      ctx.stroke()
-      for (let i = -5; i <= 5; i++) {
-        ctx.beginPath()
-        ctx.moveTo(W / 2 + i * 75, GROUND_Y)
-        ctx.lineTo(W / 2 + i * 145, H)
-        ctx.stroke()
-      }
+      drawStageBackground(ctx, st)
 
       // Draw Fighters
       drawFighter(ctx, gs.p1)
@@ -692,6 +651,7 @@ export default function Tekken3Game({
   }, [screen, paused, difficulty, vsMode, onScore, on2PScore, onMatchEnd])
 
   const setPad = (who, dir, val) => {
+    if (val) unlockArcadeAudio()
     touchRef.current[who][dir] = val
   }
 
@@ -744,25 +704,41 @@ export default function Tekken3Game({
         </div>
 
         {/* VS Matchup Cards */}
-        <div className="grid sm:grid-cols-2 gap-3">
-          <div className="rounded-xl border border-sky-400/35 bg-sky-500/10 p-3 flex items-center justify-between">
-            <div>
-              <div className="font-mono text-[10px] text-sky-300">PLAYER 1</div>
-              <div className="font-display font-bold text-lg text-white">{f1.name}</div>
-              <div className="font-mono text-[11px] text-slate-300">{f1.style} · {f1.specialName}</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-sky-400/35 bg-sky-500/10 p-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shadow shrink-0 border border-white/20"
+                style={{ backgroundColor: `${f1.accent}33` }}
+              >
+                {f1.icon}
+              </span>
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] text-sky-300">PLAYER 1</div>
+                <div className="font-display font-bold text-base sm:text-lg text-white truncate">{f1.name}</div>
+                <div className="font-mono text-[10.5px] text-slate-300 truncate">{f1.style}</div>
+              </div>
             </div>
-            <span className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white shadow" style={{ backgroundColor: f1.accent }}>
+            <span className="px-2.5 h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold text-white shadow shrink-0" style={{ backgroundColor: f1.accent }}>
               P1
             </span>
           </div>
 
-          <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-3 flex items-center justify-between">
-            <div>
-              <div className="font-mono text-[10px] text-rose-300">{vsMode === '2p' ? 'PLAYER 2' : 'CPU RIVAL'}</div>
-              <div className="font-display font-bold text-lg text-white">{f2.name}</div>
-              <div className="font-mono text-[11px] text-slate-300">{f2.style} · {f2.specialName}</div>
+          <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shadow shrink-0 border border-white/20"
+                style={{ backgroundColor: `${f2.accent}33` }}
+              >
+                {f2.icon}
+              </span>
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] text-rose-300">{vsMode === '2p' ? 'PLAYER 2' : 'CPU RIVAL'}</div>
+                <div className="font-display font-bold text-base sm:text-lg text-white truncate">{f2.name}</div>
+                <div className="font-mono text-[10.5px] text-slate-300 truncate">{f2.style}</div>
+              </div>
             </div>
-            <span className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white shadow" style={{ backgroundColor: f2.accent }}>
+            <span className="px-2.5 h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold text-white shadow shrink-0" style={{ backgroundColor: f2.accent }}>
               {vsMode === '2p' ? 'P2' : 'CPU'}
             </span>
           </div>
@@ -785,15 +761,23 @@ export default function Tekken3Game({
                 }`}
               >
                 <div>
-                  <div className="h-2 w-full rounded-full mb-2" style={{ backgroundColor: f.accent }} />
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span
+                      className="w-9 h-9 rounded-lg flex items-center justify-center text-xl border border-white/15 shrink-0"
+                      style={{ backgroundColor: `${f.accent}28` }}
+                    >
+                      {f.icon}
+                    </span>
+                    <div className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: f.accent }} />
+                  </div>
                   <div className="font-display font-bold text-xs text-white truncate">{f.name}</div>
                   <div className="text-[10px] text-slate-400 truncate">{f.style}</div>
                 </div>
                 <div className="flex gap-1">
                   <button
                     type="button"
-                    onClick={() => setP1Idx(idx)}
-                    className={`flex-1 h-6 rounded text-[10px] font-mono font-bold ${
+                    onClick={() => { unlockArcadeAudio(); playSfx('click'); setP1Idx(idx) }}
+                    className={`flex-1 h-7 rounded text-[10px] font-mono font-bold ${
                       isP1 ? 'bg-sky-500 text-white' : 'bg-white/10 text-slate-300 hover:bg-sky-500/40'
                     }`}
                   >
@@ -801,8 +785,8 @@ export default function Tekken3Game({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setP2Idx(idx)}
-                    className={`flex-1 h-6 rounded text-[10px] font-mono font-bold ${
+                    onClick={() => { unlockArcadeAudio(); playSfx('click'); setP2Idx(idx) }}
+                    className={`flex-1 h-7 rounded text-[10px] font-mono font-bold ${
                       isP2 ? 'bg-rose-500 text-white' : 'bg-white/10 text-slate-300 hover:bg-rose-500/40'
                     }`}
                   >
@@ -821,14 +805,15 @@ export default function Tekken3Game({
               <button
                 key={st.id}
                 type="button"
-                onClick={() => setStageIdx(idx)}
-                className={`px-3 h-8 rounded-lg font-mono text-xs border ${
+                onClick={() => { unlockArcadeAudio(); playSfx('click'); setStageIdx(idx) }}
+                className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg font-mono text-xs border ${
                   stageIdx === idx
                     ? 'border-amber-400 bg-amber-500/20 text-amber-300 font-semibold'
                     : 'border-white/10 bg-white/5 text-slate-300'
                 }`}
               >
-                {st.name}
+                <span>{st.icon}</span>
+                <span>{st.name}</span>
               </button>
             ))}
           </div>
@@ -881,16 +866,15 @@ export default function Tekken3Game({
         </div>
       </div>
 
-      {/* Responsive Touch + Mouse Arcade Controls (P1 & optional P2) */}
-      <div className="w-full rounded-2xl border border-white/10 bg-[#0B1022]/90 px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 select-none touch-none">
-        {/* P1 D-Pad */}
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[10px] text-sky-400 mr-1 hidden sm:inline">MOVE:</span>
+      {/* Responsive Mobile & Desktop Arcade Pad */}
+      <div className="w-full rounded-2xl border border-white/10 bg-[#0B1022]/95 px-2.5 sm:px-4 py-2.5 flex items-center justify-between gap-2 sm:gap-4 select-none touch-none shadow-xl">
+        {/* Left Ergonomic D-Pad */}
+        <div className="flex items-center gap-1 sm:gap-1.5">
           {[
-            { label: '◀', dir: 'left' },
-            { label: '▲', dir: 'up' },
-            { label: '▼ BLK', dir: 'down' },
-            { label: '▶', dir: 'right' },
+            { label: '◀', sub: 'BACK', dir: 'left' },
+            { label: '▲', sub: 'JUMP', dir: 'up' },
+            { label: '▼', sub: 'BLK', dir: 'down' },
+            { label: '▶', sub: 'FWD', dir: 'right' },
           ].map((btn) => (
             <button
               key={btn.dir}
@@ -899,40 +883,51 @@ export default function Tekken3Game({
               onPointerUp={() => setPad('p1', btn.dir, false)}
               onPointerLeave={() => setPad('p1', btn.dir, false)}
               onPointerCancel={() => setPad('p1', btn.dir, false)}
-              className="px-3 h-10 rounded-xl border border-white/15 bg-white/5 active:bg-sky-500/40 font-mono text-xs font-bold text-white"
+              className={`w-11 h-11 sm:w-12 sm:h-11 rounded-2xl border flex flex-col items-center justify-center leading-none transition-transform active:scale-90 ${
+                btn.dir === 'down'
+                  ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
+                  : 'border-white/20 bg-white/10 active:bg-sky-500/45 text-white'
+              }`}
             >
-              {btn.label}
+              <span className="text-sm font-bold">{btn.label}</span>
+              <span className="font-mono text-[8px] opacity-75 mt-0.5">{btn.sub}</span>
             </button>
           ))}
         </div>
 
-        {/* Center Keyboard Hint */}
-        <div className="hidden xl:block font-mono text-[10px] text-slate-400">
+        {/* Center Keyboard Hint (Large Desktops only) */}
+        <div className="hidden xl:block font-mono text-[10px] text-slate-400 text-center">
           P1: WASD Move/Block · J Punch · K Kick · L Special {vsMode === '2p' ? '| P2: Arrows · 1/2/3' : ''}
         </div>
 
-        {/* P1 Action Combat Buttons */}
-        <div className="flex items-center gap-2">
+        {/* Right Arcade Action Buttons (Iconic Phone Fight Buttons) */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onPointerDown={() => triggerAction('p1', 'jab')}
-            className="px-3.5 h-10 rounded-xl bg-sky-500/25 border border-sky-400/50 active:scale-95 font-mono text-xs font-bold text-sky-200"
+            aria-label="Punch"
+            className="w-12 h-12 sm:w-auto sm:px-3.5 sm:h-11 rounded-full sm:rounded-xl bg-sky-500/25 border-2 border-sky-400/70 active:scale-90 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 font-mono text-[9px] sm:text-xs font-bold text-sky-100 shadow-lg"
           >
-            PUNCH (J)
+            <span className="text-sm sm:text-base leading-none">👊</span>
+            <span>JAB</span>
           </button>
           <button
             type="button"
             onPointerDown={() => triggerAction('p1', 'kick')}
-            className="px-3.5 h-10 rounded-xl bg-amber-500/25 border border-amber-400/50 active:scale-95 font-mono text-xs font-bold text-amber-200"
+            aria-label="Kick"
+            className="w-12 h-12 sm:w-auto sm:px-3.5 sm:h-11 rounded-full sm:rounded-xl bg-amber-500/25 border-2 border-amber-400/70 active:scale-90 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 font-mono text-[9px] sm:text-xs font-bold text-amber-100 shadow-lg"
           >
-            KICK (K)
+            <span className="text-sm sm:text-base leading-none">🦶</span>
+            <span>KICK</span>
           </button>
           <button
             type="button"
             onPointerDown={() => triggerAction('p1', 'special')}
-            className="inline-flex items-center gap-1 px-3.5 h-10 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 active:scale-95 font-mono text-xs font-bold text-white shadow"
+            aria-label="Special Rage Attack"
+            className="w-12 h-12 sm:w-auto sm:px-3.5 sm:h-11 rounded-full sm:rounded-xl bg-gradient-to-br from-rose-500 via-orange-500 to-amber-500 border-2 border-amber-200/60 active:scale-90 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 font-mono text-[9px] sm:text-xs font-bold text-white shadow-[0_0_18px_rgba(244,63,94,0.55)]"
           >
-            <Flame size={13} /> SPECIAL (L)
+            <Flame size={14} className="shrink-0" />
+            <span>RAGE</span>
           </button>
         </div>
       </div>
@@ -941,22 +936,211 @@ export default function Tekken3Game({
 }
 
 /* ---------------------------------------------------------------- */
-/* Canvas Drawing Helpers (Tekken 3 Fighters & HUD)                 */
+/* Canvas Drawing Helpers (Tekken 3 Stages, Fighters & HUD)         */
 /* ---------------------------------------------------------------- */
+
+function drawStageBackground(ctx, st) {
+  const t = Date.now() * 0.0018
+
+  // Sky Gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
+  sky.addColorStop(0, st.skyTop)
+  sky.addColorStop(1, st.skyBot)
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, W, GROUND_Y)
+
+  if (st.id === 'dojo') {
+    // Sunset Sun behind mountains
+    const sun = ctx.createRadialGradient(W / 2, 185, 16, W / 2, 185, 130)
+    sun.addColorStop(0, 'rgba(251, 146, 60, 0.9)')
+    sun.addColorStop(0.5, 'rgba(239, 68, 68, 0.35)')
+    sun.addColorStop(1, 'rgba(239, 68, 68, 0)')
+    ctx.fillStyle = sun
+    ctx.beginPath()
+    ctx.arc(W / 2, 185, 130, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Misty mountain silhouette
+    ctx.fillStyle = 'rgba(15, 12, 24, 0.55)'
+    ctx.beginPath()
+    ctx.moveTo(0, GROUND_Y)
+    ctx.lineTo(150, 260)
+    ctx.lineTo(310, 325)
+    ctx.lineTo(480, 230)
+    ctx.lineTo(660, 320)
+    ctx.lineTo(840, 250)
+    ctx.lineTo(W, 305)
+    ctx.lineTo(W, GROUND_Y)
+    ctx.closePath()
+    ctx.fill()
+
+    // Classic Wooden Torii Gate centered in back
+    ctx.fillStyle = '#7C2D12'
+    ctx.fillRect(W / 2 - 125, 165, 18, GROUND_Y - 165)
+    ctx.fillRect(W / 2 + 107, 165, 18, GROUND_Y - 165)
+    ctx.fillStyle = '#B91C1C'
+    ctx.fillRect(W / 2 - 165, 148, 330, 22)
+    ctx.fillRect(W / 2 - 140, 195, 280, 14)
+    ctx.fillStyle = '#F59E0B'
+    ctx.fillRect(W / 2 - 10, 170, 20, 25)
+
+    // Swaying Glowing Dojo Lanterns
+    ;[150, 300, 660, 810].forEach((lx, i) => {
+      const sway = Math.sin(t + i) * 3
+      ctx.strokeStyle = 'rgba(245,158,11,0.4)'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(lx, 0)
+      ctx.lineTo(lx + sway, 126)
+      ctx.stroke()
+
+      ctx.fillStyle = '#FBBF24'
+      ctx.beginPath()
+      ctx.ellipse(lx + sway, 144, 15, 22, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = 'rgba(251,191,36,0.22)'
+      ctx.beginPath()
+      ctx.arc(lx + sway, 144, 34, 0, Math.PI * 2)
+      ctx.fill()
+    })
+  } else if (st.id === 'kyoto') {
+    // Full Glowing Moon
+    const moon = ctx.createRadialGradient(720, 118, 18, 720, 118, 120)
+    moon.addColorStop(0, 'rgba(224, 242, 254, 0.95)')
+    moon.addColorStop(0.35, 'rgba(56, 189, 248, 0.35)')
+    moon.addColorStop(1, 'rgba(56, 189, 248, 0)')
+    ctx.fillStyle = moon
+    ctx.beginPath()
+    ctx.arc(720, 118, 120, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Multi-tiered Pagoda silhouette
+    ctx.fillStyle = '#090D1F'
+    ;[295, 248, 205, 165].forEach((py, tier) => {
+      const pw = 180 - tier * 32
+      ctx.fillRect(W / 2 - pw / 2 + 18, py, pw - 36, 44)
+      ctx.beginPath()
+      ctx.moveTo(W / 2 - pw / 2 - 14, py + 4)
+      ctx.lineTo(W / 2 + pw / 2 + 14, py + 4)
+      ctx.lineTo(W / 2 + pw / 2 - 6, py - 14)
+      ctx.lineTo(W / 2 - pw / 2 + 6, py - 14)
+      ctx.closePath()
+      ctx.fill()
+    })
+    ctx.fillRect(W / 2 - 4, 115, 8, 50)
+
+    // Drifting Fireflies
+    for (let i = 0; i < 18; i++) {
+      const fx = ((i * 89 + t * 22) % W)
+      const fy = 160 + Math.sin(t * 1.4 + i) * 65 + (i % 4) * 35
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(56,189,248,0.8)' : 'rgba(250,204,21,0.75)'
+      ctx.beginPath()
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else if (st.id === 'helipad') {
+    // Sweeping Sky Searchlights
+    ctx.save()
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.08)'
+    for (let b = 0; b < 3; b++) {
+      const bx = 200 + b * 280
+      const sweep = Math.sin(t + b * 1.5) * 110
+      ctx.beginPath()
+      ctx.moveTo(bx, GROUND_Y)
+      ctx.lineTo(bx + sweep - 65, 0)
+      ctx.lineTo(bx + sweep + 65, 0)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+
+    // Illuminated City Skyline
+    const buildings = [
+      [30, 180, 62], [105, 130, 74], [190, 210, 58], [265, 155, 80],
+      [365, 195, 65], [535, 145, 76], [625, 190, 68], [715, 120, 82],
+      [815, 175, 66], [890, 210, 60],
+    ]
+    buildings.forEach(([bx, topY, bw]) => {
+      ctx.fillStyle = '#0B1324'
+      ctx.fillRect(bx, topY, bw, GROUND_Y - topY)
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.35)'
+      for (let wy = topY + 14; wy < GROUND_Y - 16; wy += 18) {
+        for (let wx = bx + 10; wx < bx + bw - 12; wx += 14) {
+          if (((wx + wy) % 3) !== 0) ctx.fillRect(wx, wy, 6, 8)
+        }
+      }
+    })
+  } else {
+    // Crimson Arena Spotlights + Stadium Crowd Silhouettes
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.12)'
+    ctx.beginPath()
+    ctx.moveTo(220, 0)
+    ctx.lineTo(390, GROUND_Y)
+    ctx.lineTo(140, GROUND_Y)
+    ctx.closePath()
+    ctx.fill()
+    ctx.beginPath()
+    ctx.moveTo(W - 220, 0)
+    ctx.lineTo(W - 140, GROUND_Y)
+    ctx.lineTo(W - 390, GROUND_Y)
+    ctx.closePath()
+    ctx.fill()
+
+    // Animated Cheering Crowd Barrier
+    ctx.fillStyle = '#19080E'
+    ctx.fillRect(0, GROUND_Y - 52, W, 52)
+    for (let cx = 20; cx < W; cx += 28) {
+      const cheer = Math.abs(Math.sin(t * 3 + cx * 0.2)) * 8
+      ctx.fillStyle = cx % 56 === 0 ? '#31101C' : '#240B14'
+      ctx.beginPath()
+      ctx.arc(cx, GROUND_Y - 46 - cheer, 11, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    // Glowing Ring Ropes
+    ;[GROUND_Y - 72, GROUND_Y - 44, GROUND_Y - 18].forEach((ry) => {
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(0, ry)
+      ctx.lineTo(W, ry)
+      ctx.stroke()
+    })
+  }
+
+  // 3D Perspective Arena Floor
+  const flr = ctx.createLinearGradient(0, GROUND_Y, 0, H)
+  flr.addColorStop(0, st.floor)
+  flr.addColorStop(1, '#020617')
+  ctx.fillStyle = flr
+  ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y)
+
+  ctx.strokeStyle = `${st.accent}77`
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(0, GROUND_Y)
+  ctx.lineTo(W, GROUND_Y)
+  ctx.stroke()
+  for (let i = -5; i <= 5; i++) {
+    ctx.beginPath()
+    ctx.moveTo(W / 2 + i * 75, GROUND_Y)
+    ctx.lineTo(W / 2 + i * 145, H)
+    ctx.stroke()
+  }
+}
 
 function drawArcadeHud(ctx, gs) {
   const { p1, p2, timer, round } = gs
-  const barW = 340
+  const barW = 328
   const barH = 22
-  const topY = 22
+  const topY = 24
 
-  // Names & Wins
+  // Fighter Icon Badges + Names
   ctx.font = '800 13px "Space Grotesk", sans-serif'
   ctx.fillStyle = '#F8FAFC'
   ctx.textAlign = 'left'
-  ctx.fillText(p1.def.name, 40, topY - 6)
+  ctx.fillText(`${p1.def.icon || '🥊'} ${p1.def.name}`, 40, topY - 7)
   ctx.textAlign = 'right'
-  ctx.fillText(p2.def.name, W - 40, topY - 6)
+  ctx.fillText(`${p2.def.name} ${p2.def.icon || '🤖'}`, W - 40, topY - 7)
 
   // P1 Health Bar (fills from center inward)
   ctx.fillStyle = 'rgba(0,0,0,0.65)'

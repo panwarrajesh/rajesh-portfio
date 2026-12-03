@@ -21,6 +21,7 @@ import {
   Pencil,
   Palette,
 } from 'lucide-react'
+import { unlockArcadeAudio } from '../services/arcadeSound.js'
 
 const LINKS = [
   { href: '#about', key: 'about', label: 'About', icon: User },
@@ -43,6 +44,7 @@ export default function Navbar({
   onToggleEditMode,
   onOpenResume,
   onOpenGames,
+  onOpenGame,
   onOpenEditData,
   onOpenUiModal,
   collapsed = false,
@@ -55,6 +57,12 @@ export default function Navbar({
   const availabilityLabel = profile.availabilityStatus || 'Open to Opportunities'
   const isRail = collapsed || sidebarLayout === 'compact-rail'
   const isTopBar = sidebarLayout === 'top-bar'
+
+  const launchSidebarGame = (gameId) => {
+    unlockArcadeAudio()
+    setDrawerOpen(false)
+    onOpenGame?.(gameId)
+  }
 
   const scrollToContact = () => {
     setDrawerOpen(false)
@@ -108,6 +116,22 @@ export default function Navbar({
                 className="px-3 h-8 rounded-lg pro-gradient-bg text-white font-mono text-[11px] font-bold shadow-sm"
               >
                 HIRE
+              </button>
+              <button
+                type="button"
+                onClick={() => launchSidebarGame('chess')}
+                title="Play Chess"
+                className="px-2 h-8 rounded-lg border border-sky-400/35 bg-sky-500/10 text-sky-600 dark:text-sky-300 font-mono text-[11px] font-semibold"
+              >
+                ♟️ Chess
+              </button>
+              <button
+                type="button"
+                onClick={() => launchSidebarGame('tekken-3')}
+                title="Play Tekken 3"
+                className="px-2 h-8 rounded-lg border border-amber-400/45 bg-amber-500/15 text-amber-600 dark:text-amber-300 font-mono text-[11px] font-semibold"
+              >
+                🥊 Tekken 3
               </button>
               <button
                 type="button"
@@ -282,6 +306,30 @@ export default function Navbar({
             <Gamepad2 size={15} className="theme-accent-text animate-pulse shrink-0" />
             {!isRail && <span>PLAY GAMES</span>}
           </button>
+
+          {/* Direct 2 Featured Sidebar Games: Chess & Tekken 3 */}
+          <div className={`grid ${isRail ? 'grid-cols-1 gap-1.5' : 'grid-cols-2 gap-1.5'}`}>
+            <button
+              type="button"
+              onClick={() => launchSidebarGame('chess')}
+              aria-label="Play Chess"
+              title="Play Chess"
+              className="focus-ring h-8 rounded-xl border border-sky-400/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-300 font-mono text-[10.5px] font-semibold flex items-center justify-center gap-1 transition-colors"
+            >
+              <span>♟️</span>
+              {!isRail && <span>Chess</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => launchSidebarGame('tekken-3')}
+              aria-label="Play Tekken 3"
+              title="Play Tekken 3 Arcade"
+              className="focus-ring h-8 rounded-xl border border-amber-400/45 bg-gradient-to-r from-amber-500/15 to-rose-500/15 hover:border-amber-400 text-amber-600 dark:text-amber-300 font-mono text-[10.5px] font-semibold flex items-center justify-center gap-1 transition-colors"
+            >
+              <span>🥊</span>
+              {!isRail && <span>Tekken 3</span>}
+            </button>
+          </div>
 
           <button
             type="button"
@@ -532,6 +580,25 @@ export default function Navbar({
                 <Gamepad2 size={15} />
                 <span>🎮 PLAY GAMES</span>
               </button>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => launchSidebarGame('chess')}
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-sky-400/40 bg-sky-500/10 text-sky-400 font-mono text-xs font-semibold"
+                >
+                  <span>♟️</span>
+                  <span>Chess</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => launchSidebarGame('tekken-3')}
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-rose-500/20 text-amber-300 font-mono text-xs font-semibold"
+                >
+                  <span>🥊</span>
+                  <span>Tekken 3</span>
+                </button>
+              </div>
 
               <div className="grid grid-cols-3 gap-1.5">
                 <button
