@@ -25,6 +25,7 @@ import SectionDots from './components/SectionDots.jsx'
 import RajeshAIWidget from './components/RajeshAIWidget.jsx'
 import GoogleHubModal from './components/GoogleHubModal.jsx'
 import { loadPortfolioData, savePortfolioData } from './data/portfolioData.js'
+import { Pencil, SlidersHorizontal, Check } from 'lucide-react'
 
 const SECTION_IDS = ['top', 'about', 'skills', 'projects', 'experience', 'services', 'playground', 'contact']
 
@@ -34,7 +35,7 @@ export default function App() {
     try {
       const stored = window.localStorage.getItem('rp-theme')
       if (stored === 'light' || stored === 'dark') return stored
-    } catch {}
+    } catch { }
     return 'dark'
   })
 
@@ -44,6 +45,8 @@ export default function App() {
   const [gamesOpen, setGamesOpen] = useState(false)
   const [googleHubOpen, setGoogleHubOpen] = useState(false)
   const [editDataOpen, setEditDataOpen] = useState(false)
+  const [editInitialTab, setEditInitialTab] = useState('profile')
+  const [editMode, setEditMode] = useState(false)
   const [hireOpen, setHireOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [activeSection, setActiveSection] = useState('top')
@@ -73,7 +76,7 @@ export default function App() {
     if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#050814' : '#F8FAFC')
     try {
       window.localStorage.setItem('rp-theme', theme)
-    } catch {}
+    } catch { }
   }, [theme])
 
   useEffect(() => {
@@ -118,12 +121,45 @@ export default function App() {
     savePortfolioData(nextData)
   }
 
+  const openEditStudio = (tab = 'profile') => {
+    setEditInitialTab(tab)
+    setEditDataOpen(true)
+  }
+
+  const patchSectionField = (sectionKey, key, val) => {
+    handleSaveData({
+      ...portfolioData,
+      [sectionKey]: { ...(portfolioData[sectionKey] || {}), [key]: val },
+    })
+  }
+
+  const patchArrayField = (arrayKey, idx, key, val) => {
+    const next = [...(portfolioData[arrayKey] || [])]
+    if (!next[idx]) return
+    next[idx] = { ...next[idx], [key]: val }
+    handleSaveData({ ...portfolioData, [arrayKey]: next })
+  }
+
   const handleUpdateSkillLevel = (skillId, newLevel) => {
     const next = {
       ...portfolioData,
       skills: portfolioData.skills.map((s) => (s.id === skillId ? { ...s, level: newLevel } : s)),
     }
     handleSaveData(next)
+  }
+
+  const handleAddSkill = (skill) => {
+    handleSaveData({
+      ...portfolioData,
+      skills: [...portfolioData.skills, skill],
+    })
+  }
+
+  const handleDeleteSkill = (skillId) => {
+    handleSaveData({
+      ...portfolioData,
+      skills: portfolioData.skills.filter((s) => s.id !== skillId),
+    })
   }
 
   if (is404) {
@@ -150,43 +186,140 @@ export default function App() {
         activeSection={activeSection}
         theme={theme}
         toggleTheme={toggleTheme}
+        profile={portfolioData.profile}
+        sections={portfolioData.sections}
+        editMode={editMode}
+        onToggleEditMode={() => setEditMode((m) => !m)}
         onOpenResume={openResume}
         onOpenGames={() => setGamesOpen(true)}
-        onOpenEditData={() => setEditDataOpen(true)}
+        onOpenEditData={() => openEditStudio('profile')}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
 
+      {editMode && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[120] flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-2xl border border-sky-400/50 bg-white/95 dark:bg-[#0B1024]/95 backdrop-blur-xl shadow-2xl">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-sky-500 dark:text-sky-300">
+            <Pencil size={12} />
+            <span>Live Edit ON — kisi bhi text ko click karke edit karein</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => openEditStudio('profile')}
+            className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg border border-paper-200 dark:border-white/15 font-mono text-[10.5px] text-ink-700 dark:text-paper-50 hover:border-sky-400"
+          >
+            <SlidersHorizontal size={11} /> Full Studio
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditMode(false)}
+            className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg pro-gradient-bg text-white font-mono text-[10.5px] font-semibold"
+          >
+            <Check size={11} /> Done
+          </button>
+        </div>
+      )}
+
       <div className={`transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[224px]'}`}>
         <main>
-          <Hero profile={portfolioData.profile} onOpenResume={openResume} />
+          <Hero
+            profile={portfolioData.profile}
+            hero={portfolioData.hero}
+            editMode={editMode}
+            onPatchProfile={(key, val) => patchSectionField('profile', key, val)}
+            onPatchHero={(key, val) => patchSectionField('hero', key, val)}
+            onOpenEditStudio={() => openEditStudio('profile')}
+            onOpenResume={openResume}
+          />
           <ResumeEditor />
-          <About
-            profile={portfolioData.profile}
-            projectCount={portfolioData.projects.length}
-            onOpenEditData={() => setEditDataOpen(true)}
-          />
-          <Skills skills={portfolioData.skills} onUpdateSkillLevel={handleUpdateSkillLevel} />
-          <Projects projects={portfolioData.projects} onOpenEditData={() => setEditDataOpen(true)} />
-          <Experience experience={portfolioData.experience} onOpenEditData={() => setEditDataOpen(true)} />
-          <Services />
-          <Playground onOpenGames={() => setGamesOpen(true)} onOpenGoogleHub={() => setGoogleHubOpen(true)} />
-          <Resume onOpen={openResume} onOpenBlank={openResumeBlank} />
-          <Contact
-            profile={portfolioData.profile}
-            onOpenEditData={() => setEditDataOpen(true)}
-            onOpenHireModal={() => setHireOpen(true)}
-          />
+          {portfolioData.sections?.about !== false && (
+            <About
+              profile={portfolioData.profile}
+              about={portfolioData.about}
+              projectCount={portfolioData.projects.length}
+              editMode={editMode}
+              onPatchProfile={(key, val) => patchSectionField('profile', key, val)}
+              onPatchAbout={(key, val) => patchSectionField('about', key, val)}
+              onOpenEditData={() => openEditStudio('about')}
+            />
+          )}
+          {portfolioData.sections?.skills !== false && (
+            <Skills
+              skills={portfolioData.skills}
+              editMode={editMode}
+              onUpdateSkillLevel={handleUpdateSkillLevel}
+              onPatchSkill={(idx, key, val) => patchArrayField('skills', idx, key, val)}
+              onAddSkill={handleAddSkill}
+              onDeleteSkill={handleDeleteSkill}
+              onOpenEditData={() => openEditStudio('skills')}
+            />
+          )}
+          {portfolioData.sections?.projects !== false && (
+            <Projects
+              projects={portfolioData.projects}
+              editMode={editMode}
+              onPatchProject={(idx, key, val) => patchArrayField('projects', idx, key, val)}
+              onOpenEditData={() => openEditStudio('projects')}
+            />
+          )}
+          {portfolioData.sections?.experience !== false && (
+            <Experience
+              experience={portfolioData.experience}
+              editMode={editMode}
+              onPatchExperience={(idx, key, val) => patchArrayField('experience', idx, key, val)}
+              onOpenEditData={() => openEditStudio('experience')}
+            />
+          )}
+          {portfolioData.sections?.services !== false && (
+            <Services
+              services={portfolioData.services}
+              editMode={editMode}
+              onPatchService={(idx, key, val) => patchArrayField('services', idx, key, val)}
+              onOpenEditData={() => openEditStudio('services')}
+            />
+          )}
+          {portfolioData.sections?.playground !== false && (
+            <Playground
+              profile={portfolioData.profile}
+              skills={portfolioData.skills}
+              onOpenGames={() => setGamesOpen(true)}
+              onOpenGoogleHub={() => setGoogleHubOpen(true)}
+            />
+          )}
+          {portfolioData.sections?.resume !== false && (
+            <Resume onOpen={openResume} onOpenBlank={openResumeBlank} />
+          )}
+          {portfolioData.sections?.contact !== false && (
+            <Contact
+              profile={portfolioData.profile}
+              contactSection={portfolioData.contactSection}
+              editMode={editMode}
+              onPatchContact={(key, val) => patchSectionField('contactSection', key, val)}
+              onOpenEditData={() => openEditStudio('contact')}
+              onOpenHireModal={() => setHireOpen(true)}
+            />
+          )}
         </main>
 
         <Footer
           profile={portfolioData.profile}
+          footer={portfolioData.footer}
+          editMode={editMode}
+          onPatchFooter={(key, val) => patchSectionField('footer', key, val)}
+          onPatchProfile={(key, val) => patchSectionField('profile', key, val)}
           onPreview404={() => setIs404(true)}
-          onOpenEditData={() => setEditDataOpen(true)}
+          onOpenEditData={() => openEditStudio('contact')}
         />
       </div>
 
-      <ThemeEngine theme={theme} />
+      <ThemeEngine
+        theme={theme}
+        ui={portfolioData.ui}
+        onUpdateUi={(nextUi) => handleSaveData({ ...portfolioData, ui: nextUi })}
+        editMode={editMode}
+        onToggleEditMode={() => setEditMode((m) => !m)}
+        onOpenStudio={() => openEditStudio('ui')}
+      />
       <RajeshAIWidget
         data={portfolioData}
         onOpenResume={openResume}
@@ -201,6 +334,7 @@ export default function App() {
         onClose={() => setEditDataOpen(false)}
         data={portfolioData}
         onSave={handleSaveData}
+        initialTab={editInitialTab}
       />
       <CommandPalette
         theme={theme}

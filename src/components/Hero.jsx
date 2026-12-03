@@ -19,8 +19,10 @@ import {
   MessageSquare,
   Copy,
   Check,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { trackSpotlight } from '../data/portfolioData.js'
+import EditableText from './EditableText.jsx'
 import { HIRE_CONFIG, isConfiguredSocialUrl } from '../config/hireConfig.js'
 import { OWNER_SESSION_EVENT, getStoredOwnerSession } from '../utils/ownerSession.js'
 import {
@@ -815,13 +817,27 @@ function Hero3DVisual({ profile }) {
   )
 }
 
-export default function Hero({ profile, onOpenResume }) {
+export default function Hero({
+  profile,
+  hero = {},
+  editMode = false,
+  onPatchProfile,
+  onPatchHero,
+  onOpenEditStudio,
+  onOpenResume,
+}) {
+  const phrases =
+    Array.isArray(hero.typingPhrases) && hero.typingPhrases.length > 0
+      ? hero.typingPhrases
+      : TYPING_PHRASES
+
   const [phraseIdx, setPhraseIdx] = useState(0)
   const [charCount, setCharCount] = useState(0)
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
-    const current = TYPING_PHRASES[phraseIdx]
+    const safeIdx = phraseIdx % phrases.length
+    const current = phrases[safeIdx] || ''
     const delay = deleting ? 24 : charCount === current.length ? 1500 : 40
 
     const t = setTimeout(() => {
@@ -830,12 +846,15 @@ export default function Hero({ profile, onOpenResume }) {
       else if (deleting && charCount > 0) setCharCount((c) => c - 1)
       else {
         setDeleting(false)
-        setPhraseIdx((i) => (i + 1) % TYPING_PHRASES.length)
+        setPhraseIdx((i) => (i + 1) % phrases.length)
       }
     }, delay)
 
     return () => clearTimeout(t)
-  }, [phraseIdx, charCount, deleting])
+  }, [phraseIdx, charCount, deleting, phrases])
+
+  const activePhrase = phrases[phraseIdx % phrases.length] || ''
+  const highlights = Array.isArray(hero.highlights) ? hero.highlights : []
 
   return (
     <section
@@ -844,17 +863,38 @@ export default function Hero({ profile, onOpenResume }) {
     >
       <ParticleBackdrop />
 
-      {/* Aurora Mesh Glows */}
-      <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-sky-500/20 blur-[120px]" />
-      <div className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 w-[500px] h-[220px] rounded-full bg-cyan-500/10 blur-[120px]" />
-      <div className="pointer-events-none absolute bottom-0 right-0 w-[440px] h-[440px] rounded-full bg-violet-500/20 blur-[130px]" />
+      {/* Aurora Mesh Glows driven by Pro UI Engine */}
+      <div
+        className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full blur-[120px] opacity-25"
+        style={{ backgroundColor: 'rgb(var(--accent-rgb))' }}
+      />
+      <div
+        className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 w-[500px] h-[220px] rounded-full blur-[120px] opacity-15"
+        style={{ backgroundColor: 'rgb(var(--accent-rgb))' }}
+      />
+      <div
+        className="pointer-events-none absolute bottom-0 right-0 w-[440px] h-[440px] rounded-full blur-[130px] opacity-25"
+        style={{ backgroundColor: 'rgb(var(--accent2-rgb))' }}
+      />
 
       <div className="relative dev-container grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
         <div className="lg:col-span-7 space-y-5 reveal-in">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-sky-400/35 bg-sky-500/10 text-sky-600 dark:text-sky-300 font-mono text-[11px] uppercase tracking-wider shadow-[0_0_20px_rgba(56,189,248,0.18)]">
-              <Sparkles size={12} className="text-sky-400" />
-              <span>{profile.name}</span>
+              {hero.showAvatarInHero !== false && profile.avatarUrl ? (
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.name}
+                  className="w-5 h-5 rounded-full object-cover border border-sky-400/50 shrink-0"
+                />
+              ) : (
+                <Sparkles size={12} className="text-sky-400 shrink-0" />
+              )}
+              <EditableText
+                editMode={editMode}
+                value={profile.name}
+                onSave={(v) => onPatchProfile?.('name', v)}
+              />
             </div>
 
             <a
@@ -871,27 +911,50 @@ export default function Hero({ profile, onOpenResume }) {
                   }`}
                 />
               </span>
-              <span>{profile.availabilityStatus || HIRE_CONFIG.availability.status}</span>
+              <EditableText
+                editMode={editMode}
+                value={profile.availabilityStatus || HIRE_CONFIG.availability.status}
+                onSave={(v) => onPatchProfile?.('availabilityStatus', v)}
+              />
             </a>
           </div>
 
           <div className="space-y-2.5">
             <p className="font-mono text-xs sm:text-sm text-violet-500 dark:text-violet-300 font-medium">
-              {profile.roleLine}
+              <EditableText
+                editMode={editMode}
+                value={profile.roleLine}
+                onSave={(v) => onPatchProfile?.('roleLine', v)}
+              />
             </p>
             <h1 className="font-display font-bold text-3xl sm:text-4xl lg:text-[2.95rem] leading-[1.1] tracking-tight text-ink-900 dark:text-paper-50">
-              Turning Ideas Into{' '}
-              <span className="gradient-text">Powerful Digital Experiences.</span>
+              <EditableText
+                editMode={editMode}
+                value={hero.headlinePrefix || 'Turning Ideas Into'}
+                onSave={(v) => onPatchHero?.('headlinePrefix', v)}
+              />{' '}
+              <span className="gradient-text">
+                <EditableText
+                  editMode={editMode}
+                  value={hero.headlineAccent || 'Powerful Digital Experiences.'}
+                  onSave={(v) => onPatchHero?.('headlineAccent', v)}
+                />
+              </span>
             </h1>
           </div>
 
           <p className="text-sm sm:text-base text-ink-500 dark:text-ink-300 max-w-xl leading-relaxed">
-            {profile.supporting}
+            <EditableText
+              editMode={editMode}
+              multiline
+              value={profile.supporting}
+              onSave={(v) => onPatchProfile?.('supporting', v)}
+            />
           </p>
 
           <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-paper-200 dark:border-white/10 bg-white/75 dark:bg-white/5 backdrop-blur-md font-mono text-xs text-ink-700 dark:text-cyan-200 max-w-full">
             <span className="text-sky-400 shrink-0">&gt;_</span>
-            <span className="truncate">{TYPING_PHRASES[phraseIdx].slice(0, charCount)}</span>
+            <span className="truncate">{activePhrase.slice(0, charCount)}</span>
             <span className="inline-block w-1.5 h-4 bg-sky-400 animate-blink shrink-0" />
           </div>
 
@@ -900,42 +963,98 @@ export default function Hero({ profile, onOpenResume }) {
               as="a"
               href="#contact"
               onClick={(e) => {
+                if (editMode) {
+                  e.preventDefault()
+                  return
+                }
                 e.preventDefault()
                 document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })
               }}
               className="focus-ring inline-flex items-center gap-2 px-5 h-10 rounded-xl bg-gradient-to-r from-emerald-500 via-sky-500 to-violet-600 text-white text-xs sm:text-sm font-bold tracking-wide shadow-[0_0_26px_rgba(16,185,129,0.38)] hover:scale-[1.03]"
             >
               <Briefcase size={15} />
-              <span>HIRE RAJESH</span>
+              <EditableText
+                editMode={editMode}
+                value={hero.hireCtaLabel || 'HIRE RAJESH'}
+                onSave={(v) => onPatchHero?.('hireCtaLabel', v)}
+              />
             </MagneticButton>
 
             <MagneticButton
               as="a"
               href="#projects"
-              className="focus-ring inline-flex items-center gap-2 px-5 h-10 rounded-xl bg-gradient-to-r from-sky-500 via-blue-600 to-violet-600 text-white text-xs sm:text-sm font-semibold shadow-[0_0_28px_rgba(56,189,248,0.35)] hover:opacity-95"
+              onClick={(e) => { if (editMode) e.preventDefault() }}
+              className="focus-ring inline-flex items-center gap-2 px-5 h-10 rounded-xl pro-gradient-bg text-white text-xs sm:text-sm font-semibold shadow-[0_0_28px_rgba(56,189,248,0.35)] hover:opacity-95"
             >
-              <span>View My Projects</span>
+              <EditableText
+                editMode={editMode}
+                value={hero.projectsCtaLabel || 'View My Projects'}
+                onSave={(v) => onPatchHero?.('projectsCtaLabel', v)}
+              />
               <ArrowDownRight size={16} />
             </MagneticButton>
 
             <MagneticButton
               type="button"
-              onClick={onOpenResume}
+              onClick={() => { if (!editMode) onOpenResume?.() }}
               className="focus-ring inline-flex items-center gap-2 px-4 h-10 rounded-xl border border-paper-200 dark:border-white/15 bg-white/80 dark:bg-white/5 text-xs sm:text-sm font-medium text-ink-800 dark:text-paper-50 hover:border-sky-400/60"
             >
               <Download size={15} className="text-sky-400" />
-              <span>Download Resume</span>
+              <EditableText
+                editMode={editMode}
+                value={hero.resumeCtaLabel || 'Download Resume'}
+                onSave={(v) => onPatchHero?.('resumeCtaLabel', v)}
+              />
             </MagneticButton>
 
             <MagneticButton
               as="a"
               href="#contact"
+              onClick={(e) => { if (editMode) e.preventDefault() }}
               className="focus-ring inline-flex items-center gap-2 px-4 h-10 rounded-xl border border-paper-200 dark:border-white/15 bg-white/80 dark:bg-white/5 text-xs sm:text-sm font-medium text-ink-800 dark:text-paper-50 hover:border-violet-400/60"
             >
               <Mail size={15} className="text-violet-400" />
-              <span>Contact Me</span>
+              <EditableText
+                editMode={editMode}
+                value={hero.contactCtaLabel || 'Contact Me'}
+                onSave={(v) => onPatchHero?.('contactCtaLabel', v)}
+              />
             </MagneticButton>
           </div>
+
+          {highlights.length > 0 && (
+            <div className="grid grid-cols-3 gap-2.5 max-w-xl pt-1">
+              {highlights.map((h, i) => (
+                <div
+                  key={h.id || i}
+                  className="rounded-xl border border-paper-200/80 dark:border-white/10 bg-white/75 dark:bg-white/[0.04] backdrop-blur-md px-3 py-2"
+                >
+                  <div className="font-mono text-[9.5px] uppercase tracking-wider text-ink-400 truncate">
+                    <EditableText
+                      editMode={editMode}
+                      value={h.label}
+                      onSave={(v) => {
+                        const next = [...highlights]
+                        next[i] = { ...next[i], label: v }
+                        onPatchHero?.('highlights', next)
+                      }}
+                    />
+                  </div>
+                  <div className="font-display font-bold text-xs sm:text-sm text-ink-900 dark:text-paper-50 truncate">
+                    <EditableText
+                      editMode={editMode}
+                      value={h.value}
+                      onSave={(v) => {
+                        const next = [...highlights]
+                        next[i] = { ...next[i], value: v }
+                        onPatchHero?.('highlights', next)
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             {isConfiguredSocialUrl(profile.githubUrl) && (
@@ -966,9 +1085,23 @@ export default function Hero({ profile, onOpenResume }) {
               className="focus-ring inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-violet-400/35 bg-violet-500/10 font-mono text-xs text-violet-500 dark:text-violet-300 hover:bg-violet-500/20 transition-colors"
             >
               <Bot size={14} />
-              <span>Ask Rajesh AI</span>
+              <span>{hero.aiCtaLabel || 'Ask Rajesh AI'}</span>
             </button>
-            <span className="text-xs font-mono text-ink-400">{profile.education}</span>
+            <button
+              type="button"
+              onClick={onOpenEditStudio}
+              className="focus-ring inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-paper-200 dark:border-white/10 bg-white/80 dark:bg-white/5 font-mono text-[11px] text-ink-600 dark:text-ink-300 hover:border-sky-400/50 transition-colors"
+            >
+              <SlidersHorizontal size={12} className="text-sky-400" />
+              <span>Edit Hero</span>
+            </button>
+            <span className="text-xs font-mono text-ink-400">
+              <EditableText
+                editMode={editMode}
+                value={profile.education}
+                onSave={(v) => onPatchProfile?.('education', v)}
+              />
+            </span>
           </div>
         </div>
 

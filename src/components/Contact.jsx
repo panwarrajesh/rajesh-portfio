@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { SectionHeader } from './About.jsx'
 import { trackSpotlight } from '../data/portfolioData.js'
+import EditableText from './EditableText.jsx'
 import {
   HIRE_CONFIG,
   buildMailtoUrl,
@@ -39,7 +40,14 @@ const INITIAL_FORM = {
   website: '', // honeypot spam trap
 }
 
-export default function Contact({ profile, onOpenEditData, onOpenHireModal }) {
+export default function Contact({
+  profile,
+  contactSection = {},
+  editMode = false,
+  onPatchContact,
+  onOpenEditData,
+  onOpenHireModal,
+}) {
   const [form, setForm] = useState(INITIAL_FORM)
   const [fieldErrors, setFieldErrors] = useState({})
   const [copied, setCopied] = useState(false)
@@ -147,8 +155,20 @@ export default function Contact({ profile, onOpenEditData, onOpenHireModal }) {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <SectionHeader
             index="07"
-            title="Hire Me & Work With Me"
-            subtitle="Companies, recruiters, founders & clients — let's collaborate on impactful software."
+            title={
+              <EditableText
+                editMode={editMode}
+                value={contactSection.sectionTitle || 'Hire Me & Work With Me'}
+                onSave={(v) => onPatchContact?.('sectionTitle', v)}
+              />
+            }
+            subtitle={
+              <EditableText
+                editMode={editMode}
+                value={contactSection.sectionSubtitle || "Companies, recruiters, founders & clients — let's collaborate on impactful software."}
+                onSave={(v) => onPatchContact?.('sectionSubtitle', v)}
+              />
+            }
           />
 
           {/* Editable Glowing Availability Indicator */}
@@ -193,12 +213,29 @@ export default function Contact({ profile, onOpenEditData, onOpenHireModal }) {
                 {profile?.roleLine || HIRE_CONFIG.contact.role}
               </span>
               <h3 className="font-display font-bold text-2xl sm:text-3xl lg:text-[2.1rem] leading-tight text-ink-900 dark:text-paper-50">
-                Have a Project in Mind?{' '}
-                <span className="gradient-text">Let&apos;s Build Something Amazing Together.</span>
+                <EditableText
+                  editMode={editMode}
+                  value={contactSection.bannerTitle || 'Have a Project in Mind?'}
+                  onSave={(v) => onPatchContact?.('bannerTitle', v)}
+                />{' '}
+                <span className="gradient-text">
+                  <EditableText
+                    editMode={editMode}
+                    value={contactSection.bannerAccent || "Let's Build Something Amazing Together."}
+                    onSave={(v) => onPatchContact?.('bannerAccent', v)}
+                  />
+                </span>
               </h3>
               <p className="text-xs sm:text-sm text-ink-500 dark:text-ink-300 leading-relaxed">
-                I&apos;m open to exciting job opportunities, freelance projects, collaborations and innovative
-                development ideas. Let&apos;s connect and create something impactful.
+                <EditableText
+                  editMode={editMode}
+                  multiline
+                  value={
+                    contactSection.bannerDesc ||
+                    "I'm open to exciting job opportunities, freelance projects, collaborations and innovative development ideas. Let's connect and create something impactful."
+                  }
+                  onSave={(v) => onPatchContact?.('bannerDesc', v)}
+                />
               </p>
             </div>
 

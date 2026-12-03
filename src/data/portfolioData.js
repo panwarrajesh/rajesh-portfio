@@ -8,9 +8,69 @@ import { HIRE_CONFIG } from '../config/hireConfig.js'
 
 export const PORTFOLIO_STORAGE_KEY = 'rajesh-portfolio-config-v1'
 
+export const UI_PRESETS = [
+  {
+    name: 'Cobalt Cyber',
+    accentRgb: '56 189 248',
+    accent2Rgb: '139 92 246',
+    bgDark: '5 8 20',
+    bgLight: '248 250 252',
+    swatch: 'from-sky-400 to-violet-500',
+  },
+  {
+    name: 'Emerald Matrix',
+    accentRgb: '16 185 129',
+    accent2Rgb: '6 182 212',
+    bgDark: '4 16 14',
+    bgLight: '243 250 247',
+    swatch: 'from-emerald-400 to-cyan-400',
+  },
+  {
+    name: 'Royal Gold',
+    accentRgb: '245 158 11',
+    accent2Rgb: '244 63 94',
+    bgDark: '14 11 9',
+    bgLight: '252 248 236',
+    swatch: 'from-amber-400 to-rose-500',
+  },
+  {
+    name: 'Ultraviolet',
+    accentRgb: '217 70 239',
+    accent2Rgb: '99 102 241',
+    bgDark: '12 7 24',
+    bgLight: '248 245 255',
+    swatch: 'from-fuchsia-400 to-indigo-500',
+  },
+  {
+    name: 'Crimson Carbon',
+    accentRgb: '251 113 133',
+    accent2Rgb: '249 115 22',
+    bgDark: '10 10 14',
+    bgLight: '250 246 245',
+    swatch: 'from-rose-400 to-orange-500',
+  },
+  {
+    name: 'Arctic Pro',
+    accentRgb: '59 130 246',
+    accent2Rgb: '20 184 166',
+    bgDark: '8 13 26',
+    bgLight: '244 247 250',
+    swatch: 'from-blue-500 to-teal-400',
+  },
+]
+
+export const FONT_PRESETS = [
+  { name: 'Code (default)', display: '"Space Grotesk"', body: '"Inter"' },
+  { name: 'Startup', display: '"Sora"', body: '"Manrope"' },
+  { name: 'Friendly', display: '"Poppins"', body: '"Roboto"' },
+  { name: 'Editorial', display: '"Playfair Display"', body: '"Lora"' },
+]
+
 export const DEFAULT_PORTFOLIO_DATA = {
   profile: {
     name: HIRE_CONFIG.contact.name,
+    brandPrefix: 'Rajesh',
+    brandSuffix: '.dev',
     roleLine: HIRE_CONFIG.contact.role,
     headline: 'Turning Ideas Into Powerful Digital Experiences.',
     supporting:
@@ -24,7 +84,44 @@ export const DEFAULT_PORTFOLIO_DATA = {
     isAvailable: HIRE_CONFIG.availability.isAvailable,
     githubUrl: HIRE_CONFIG.contact.githubUrl,
     linkedinUrl: HIRE_CONFIG.contact.linkedinUrl,
-    contactEndpoint: '', // Optional Formspree / backend URL (kept blank until configured)
+    contactEndpoint: '',
+    avatarUrl: '/images/rajesh-face-ref.png',
+  },
+  hero: {
+    headlinePrefix: 'Turning Ideas Into',
+    headlineAccent: 'Powerful Digital Experiences.',
+    typingPhrases: [
+      'Building scalable React.js & Angular frontends.',
+      'Architecting Node.js, Express & RESTful APIs.',
+      'Engineering HRMS, CRM & SFA business systems.',
+      'Designing responsive, accessible web experiences.',
+    ],
+    hireCtaLabel: 'HIRE RAJESH',
+    projectsCtaLabel: 'View My Projects',
+    resumeCtaLabel: 'Download Resume',
+    contactCtaLabel: 'Contact Me',
+    aiCtaLabel: 'Ask Rajesh AI',
+    showAvatarInHero: true,
+    highlights: [
+      { id: 'h1', label: 'Experience', value: '2+ Years Full Stack' },
+      { id: 'h2', label: 'Core Stack', value: 'React · Node · MySQL' },
+      { id: 'h3', label: 'Systems', value: 'HRMS · CRM · AI Apps' },
+    ],
+  },
+  about: {
+    sectionTitle: 'About Me',
+    sectionSubtitle: 'Developer journey, technical interests, and clean problem-solving mindset.',
+    introHeading:
+      'Hi, I am Rajesh Panwar — a Full Stack Developer building clean, scalable web applications from UI components to relational databases.',
+    storyParagraph1:
+      'After completing my BCA (Glocal University, 2024), I focused on combining modern frontend frameworks like React.js and Angular with Node.js, Express.js, MySQL, and Prisma ORM.',
+    storyParagraph2:
+      'Across roughly two years of practical development work, I have contributed to HRMS, CRM, and SFA workflows alongside creative full-stack builds like Rajesh Video Studio, Rajesh AI, and LocalMart.',
+    mindsetTitle: 'Problem-Solving Mindset & Technical Interests',
+    mindsetBody:
+      'I enjoy breaking complex business logic into modular components, clean REST endpoints, and intuitive interfaces — keeping code readable, responsive, and easy for teams to extend.',
+    coreStackSummary: 'React · Node · JS · Angular',
+    domainFocusSummary: 'HRMS / CRM / SFA & Full Stack',
   },
   skills: [
     // Frontend
@@ -151,6 +248,113 @@ export const DEFAULT_PORTFOLIO_DATA = {
       ],
     },
   ],
+  services: [
+    {
+      id: 'srv-frontend',
+      icon: 'Layout',
+      title: 'Frontend Development',
+      desc: 'Interactive, accessible user interfaces built with React.js, Angular, modern JavaScript, and Tailwind CSS.',
+    },
+    {
+      id: 'srv-backend',
+      icon: 'Server',
+      title: 'Backend Development',
+      desc: 'Clean, maintainable server-side architectures and business logic powered by Node.js and Express.js.',
+    },
+    {
+      id: 'srv-fullstack',
+      icon: 'Layers',
+      title: 'Full Stack Development',
+      desc: 'End-to-end web products connecting intuitive frontends with reliable APIs and relational databases.',
+    },
+    {
+      id: 'srv-api',
+      icon: 'Plug',
+      title: 'API Integration',
+      desc: 'Structured REST API design, authentication flows, error handling, and seamless third-party integrations.',
+    },
+    {
+      id: 'srv-responsive',
+      icon: 'Smartphone',
+      title: 'Responsive Website Development',
+      desc: 'Mobile-first layouts tuned for sharp rendering across smartphones, tablets, laptops, and wide monitors.',
+    },
+    {
+      id: 'srv-webapp',
+      icon: 'AppWindow',
+      title: 'Web Application Development',
+      desc: 'Custom dashboards, HRMS, CRM, SFA tools, and data-rich single-page applications built for daily scale.',
+    },
+    {
+      id: 'srv-db',
+      icon: 'Database',
+      title: 'Database Integration',
+      desc: 'Clean relational schema modeling, migrations, and type-safe queries with MySQL and Prisma ORM.',
+    },
+  ],
+  contactSection: {
+    sectionTitle: 'Hire Me & Work With Me',
+    sectionSubtitle: "Companies, recruiters, founders & clients — let's collaborate on impactful software.",
+    bannerTitle: 'Have a Project in Mind?',
+    bannerAccent: "Let's Build Something Amazing Together.",
+    bannerDesc:
+      "I'm open to exciting job opportunities, freelance projects, collaborations and innovative product ideas. Share your timeline or reach me directly on WhatsApp.",
+  },
+  footer: {
+    roleBadge: 'Full Stack Developer',
+    techBadge: 'Built with React, Vite & Tailwind',
+  },
+  sections: {
+    about: true,
+    skills: true,
+    projects: true,
+    experience: true,
+    services: true,
+    playground: true,
+    resume: true,
+    contact: true,
+  },
+  ui: {
+    preset: 'Cobalt Cyber',
+    accentRgb: '56 189 248',
+    accent2Rgb: '139 92 246',
+    font: 'Code (default)',
+    bgDark: '5 8 20',
+    bgLight: '248 250 252',
+    cardRadius: 18,
+    cardStyle: 'glass', // 'glass' | 'frosted' | 'solid'
+    spotlight: true,
+    particles: true,
+    compactSpacing: false,
+  },
+}
+
+export function mergePortfolioData(parsed = {}) {
+  const safe = parsed && typeof parsed === 'object' ? parsed : {}
+  return {
+    profile: { ...DEFAULT_PORTFOLIO_DATA.profile, ...(safe.profile || {}) },
+    hero: {
+      ...DEFAULT_PORTFOLIO_DATA.hero,
+      ...(safe.hero || {}),
+      typingPhrases:
+        Array.isArray(safe.hero?.typingPhrases) && safe.hero.typingPhrases.length > 0
+          ? safe.hero.typingPhrases
+          : DEFAULT_PORTFOLIO_DATA.hero.typingPhrases,
+      highlights:
+        Array.isArray(safe.hero?.highlights) && safe.hero.highlights.length > 0
+          ? safe.hero.highlights
+          : DEFAULT_PORTFOLIO_DATA.hero.highlights,
+    },
+    about: { ...DEFAULT_PORTFOLIO_DATA.about, ...(safe.about || {}) },
+    skills: Array.isArray(safe.skills) ? safe.skills : DEFAULT_PORTFOLIO_DATA.skills,
+    experience: Array.isArray(safe.experience) ? safe.experience : DEFAULT_PORTFOLIO_DATA.experience,
+    projects: Array.isArray(safe.projects) ? safe.projects : DEFAULT_PORTFOLIO_DATA.projects,
+    services: Array.isArray(safe.services) ? safe.services : DEFAULT_PORTFOLIO_DATA.services,
+    contactSection: { ...DEFAULT_PORTFOLIO_DATA.contactSection, ...(safe.contactSection || {}) },
+    footer: { ...DEFAULT_PORTFOLIO_DATA.footer, ...(safe.footer || {}) },
+    sections: { ...DEFAULT_PORTFOLIO_DATA.sections, ...(safe.sections || {}) },
+    ui: { ...DEFAULT_PORTFOLIO_DATA.ui, ...(safe.ui || {}) },
+  }
 }
 
 export function loadPortfolioData() {
@@ -158,13 +362,7 @@ export function loadPortfolioData() {
   try {
     const raw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY)
     if (!raw) return DEFAULT_PORTFOLIO_DATA
-    const parsed = JSON.parse(raw)
-    return {
-      profile: { ...DEFAULT_PORTFOLIO_DATA.profile, ...(parsed.profile || {}) },
-      skills: Array.isArray(parsed.skills) ? parsed.skills : DEFAULT_PORTFOLIO_DATA.skills,
-      experience: Array.isArray(parsed.experience) ? parsed.experience : DEFAULT_PORTFOLIO_DATA.experience,
-      projects: Array.isArray(parsed.projects) ? parsed.projects : DEFAULT_PORTFOLIO_DATA.projects,
-    }
+    return mergePortfolioData(JSON.parse(raw))
   } catch {
     return DEFAULT_PORTFOLIO_DATA
   }
@@ -176,7 +374,40 @@ export function savePortfolioData(data) {
   } catch {}
 }
 
+export function resizeImageFileToDataUrl(file, maxDim = 800, quality = 0.84) {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      reject(new Error('No file selected'))
+      return
+    }
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Failed to read image file'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('Invalid image file'))
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1))
+        const w = Math.max(64, Math.round(img.width * scale))
+        const h = Math.max(64, Math.round(img.height * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          reject(new Error('Canvas unavailable'))
+          return
+        }
+        ctx.drawImage(img, 0, 0, w, h)
+        resolve(canvas.toDataURL('image/jpeg', quality))
+      }
+      img.src = String(reader.result || '')
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
 export function trackSpotlight(e) {
+  if (typeof document !== 'undefined' && document.documentElement.dataset.spotlight === 'off') return
   const r = e.currentTarget.getBoundingClientRect()
   e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
   e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)

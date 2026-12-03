@@ -3,8 +3,10 @@
 @tailwind utilities;
 
 :root {
-  --accent-rgb: 56 189 248; /* electric cyan-blue */
+  --accent-rgb: 56 189 248; /* primary pro accent */
+  --accent2-rgb: 139 92 246; /* secondary pro gradient accent */
   --bg-rgb: 248 250 252; /* crisp light mode default */
+  --card-radius: 18px;
   --font-display: "Space Grotesk";
   --font-body: "Inter";
   color-scheme: light;
@@ -22,11 +24,15 @@ html.dark {
 html, body {
   @apply text-ink-900 dark:text-paper-100 font-body transition-colors duration-300 antialiased;
   background-color: rgb(var(--bg-rgb));
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(var(--accent-rgb), 0.08), transparent 42%),
+    radial-gradient(circle at 88% 22%, rgba(var(--accent2-rgb), 0.07), transparent 45%);
+  background-attachment: fixed;
   font-size: 15px;
 }
 
 ::selection {
-  @apply bg-sky-500/30;
+  background-color: rgba(var(--accent-rgb), 0.3);
 }
 
 ::-webkit-scrollbar {
@@ -53,19 +59,46 @@ html, body {
   }
 
   .glass-card {
-    @apply relative rounded-2xl border border-paper-200/90 dark:border-white/10 bg-white/85 dark:bg-[#0B1024]/75 backdrop-blur-xl shadow-sm transition-all duration-300;
+    @apply relative border border-paper-200/90 dark:border-white/10 bg-white/85 dark:bg-[#0B1024]/75 backdrop-blur-xl transition-all duration-300;
+    border-radius: var(--card-radius, 18px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 10px 30px -18px rgba(0, 0, 0, 0.25);
   }
 
-  .glass-card-hover {
-    @apply hover:border-sky-400/50 hover:shadow-[0_12px_40px_-15px_rgba(56,189,248,0.28)];
+  html[data-card-style="frosted"] .glass-card {
+    @apply bg-white/70 dark:bg-[#0B1024]/60 backdrop-blur-2xl border-white/20;
+  }
+
+  html[data-card-style="solid"] .glass-card {
+    @apply bg-white dark:bg-[#0B1024] backdrop-blur-none;
+  }
+
+  .glass-card-hover:hover {
+    border-color: rgba(var(--accent-rgb), 0.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 14px 42px -14px rgba(var(--accent-rgb), 0.3);
   }
 
   .gradient-text {
-    @apply bg-gradient-to-r from-sky-400 via-violet-400 to-cyan-300 bg-clip-text text-transparent;
+    background-image: linear-gradient(
+      115deg,
+      rgb(var(--accent-rgb)) 0%,
+      rgb(var(--accent2-rgb)) 55%,
+      rgb(var(--accent-rgb)) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .pro-gradient-bg {
+    background-image: linear-gradient(135deg, rgb(var(--accent-rgb)), rgb(var(--accent2-rgb)));
   }
 }
 
-/* Interactive pointer spotlight glow */
+/* Interactive pointer spotlight glow driven by Pro UI Engine accents */
 .spotlight-card {
   position: relative;
   overflow: hidden;
@@ -79,10 +112,13 @@ html, body {
   transition: opacity 0.25s ease;
   background: radial-gradient(
     360px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(59, 130, 246, 0.14),
-    rgba(139, 92, 246, 0.06) 40%,
+    rgba(var(--accent-rgb), 0.16),
+    rgba(var(--accent2-rgb), 0.08) 42%,
     transparent 70%
   );
+}
+html[data-spotlight="off"] .spotlight-card::before {
+  display: none;
 }
 .spotlight-card:hover::before {
   opacity: 1;

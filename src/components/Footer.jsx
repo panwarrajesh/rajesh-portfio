@@ -1,5 +1,6 @@
 import React from 'react'
 import { ArrowUp, Mail, Phone, MessageCircle, Github, Linkedin } from 'lucide-react'
+import EditableText from './EditableText.jsx'
 import {
   HIRE_CONFIG,
   buildMailtoUrl,
@@ -7,7 +8,15 @@ import {
   isConfiguredSocialUrl,
 } from '../config/hireConfig.js'
 
-export default function Footer({ profile, onPreview404, onOpenEditData }) {
+export default function Footer({
+  profile,
+  footer = {},
+  editMode = false,
+  onPatchFooter,
+  onPatchProfile,
+  onPreview404,
+  onOpenEditData,
+}) {
   const name = profile?.name || HIRE_CONFIG.contact.name
   const phone = profile?.phone || HIRE_CONFIG.contact.phoneDisplay
   const phoneDigits = phone.replace(/\D/g, '')
@@ -33,9 +42,19 @@ export default function Footer({ profile, onPreview404, onOpenEditData }) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-display font-bold text-lg text-ink-900 dark:text-paper-50">{name}</span>
+              <span className="font-display font-bold text-lg text-ink-900 dark:text-paper-50">
+                <EditableText
+                  editMode={editMode}
+                  value={name}
+                  onSave={(v) => onPatchProfile?.('name', v)}
+                />
+              </span>
               <span className="px-2.5 py-0.5 rounded-full border border-sky-400/30 bg-sky-500/10 font-mono text-[11px] text-sky-400">
-                Full Stack Developer
+                <EditableText
+                  editMode={editMode}
+                  value={footer.roleBadge || 'Full Stack Developer'}
+                  onSave={(v) => onPatchFooter?.('roleBadge', v)}
+                />
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-mono text-ink-500 dark:text-ink-300">
@@ -139,7 +158,11 @@ export default function Footer({ profile, onPreview404, onOpenEditData }) {
             </button>
             <span className="flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Built with React, Vite &amp; Tailwind
+              <EditableText
+                editMode={editMode}
+                value={footer.techBadge || 'Built with React, Vite & Tailwind'}
+                onSave={(v) => onPatchFooter?.('techBadge', v)}
+              />
             </span>
             <a
               href="#top"

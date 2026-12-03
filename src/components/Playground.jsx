@@ -33,6 +33,23 @@ const CODE_SNIPPETS = {
   ],
 }
 
+function buildDynamicSnippets(profile = {}, skills = []) {
+  const topStack = (skills || []).slice(0, 5).map((s) => `'${s.name}'`).join(', ') || "'React.js', 'Node.js', 'Angular'"
+  return {
+    'portfolio.tsx': [
+      'const engineer = {',
+      `  name: '${profile.name || 'Rajesh Panwar'}',`,
+      `  degree: '${profile.education || 'BCA, Glocal University, 2024'}',`,
+      `  stack: [${topStack}],`,
+      "  domains: ['HRMS', 'CRM', 'SFA', 'Marketplaces'],",
+      '  cleanArchitecture: true,',
+      '}',
+    ],
+    'server.ts': CODE_SNIPPETS['server.ts'],
+    'schema.prisma': CODE_SNIPPETS['schema.prisma'],
+  }
+}
+
 const CONSTELLATION_NODES = [
   'React.js', 'Node.js', 'JavaScript', 'Angular', 'Tailwind',
   'Express.js', 'REST APIs', 'MySQL', 'Prisma ORM', 'HTML5',
@@ -172,12 +189,13 @@ function TechConstellation3D() {
   )
 }
 
-export default function Playground({ onOpenGames, onOpenGoogleHub }) {
+export default function Playground({ profile = {}, skills = [], onOpenGames, onOpenGoogleHub }) {
   const [file, setFile] = useState('portfolio.tsx')
   const [visibleCount, setVisibleCount] = useState(0)
   const [copied, setCopied] = useState(false)
 
-  const lines = CODE_SNIPPETS[file]
+  const snippets = buildDynamicSnippets(profile, skills)
+  const lines = snippets[file] || CODE_SNIPPETS[file]
 
   useEffect(() => {
     setVisibleCount(0)

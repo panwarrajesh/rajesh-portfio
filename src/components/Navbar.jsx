@@ -18,22 +18,27 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
+  Pencil,
 } from 'lucide-react'
 
 const LINKS = [
-  { href: '#about', label: 'About', icon: User },
-  { href: '#skills', label: 'Skills', icon: Cpu },
-  { href: '#projects', label: 'Projects', icon: FolderKanban },
-  { href: '#experience', label: 'Experience', icon: Clock },
-  { href: '#services', label: 'Services', icon: Layers },
-  { href: '#playground', label: 'Playground', icon: Terminal },
-  { href: '#contact', label: 'Contact', icon: Mail },
+  { href: '#about', key: 'about', label: 'About', icon: User },
+  { href: '#skills', key: 'skills', label: 'Skills', icon: Cpu },
+  { href: '#projects', key: 'projects', label: 'Projects', icon: FolderKanban },
+  { href: '#experience', key: 'experience', label: 'Experience', icon: Clock },
+  { href: '#services', key: 'services', label: 'Services', icon: Layers },
+  { href: '#playground', key: 'playground', label: 'Playground', icon: Terminal },
+  { href: '#contact', key: 'contact', label: 'Contact', icon: Mail },
 ]
 
 export default function Navbar({
   activeSection = 'top',
   theme,
   toggleTheme,
+  profile = {},
+  sections = {},
+  editMode = false,
+  onToggleEditMode,
   onOpenResume,
   onOpenGames,
   onOpenEditData,
@@ -41,6 +46,10 @@ export default function Navbar({
   onToggleCollapse,
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const visibleLinks = LINKS.filter((l) => sections[l.key] !== false)
+  const brandPrefix = profile.brandPrefix || 'Rajesh'
+  const brandSuffix = profile.brandSuffix || '.dev'
+  const availabilityLabel = profile.availabilityStatus || 'Open to Opportunities'
 
   const scrollToContact = () => {
     setDrawerOpen(false)
@@ -69,7 +78,7 @@ export default function Navbar({
               </span>
               {!collapsed && (
                 <span className="tracking-tight truncate">
-                  Rajesh<span className="gradient-text">.dev</span>
+                  {brandPrefix}<span className="gradient-text">{brandSuffix}</span>
                 </span>
               )}
             </a>
@@ -106,14 +115,14 @@ export default function Navbar({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
               </span>
-              <span className="truncate">Open to Opportunities</span>
+              <span className="truncate">{availabilityLabel}</span>
             </a>
           )}
         </div>
 
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1 font-mono text-xs">
-          {LINKS.map((l) => {
+          {visibleLinks.map((l) => {
             const Icon = l.icon
             const isActive = activeSection === l.href.slice(1)
             return (
@@ -225,16 +234,31 @@ export default function Navbar({
             </div>
           )}
 
-          <div className={`grid ${collapsed ? 'grid-cols-1 gap-1.5' : 'grid-cols-2 gap-1.5'} pt-0.5`}>
+          <div className={`grid ${collapsed ? 'grid-cols-1 gap-1.5' : 'grid-cols-3 gap-1'} pt-0.5`}>
+            <button
+              type="button"
+              onClick={onToggleEditMode}
+              title="Live Inline Edit Mode ON/OFF"
+              aria-label="Toggle Inline Edit Mode"
+              className={`focus-ring h-8 rounded-lg border flex items-center justify-center gap-1 text-[10.5px] font-mono transition-colors ${
+                editMode
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-400 font-semibold'
+                  : 'border-paper-200 dark:border-white/10 text-sky-500 dark:text-sky-300 hover:border-sky-400/50'
+              }`}
+            >
+              <Pencil size={12} />
+              {!collapsed && <span>{editMode ? 'Done' : 'Inline'}</span>}
+            </button>
+
             <button
               type="button"
               onClick={onOpenEditData}
-              title="Edit Portfolio Details & URLs"
+              title="Open Full Portfolio Studio"
               aria-label="Edit Portfolio Details"
-              className="focus-ring h-8 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center gap-1.5 text-[11px] font-mono text-violet-500 dark:text-violet-300 hover:border-violet-400/50 transition-colors"
+              className="focus-ring h-8 rounded-lg border border-paper-200 dark:border-white/10 flex items-center justify-center gap-1 text-[10.5px] font-mono text-violet-500 dark:text-violet-300 hover:border-violet-400/50 transition-colors"
             >
-              <SlidersHorizontal size={13} />
-              {!collapsed && <span>Edit</span>}
+              <SlidersHorizontal size={12} />
+              {!collapsed && <span>Studio</span>}
             </button>
 
             <button
@@ -354,7 +378,7 @@ export default function Navbar({
             </div>
 
             <nav className="flex-1 p-3 space-y-1 font-mono text-xs">
-              {LINKS.map((l) => {
+              {visibleLinks.map((l) => {
                 const Icon = l.icon
                 const isActive = activeSection === l.href.slice(1)
                 return (
@@ -397,17 +421,32 @@ export default function Navbar({
                 <span>🎮 PLAY GAMES</span>
               </button>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     setDrawerOpen(false)
                     onOpenResume?.()
                   }}
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-gradient-to-r from-sky-500 to-violet-500 text-white text-xs font-semibold"
+                  className="flex items-center justify-center gap-1 h-9 rounded-xl pro-gradient-bg text-white text-[11px] font-semibold"
                 >
-                  <FileText size={13} />
-                  <span>Resume PDF</span>
+                  <FileText size={12} />
+                  <span>Resume</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false)
+                    onToggleEditMode?.()
+                  }}
+                  className={`flex items-center justify-center gap-1 h-9 rounded-xl border font-mono text-[11px] ${
+                    editMode
+                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-400 font-semibold'
+                      : 'border-sky-400/40 text-sky-400'
+                  }`}
+                >
+                  <Pencil size={12} />
+                  <span>{editMode ? 'Done' : 'Inline'}</span>
                 </button>
                 <button
                   type="button"
@@ -415,10 +454,10 @@ export default function Navbar({
                     setDrawerOpen(false)
                     onOpenEditData?.()
                   }}
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl border border-violet-400/40 text-violet-400 font-mono text-xs"
+                  className="flex items-center justify-center gap-1 h-9 rounded-xl border border-violet-400/40 text-violet-400 font-mono text-[11px]"
                 >
-                  <SlidersHorizontal size={13} />
-                  <span>Edit Data</span>
+                  <SlidersHorizontal size={12} />
+                  <span>Studio</span>
                 </button>
               </div>
 

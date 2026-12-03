@@ -19,6 +19,7 @@ import {
 import { SectionHeader } from './About.jsx'
 import { trackSpotlight } from '../data/portfolioData.js'
 import { Reveal } from './Reveal.jsx'
+import EditableText from './EditableText.jsx'
 
 const PROJECT_ICON = {
   'video-studio': Film,
@@ -176,41 +177,60 @@ function ProjectVisual({ project }) {
   }
 
   // 5. LocalMart — Interactive Marketplace Preview
-  const Icon = PROJECT_ICON[project.id] || ShoppingBag
-  return (
-    <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-3.5 flex flex-col justify-between">
-      <div className="flex items-center justify-between font-mono text-[10px] text-cyan-300">
-        <span className="inline-flex items-center gap-1.5">
-          <Icon size={12} /> LocalMart Store
-        </span>
-        <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-200">
-          Cart: {cartCount}
-        </span>
-      </div>
+  if (project.id === 'localmart') {
+    const Icon = PROJECT_ICON[project.id] || ShoppingBag
+    return (
+      <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-3.5 flex flex-col justify-between">
+        <div className="flex items-center justify-between font-mono text-[10px] text-cyan-300">
+          <span className="inline-flex items-center gap-1.5">
+            <Icon size={12} /> LocalMart Store
+          </span>
+          <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-200">
+            Cart: {cartCount}
+          </span>
+        </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        {['Fresh Produce', 'Local Electronics'].map((item) => (
-          <div key={item} className="rounded-lg border border-white/10 bg-white/5 p-2 flex flex-col justify-between gap-2">
-            <div className="font-mono text-[9.5px] text-slate-200 truncate">{item}</div>
-            <button
-              type="button"
-              onClick={() => setCartCount((c) => c + 1)}
-              className="inline-flex items-center justify-center gap-1 py-1 rounded bg-sky-500/20 border border-sky-400/30 font-mono text-[9px] text-sky-300 hover:bg-sky-500/30"
-            >
-              <Plus size={10} /> Add
-            </button>
-          </div>
-        ))}
+        <div className="grid grid-cols-2 gap-2">
+          {['Fresh Produce', 'Local Electronics'].map((item) => (
+            <div key={item} className="rounded-lg border border-white/10 bg-white/5 p-2 flex flex-col justify-between gap-2">
+              <div className="font-mono text-[9.5px] text-slate-200 truncate">{item}</div>
+              <button
+                type="button"
+                onClick={() => setCartCount((c) => c + 1)}
+                className="inline-flex items-center justify-center gap-1 py-1 rounded bg-sky-500/20 border border-sky-400/30 font-mono text-[9px] text-sky-300 hover:bg-sky-500/30"
+              >
+                <Plus size={10} /> Add
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-4 flex flex-col justify-between">
+      <div className="flex items-center justify-between font-mono text-[10px] text-sky-300">
+        <span className="inline-flex items-center gap-1.5">
+          <Sparkles size={12} /> {project.category || 'Project'}
+        </span>
+        <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">Custom Build</span>
+      </div>
+      <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+        <div className="font-display font-bold text-sm text-white truncate">{project.title}</div>
+        <div className="mt-1 font-mono text-[10px] text-slate-400 truncate">
+          {(project.technologies || []).join(' · ')}
+        </div>
       </div>
     </div>
   )
 }
 
-export default function Projects({ projects, onOpenEditData }) {
+export default function Projects({ projects = [], editMode = false, onPatchProject, onOpenEditData }) {
   const [filter, setFilter] = useState('All')
   const [selected, setSelected] = useState(null)
 
-  const categories = ['All', ...Array.from(new Set(projects.map((p) => p.category)))]
+  const categories = ['All', ...Array.from(new Set(projects.map((p) => p.category).filter(Boolean)))]
   const visible = filter === 'All' ? projects : projects.filter((p) => p.category === filter)
 
   return (
@@ -219,7 +239,7 @@ export default function Projects({ projects, onOpenEditData }) {
         <SectionHeader
           index="03"
           title="Projects Showcase"
-          subtitle="Interactive previews of core applications — configure live URLs, repos & screenshots via Edit Projects."
+          subtitle="Interactive previews of core applications — add, edit, or upload screenshots anytime via Edit Projects."
           action={
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex flex-wrap gap-1">
@@ -230,7 +250,7 @@ export default function Projects({ projects, onOpenEditData }) {
                     onClick={() => setFilter(cat)}
                     className={`focus-ring px-2.5 h-8 rounded-lg font-mono text-[11px] transition-colors ${
                       filter === cat
-                        ? 'bg-gradient-to-r from-sky-500 to-violet-500 text-white font-semibold'
+                        ? 'pro-gradient-bg text-white font-semibold'
                         : 'border border-paper-200 dark:border-white/10 bg-white/80 dark:bg-white/5 text-ink-600 dark:text-ink-300'
                     }`}
                   >
@@ -251,23 +271,41 @@ export default function Projects({ projects, onOpenEditData }) {
         />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {visible.map((project, idx) => (
-            <Reveal key={project.id} delay={idx * 70}>
-              <article
-                onMouseMove={trackSpotlight}
-                className="group h-full glass-card glass-card-hover spotlight-card overflow-hidden flex flex-col hover:-translate-y-1"
-              >
-                <ProjectVisual project={project} />
+          {visible.map((project, idx) => {
+            const realIdx = projects.findIndex((p) => p.id === project.id)
+            return (
+              <Reveal key={project.id || idx} delay={idx * 70}>
+                <article
+                  onMouseMove={trackSpotlight}
+                  className="group h-full glass-card glass-card-hover spotlight-card overflow-hidden flex flex-col hover:-translate-y-1"
+                >
+                  <ProjectVisual project={project} />
 
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                  <div>
-                    <h3 className="font-display font-bold text-lg text-ink-900 dark:text-paper-50 group-hover:text-sky-400 transition-colors">
-                      {project.title}
-                    </h3>
-                    <p className="mt-2 text-xs sm:text-sm text-ink-500 dark:text-ink-300 leading-relaxed">
-                      {project.description}
-                    </p>
-                  </div>
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div>
+                      <div className="font-mono text-[10px] uppercase tracking-wider text-sky-400 mb-1">
+                        <EditableText
+                          editMode={editMode}
+                          value={project.category}
+                          onSave={(v) => realIdx >= 0 && onPatchProject?.(realIdx, 'category', v)}
+                        />
+                      </div>
+                      <h3 className="font-display font-bold text-lg text-ink-900 dark:text-paper-50 group-hover:text-sky-400 transition-colors">
+                        <EditableText
+                          editMode={editMode}
+                          value={project.title}
+                          onSave={(v) => realIdx >= 0 && onPatchProject?.(realIdx, 'title', v)}
+                        />
+                      </h3>
+                      <p className="mt-2 text-xs sm:text-sm text-ink-500 dark:text-ink-300 leading-relaxed">
+                        <EditableText
+                          editMode={editMode}
+                          multiline
+                          value={project.description}
+                          onSave={(v) => realIdx >= 0 && onPatchProject?.(realIdx, 'description', v)}
+                        />
+                      </p>
+                    </div>
 
                   <div className="space-y-4">
                     <div className="flex flex-wrap gap-1.5">
@@ -328,7 +366,8 @@ export default function Projects({ projects, onOpenEditData }) {
                 </div>
               </article>
             </Reveal>
-          ))}
+          )
+        })}
         </div>
       </div>
 
