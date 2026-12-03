@@ -31,8 +31,10 @@ import {
   KeyRound,
   Fingerprint,
   LogOut,
+  Palette,
 } from 'lucide-react'
 import CameraPresenceGuard from './CameraPresenceGuard.jsx'
+import { dispatchPortfolioCommand, tryHandleAiPortfolioCommand } from '../utils/aiPortfolioController.js'
 import {
   OWNER_SESSION_EVENT,
   fetchOwnerStatus,
@@ -79,15 +81,36 @@ const DEFAULT_WELCOME_MSG = {
 }
 
 const SUGGESTIONS = [
-  'Sidhu Moose Wala ki aawaz me song sunao',
+  'Portfolio me kahan kya hai?',
+  'Background change kar',
+  'Sidebar upar kar',
   'Taj Mahal ki photo dikhao',
-  'Kya kar rahi ho?',
-  'Noida se Palwal kitni door hai?',
-  'Main kaun hoon?',
+  'Sidhu Moose Wala ki aawaz me song sunao',
   '🎮 PLAY GAMES',
 ]
 
-export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
+export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onOpenGames }) {
+  const aiTheme = data?.ui?.aiTheme || 'aurora-glass'
+  const aiPosition = data?.ui?.aiPosition || 'bottom-right'
+  const aiFloatingLabel = data?.ui?.aiFloatingLabel || 'Ask Rajesh AI'
+
+  const modalShellCls =
+    aiTheme === 'neon-cyber'
+      ? 'border-sky-400/60 bg-slate-950/95 text-slate-50 shadow-[0_0_40px_rgba(var(--accent-rgb),0.32)]'
+      : aiTheme === 'minimal-clean'
+        ? 'border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0B1024] shadow-2xl'
+        : aiTheme === 'royal-obsidian'
+          ? 'border-amber-400/50 bg-stone-950/95 text-amber-50 shadow-[0_0_36px_rgba(245,158,11,0.22)]'
+          : 'border-paper-200 dark:border-white/15 bg-white/95 dark:bg-[#0B1024]/95 backdrop-blur-xl shadow-2xl'
+
+  const modalHeaderCls =
+    aiTheme === 'neon-cyber'
+      ? 'border-sky-400/30 pro-gradient-bg text-white'
+      : aiTheme === 'minimal-clean'
+        ? 'border-slate-200 dark:border-white/10 bg-paper-50 dark:bg-white/[0.03]'
+        : aiTheme === 'royal-obsidian'
+          ? 'border-amber-400/30 bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-transparent'
+          : 'border-paper-200 dark:border-white/10 bg-gradient-to-r from-sky-500/15 via-violet-500/15 to-cyan-500/15'
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [thinking, setThinking] = useState(false)
@@ -252,6 +275,16 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
     const nextHistory = msgs.slice(-6)
     setMsgs((prev) => [...prev, { role: 'user', text: clean }])
     setInput('')
+
+    const cmdResult = tryHandleAiPortfolioCommand(clean, {
+      portfolioData: data,
+      theme,
+      isOwnerAuthenticated,
+    })
+    if (cmdResult) {
+      pushBotReply({ text: cmdResult.text }, voiceOn, fromMic)
+      return
+    }
 
     setThinking(true)
     const res = await askRajeshAI({
@@ -439,10 +472,16 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
   }
 
   return (
-    <div className="fixed inset-x-2 bottom-2 sm:inset-auto sm:bottom-5 sm:right-5 z-[60] pointer-events-none flex flex-col items-end">
+    <div
+      className={`fixed bottom-2 sm:bottom-5 z-[60] pointer-events-none flex flex-col ${
+        aiPosition === 'bottom-left'
+          ? 'inset-x-2 sm:inset-x-auto sm:left-5 items-start'
+          : 'inset-x-2 sm:inset-x-auto sm:right-5 items-end'
+      }`}
+    >
       {open && (
-        <div className="pointer-events-auto mb-2 w-full sm:w-[405px] h-[84dvh] max-h-[640px] sm:h-auto sm:max-h-[84vh] rounded-2xl border border-paper-200 dark:border-white/15 bg-white/95 dark:bg-[#0B1024]/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col">
-          <div className="px-3 sm:px-4 py-2.5 border-b border-paper-200 dark:border-white/10 bg-gradient-to-r from-sky-500/15 via-violet-500/15 to-cyan-500/15 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className={`pointer-events-auto mb-2 w-full sm:w-[405px] h-[84dvh] max-h-[640px] sm:h-auto sm:max-h-[84vh] rounded-2xl border overflow-hidden flex flex-col ${modalShellCls}`}>
+          <div className={`px-3 sm:px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 shrink-0 ${modalHeaderCls}`}>
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-500 to-violet-500 text-white flex items-center justify-center shrink-0">
                 <Bot size={15} />
@@ -475,6 +514,16 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
             </div>
 
             <div className="flex items-center gap-1 shrink-0 ml-auto">
+              <button
+                type="button"
+                onClick={() => dispatchPortfolioCommand({ type: 'open-ui-modal' })}
+                title="Change UI, Background, Sidebar & AI Style"
+                className="focus-ring inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border border-paper-200 dark:border-white/15 text-ink-500 dark:text-slate-200 hover:text-sky-400 font-mono text-[9.5px]"
+              >
+                <Palette size={11} />
+                <span className="hidden sm:inline">UI</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -1506,11 +1555,11 @@ export default function RajeshAIWidget({ data, onOpenResume, onOpenGames }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label="Toggle Rajesh Voice AI Assistant"
-        className="pointer-events-auto focus-ring inline-flex items-center gap-2 px-4 h-10 sm:h-11 rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-violet-600 text-white text-xs font-semibold shadow-[0_0_24px_rgba(56,189,248,0.4)] hover:scale-105 transition-transform"
+        className="pointer-events-auto focus-ring inline-flex items-center gap-2 px-4 h-10 sm:h-11 rounded-full pro-gradient-bg text-white text-xs font-semibold shadow-[0_0_24px_rgba(var(--accent-rgb),0.42)] hover:scale-105 transition-transform"
       >
         <Sparkles size={15} />
-        <span>Ask Rajesh AI</span>
-        <Mic size={13} className="text-cyan-200" />
+        <span>{aiFloatingLabel}</span>
+        <Mic size={13} className="text-cyan-100" />
       </button>
     </div>
   )

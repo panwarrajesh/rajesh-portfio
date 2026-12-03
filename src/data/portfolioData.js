@@ -408,6 +408,10 @@ export const DEFAULT_PORTFOLIO_DATA = {
     bgGrid: true,
     bgImageUrl: '',
     bgImageOpacity: 35, // 10..90
+    sidebarLayout: 'left-glass', // 'left-glass' | 'top-bar' | 'compact-rail'
+    aiTheme: 'aurora-glass', // 'aurora-glass' | 'neon-cyber' | 'minimal-clean' | 'royal-obsidian'
+    aiPosition: 'bottom-right', // 'bottom-right' | 'bottom-left'
+    aiFloatingLabel: 'Ask Rajesh AI',
     cardRadius: 18,
     cardStyle: 'glass', // 'glass' | 'frosted' | 'solid'
     spotlight: true,

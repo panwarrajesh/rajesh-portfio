@@ -26,6 +26,7 @@ import RajeshAIWidget from './components/RajeshAIWidget.jsx'
 import GoogleHubModal from './components/GoogleHubModal.jsx'
 import BackgroundEngine from './components/BackgroundEngine.jsx'
 import { loadPortfolioData, savePortfolioData } from './data/portfolioData.js'
+import { PORTFOLIO_COMMAND_EVENT, dispatchPortfolioCommand } from './utils/aiPortfolioController.js'
 import { Pencil, SlidersHorizontal, Check } from 'lucide-react'
 
 const SECTION_IDS = ['top', 'about', 'skills', 'projects', 'experience', 'services', 'playground', 'contact']
@@ -60,11 +61,61 @@ export default function App() {
   useEffect(() => {
     const onOpenGames = () => setGamesOpen(true)
     const onOpenHub = () => setGoogleHubOpen(true)
+    const onAiCommand = (e) => {
+      const cmd = e.detail
+      if (!cmd?.type) return
+      if (cmd.type === 'set-theme' && (cmd.theme === 'light' || cmd.theme === 'dark')) {
+        setTheme(cmd.theme)
+      } else if (cmd.type === 'patch-ui' && cmd.partial) {
+        setPortfolioData((prev) => {
+          const next = { ...prev, ui: { ...(prev.ui || {}), ...cmd.partial } }
+          savePortfolioData(next)
+          return next
+        })
+      } else if (cmd.type === 'apply-preset' && cmd.preset) {
+        if (cmd.preset.mode) setTheme(cmd.preset.mode)
+        setPortfolioData((prev) => {
+          const next = {
+            ...prev,
+            ui: {
+              ...(prev.ui || {}),
+              preset: cmd.preset.name,
+              accentRgb: cmd.preset.accentRgb,
+              accent2Rgb: cmd.preset.accent2Rgb,
+              bgDark: cmd.preset.bgDark,
+              bgLight: cmd.preset.bgLight,
+              bgAnimation: cmd.preset.bgAnimation || prev.ui?.bgAnimation,
+              cardStyle: cmd.preset.cardStyle || prev.ui?.cardStyle,
+              ...(cmd.extra || {}),
+            },
+          }
+          savePortfolioData(next)
+          return next
+        })
+      } else if (cmd.type === 'set-edit-mode') {
+        setEditMode(Boolean(cmd.value))
+      } else if (cmd.type === 'open-studio') {
+        setEditInitialTab(cmd.tab || 'profile')
+        setEditDataOpen(true)
+      } else if (cmd.type === 'open-google-hub') {
+        setGoogleHubOpen(true)
+      } else if (cmd.type === 'scroll-to' && cmd.sectionId) {
+        document.getElementById(cmd.sectionId)?.scrollIntoView({ behavior: 'smooth' })
+      } else if (cmd.type === 'patch-profile' && cmd.partial) {
+        setPortfolioData((prev) => {
+          const next = { ...prev, profile: { ...(prev.profile || {}), ...cmd.partial } }
+          savePortfolioData(next)
+          return next
+        })
+      }
+    }
     window.addEventListener('open-game-arena', onOpenGames)
     window.addEventListener('open-google-hub', onOpenHub)
+    window.addEventListener(PORTFOLIO_COMMAND_EVENT, onAiCommand)
     return () => {
       window.removeEventListener('open-game-arena', onOpenGames)
       window.removeEventListener('open-google-hub', onOpenHub)
+      window.removeEventListener(PORTFOLIO_COMMAND_EVENT, onAiCommand)
     }
   }, [])
 
@@ -194,11 +245,13 @@ export default function App() {
         toggleTheme={toggleTheme}
         profile={portfolioData.profile}
         sections={portfolioData.sections}
+        sidebarLayout={portfolioData.ui?.sidebarLayout || 'left-glass'}
         editMode={editMode}
         onToggleEditMode={() => setEditMode((m) => !m)}
         onOpenResume={openResume}
         onOpenGames={() => setGamesOpen(true)}
         onOpenEditData={() => openEditStudio('profile')}
+        onOpenUiModal={() => dispatchPortfolioCommand({ type: 'open-ui-modal' })}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
@@ -226,11 +279,21 @@ export default function App() {
         </div>
       )}
 
-      <div className={`relative z-10 transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[224px]'}`}>
+      <div
+        className={`relative z-10 transition-[padding] duration-300 ${
+          portfolioData.ui?.sidebarLayout === 'top-bar'
+            ? ''
+            : portfolioData.ui?.sidebarLayout === 'compact-rail' || sidebarCollapsed
+              ? 'lg:pl-[76px]'
+              : 'lg:pl-[224px]'
+        }`}
+      >
         <main>
           <Hero
             profile={portfolioData.profile}
             hero={portfolioData.hero}
+            portfolioData={portfolioData}
+            theme={theme}
             editMode={editMode}
             onPatchProfile={(key, val) => patchSectionField('profile', key, val)}
             onPatchHero={(key, val) => patchSectionField('hero', key, val)}
@@ -334,6 +397,7 @@ export default function App() {
       />
       <RajeshAIWidget
         data={portfolioData}
+        theme={theme}
         onOpenResume={openResume}
         onOpenGames={() => setGamesOpen(true)}
       />

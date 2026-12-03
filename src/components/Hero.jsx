@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { trackSpotlight } from '../data/portfolioData.js'
 import EditableText from './EditableText.jsx'
+import { tryHandleAiPortfolioCommand } from '../utils/aiPortfolioController.js'
 import { HIRE_CONFIG, isConfiguredSocialUrl } from '../config/hireConfig.js'
 import { OWNER_SESSION_EVENT, getStoredOwnerSession } from '../utils/ownerSession.js'
 import {
@@ -129,7 +130,7 @@ function ParticleBackdrop() {
 /* -------------------------------------------------------------
  * True 3D Projected Wireframe + Dual Orbital Rings + Talking Voice AI Core
  * ----------------------------------------------------------- */
-function Hero3DVisual({ profile }) {
+function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
   const name = profile.name
   const canvasRef = useRef(null)
   const pointer = useRef({ rx: 0, ry: 0 })
@@ -409,6 +410,33 @@ function Hero3DVisual({ profile }) {
     stopRajeshSpeech(() => setSpeaking(false))
 
     const ownerFlag = Boolean(getStoredOwnerSession()?.token)
+    const cmdReply = tryHandleAiPortfolioCommand(clean, {
+      portfolioData,
+      theme,
+      isOwnerAuthenticated: ownerFlag,
+    })
+    if (cmdReply) {
+      setThinking(false)
+      pulseRef.current = 1
+      setHeroCopied(false)
+      lastBotTextRef.current = cmdReply.text || ''
+      setHeroReply({
+        question: clean,
+        answer: cmdReply.text,
+        sources: [],
+        images: [],
+        videos: [],
+        audioTracks: [],
+      })
+      if (!mutedRef.current) {
+        speakRajeshText(cmdReply.text, {
+          onStart: () => setSpeaking(true),
+          onEnd: () => setSpeaking(false),
+        })
+      }
+      return
+    }
+
     const historySnapshot = loadChatHistory(ownerFlag).slice(-10)
     const res = await askRajeshAI({
       message: clean,
@@ -820,6 +848,8 @@ function Hero3DVisual({ profile }) {
 export default function Hero({
   profile,
   hero = {},
+  portfolioData = {},
+  theme = 'dark',
   editMode = false,
   onPatchProfile,
   onPatchHero,
@@ -1105,7 +1135,7 @@ export default function Hero({
         </div>
 
         <div className="lg:col-span-5 reveal-in">
-          <Hero3DVisual profile={profile} />
+          <Hero3DVisual profile={profile} portfolioData={portfolioData} theme={theme} />
         </div>
       </div>
 
