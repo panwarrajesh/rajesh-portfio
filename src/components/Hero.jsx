@@ -707,10 +707,10 @@ function Hero3DVisual({ profile }) {
         </div>
       )}
 
-      {/* Sleek Voice Control Capsule with Speak-Only / Show / Hide Text & Chat */}
+      {/* Sleek Voice Control Capsule — adaptive crisp Light & Dark UI */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-2xl sm:rounded-full border border-white/15 bg-[#050814]/85 backdrop-blur-xl shadow-[0_0_24px_rgba(56,189,248,0.22)] max-w-full"
+        className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-2xl sm:rounded-full border border-slate-200/90 dark:border-white/15 bg-white/95 dark:bg-[#050814]/88 backdrop-blur-xl shadow-[0_10px_28px_rgba(15,23,42,0.12)] dark:shadow-[0_0_24px_rgba(56,189,248,0.22)] max-w-full"
       >
         <span
           className={`w-2 h-2 rounded-full shrink-0 transition-all ${
@@ -759,8 +759,8 @@ function Hero3DVisual({ profile }) {
           title={muted ? 'Muted (tap to Unmute)' : 'Sound ON (tap to Mute)'}
           className={`focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[9.5px] transition-colors ${
             muted
-              ? 'bg-rose-500/25 text-rose-300 border border-rose-400/40'
-              : 'bg-white/10 text-sky-300 hover:bg-sky-500/25'
+              ? 'bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-400/40'
+              : 'bg-slate-100 dark:bg-white/10 text-sky-600 dark:text-sky-300 hover:bg-sky-500/20'
           }`}
         >
           {muted ? <VolumeX size={11} /> : <Volume2 size={11} />}
@@ -772,7 +772,7 @@ function Hero3DVisual({ profile }) {
           onClick={() => setMicLang((l) => (l === 'hi-IN' ? 'en-IN' : 'hi-IN'))}
           aria-label="Toggle voice language Hindi or English"
           title="Switch mic language: Hindi / English"
-          className="focus-ring px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-sky-500/25 font-mono text-[9.5px] font-bold text-sky-300 transition-colors"
+          className="focus-ring px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-sky-500/20 font-mono text-[9.5px] font-bold text-sky-600 dark:text-sky-300 transition-colors"
         >
           {micLang === 'hi-IN' ? 'हिं' : 'EN'}
         </button>
@@ -791,10 +791,10 @@ function Hero3DVisual({ profile }) {
           }
           className={`focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[9.5px] transition-colors ${
             replyDisplayMode === 'hidden'
-              ? 'bg-rose-500/20 text-rose-300'
+              ? 'bg-rose-500/20 text-rose-600 dark:text-rose-300'
               : replyDisplayMode === 'always'
-                ? 'bg-emerald-500/20 text-emerald-300'
-                : 'bg-white/10 text-slate-200 hover:bg-sky-500/25'
+                ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300'
+                : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20'
           }`}
         >
           {replyDisplayMode === 'hidden' ? <EyeOff size={10} /> : <Eye size={10} />}
@@ -807,7 +807,7 @@ function Hero3DVisual({ profile }) {
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('open-rajesh-ai'))}
           title="Open full Rajesh AI Chat & Notes"
-          className="focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-sky-500/30 to-violet-500/30 hover:from-sky-500/50 hover:to-violet-500/50 font-mono text-[9.5px] text-white transition-colors"
+          className="focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full pro-gradient-bg font-mono text-[9.5px] text-white transition-opacity hover:opacity-90"
         >
           <MessageSquare size={10} />
           <span>Chat</span>

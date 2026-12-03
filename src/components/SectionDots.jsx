@@ -28,7 +28,7 @@ export default function SectionDots({ activeSection }) {
           >
             <span
               className={`font-mono text-[10px] transition-all opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 ${
-                active ? 'text-sky-400 font-semibold' : 'text-ink-400'
+                active ? 'theme-accent-text font-semibold' : 'text-ink-400'
               }`}
             >
               {d.label}
@@ -36,7 +36,7 @@ export default function SectionDots({ activeSection }) {
             <span
               className={`block rounded-full transition-all duration-300 ${
                 active
-                  ? 'w-2.5 h-6 bg-gradient-to-b from-sky-400 to-violet-500 shadow-[0_0_12px_rgba(56,189,248,0.8)]'
+                  ? 'w-2.5 h-6 pro-gradient-bg shadow-[0_0_12px_rgba(var(--accent-rgb),0.65)]'
                   : 'w-2 h-2 bg-ink-300/60 dark:bg-white/20 group-hover:bg-sky-400'
               }`}
             />

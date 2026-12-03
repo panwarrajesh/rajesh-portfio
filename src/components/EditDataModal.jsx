@@ -826,8 +826,8 @@ export default function EditDataModal({ open, onClose, data, onSave, initialTab 
           {tab === 'ui' && (
             <div className="space-y-5">
               <div>
-                <label className={labelCls}>Pro Theme Presets (Color + Background + Animation)</label>
-                <div className="grid sm:grid-cols-3 gap-2">
+                <label className={labelCls}>Pro Theme Presets (10 Signature Dark &amp; Light Themes)</label>
+                <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-2">
                   {UI_PRESETS.map((p) => (
                     <button
                       key={p.name}
@@ -843,17 +843,24 @@ export default function EditDataModal({ open, onClose, data, onSave, initialTab 
                             bgDark: p.bgDark,
                             bgLight: p.bgLight,
                             bgAnimation: p.bgAnimation || d.ui.bgAnimation,
+                            cardStyle: p.cardStyle || d.ui.cardStyle,
                           },
                         }))
                       }
-                      className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left font-mono text-xs ${
+                      className={`p-2.5 rounded-xl border text-left transition-all ${
                         draft.ui.preset === p.name
-                          ? 'border-sky-400 bg-sky-500/15 text-ink-900 dark:text-white font-semibold'
+                          ? 'border-sky-500 bg-sky-500/15 text-ink-900 dark:text-white font-semibold'
                           : 'border-paper-200 dark:border-white/10 text-ink-600 dark:text-ink-300'
                       }`}
                     >
-                      <span className={`w-5 h-5 rounded-full bg-gradient-to-br ${p.swatch} shrink-0`} />
-                      <span>{p.name}</span>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className={`h-2 flex-1 rounded-full bg-gradient-to-r ${p.swatch}`} />
+                        <span className="font-mono text-[9px] uppercase px-1 rounded bg-paper-200/70 dark:bg-white/10">
+                          {p.mode}
+                        </span>
+                      </div>
+                      <div className="font-mono text-xs truncate">{p.name}</div>
+                      <div className="text-[9.5px] text-ink-400 truncate">{p.tag}</div>
                     </button>
                   ))}
                 </div>

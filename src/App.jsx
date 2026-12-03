@@ -325,6 +325,7 @@ export default function App() {
 
       <ThemeEngine
         theme={theme}
+        onSetTheme={(nextMode) => setTheme(nextMode)}
         ui={portfolioData.ui}
         onUpdateUi={(nextUi) => handleSaveData({ ...portfolioData, ui: nextUi })}
         editMode={editMode}

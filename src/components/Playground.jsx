@@ -175,11 +175,10 @@ function TechConstellation3D() {
             key={t}
             type="button"
             onClick={() => setSelectedTech(t)}
-            className={`px-2 py-0.5 rounded font-mono text-[10px] transition-colors ${
-              selectedTech === t
-                ? 'bg-sky-500 text-white font-semibold'
-                : 'bg-paper-100 dark:bg-white/5 text-ink-500 dark:text-ink-300'
-            }`}
+            className={`px-2 py-0.5 rounded font-mono text-[10px] transition-colors ${selectedTech === t
+              ? 'bg-sky-500 text-white font-semibold'
+              : 'bg-paper-100 dark:bg-white/5 text-ink-500 dark:text-ink-300'
+              }`}
           >
             {t}
           </button>
@@ -212,7 +211,7 @@ export default function Playground({ profile = {}, skills = [], onOpenGames, onO
       await navigator.clipboard.writeText(lines.join('\n'))
       setCopied(true)
       setTimeout(() => setCopied(false), 1600)
-    } catch {}
+    } catch { }
   }
 
   return (
@@ -264,11 +263,10 @@ export default function Playground({ profile = {}, skills = [], onOpenGames, onO
                     key={f}
                     type="button"
                     onClick={() => setFile(f)}
-                    className={`px-2.5 py-1 rounded-md font-mono text-[11px] transition-colors ${
-                      file === f
-                        ? 'bg-sky-500/20 text-sky-500 dark:text-sky-300 border border-sky-400/40'
-                        : 'text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-paper-50'
-                    }`}
+                    className={`px-2.5 py-1 rounded-md font-mono text-[11px] transition-colors ${file === f
+                      ? 'pro-gradient-bg text-white font-semibold'
+                      : 'text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-paper-50'
+                      }`}
                   >
                     {f}
                   </button>

@@ -50,35 +50,35 @@ function ProjectVisual({ project }) {
   if (project.id === 'video-studio') {
     const bars = [35, 70, 50, 90, 42, 85, 60, 75, 48, 92, 65, 40]
     return (
-      <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-3.5 flex flex-col justify-between">
-        <div className="flex items-center justify-between font-mono text-[10px] text-sky-300">
+      <div className="h-44 w-full border-b border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-slate-100 via-white to-sky-50/70 dark:from-[#070B1A] dark:via-[#070B1A] dark:to-[#070B1A] p-3.5 flex flex-col justify-between">
+        <div className="flex items-center justify-between font-mono text-[10px] text-sky-600 dark:text-sky-300">
           <span className="inline-flex items-center gap-1.5">
             <Film size={12} /> Timeline Studio
           </span>
-          <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">1080p · 60fps</span>
+          <span className="px-1.5 py-0.5 rounded bg-sky-500/15 dark:bg-sky-500/20 text-sky-600 dark:text-sky-300">1080p · 60fps</span>
         </div>
 
-        <div className="rounded-lg border border-white/10 bg-black/40 p-2.5 space-y-2">
+        <div className="rounded-lg border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-black/40 p-2.5 space-y-2 shadow-sm dark:shadow-none">
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}
               aria-label="Toggle studio preview"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500 text-white font-mono text-[9.5px]"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded pro-gradient-bg text-white font-mono text-[9.5px]"
             >
               {playing ? <Pause size={10} /> : <Play size={10} />}
               {playing ? '00:14' : 'Paused'}
             </button>
-            <span className="font-mono text-[9px] text-slate-400">Filter: Neon Boost</span>
+            <span className="font-mono text-[9px] text-slate-500 dark:text-slate-400">Filter: Neon Boost</span>
           </div>
-          <div className="h-2 w-full rounded bg-white/10 overflow-hidden">
-            <div className={`h-full bg-gradient-to-r from-sky-400 to-violet-500 ${playing ? 'w-2/3 animate-pulse' : 'w-1/2'}`} />
+          <div className="h-2 w-full rounded bg-slate-200 dark:bg-white/10 overflow-hidden">
+            <div className={`h-full pro-gradient-bg ${playing ? 'w-2/3 animate-pulse' : 'w-1/2'}`} />
           </div>
           <div className="flex items-end gap-1 h-7">
             {bars.map((h, i) => (
               <span
                 key={i}
-                className="flex-1 rounded-t bg-violet-400/50"
+                className="flex-1 rounded-t bg-violet-500/45 dark:bg-violet-400/50"
                 style={{ height: `${h}%` }}
               />
             ))}
@@ -91,21 +91,21 @@ function ProjectVisual({ project }) {
   // 2. Rajesh AI — Neural Assistant Preview
   if (project.id === 'rajesh-ai') {
     return (
-      <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-3.5 flex flex-col justify-between">
-        <div className="flex items-center justify-between font-mono text-[10px] text-violet-300">
+      <div className="h-44 w-full border-b border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-violet-50 via-white to-sky-50/70 dark:from-[#070B1A] dark:via-[#070B1A] dark:to-[#070B1A] p-3.5 flex flex-col justify-between">
+        <div className="flex items-center justify-between font-mono text-[10px] text-violet-600 dark:text-violet-300">
           <span className="inline-flex items-center gap-1.5">
             <Bot size={12} /> Rajesh AI Core
           </span>
-          <span className="inline-flex items-center gap-1 text-cyan-300">
+          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-cyan-300">
             <Sparkles size={10} /> Online
           </span>
         </div>
 
         <div className="space-y-2 font-mono text-[10px]">
-          <div className="ml-auto max-w-[82%] rounded-lg bg-sky-500/20 border border-sky-400/30 px-2.5 py-1.5 text-sky-100">
+          <div className="ml-auto max-w-[82%] rounded-lg bg-sky-500/15 dark:bg-sky-500/20 border border-sky-400/35 px-2.5 py-1.5 text-slate-800 dark:text-sky-100">
             Generate Node + Prisma REST route
           </div>
-          <div className="mr-auto max-w-[88%] rounded-lg bg-violet-500/20 border border-violet-400/30 px-2.5 py-1.5 text-violet-100">
+          <div className="mr-auto max-w-[88%] rounded-lg bg-violet-500/15 dark:bg-violet-500/20 border border-violet-400/35 px-2.5 py-1.5 text-slate-800 dark:text-violet-100">
             ✓ Ready: router.get(&apos;/api/items&apos;, ...)
           </div>
         </div>
@@ -116,26 +116,26 @@ function ProjectVisual({ project }) {
   // 3. HRMS — Attendance & Directory Grid
   if (project.id === 'hrms') {
     return (
-      <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-3.5 flex flex-col justify-between">
-        <div className="flex items-center justify-between font-mono text-[10px] text-cyan-300">
+      <div className="h-44 w-full border-b border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-cyan-50/70 via-white to-slate-100 dark:from-[#070B1A] dark:via-[#070B1A] dark:to-[#070B1A] p-3.5 flex flex-col justify-between">
+        <div className="flex items-center justify-between font-mono text-[10px] text-sky-600 dark:text-cyan-300">
           <span className="inline-flex items-center gap-1.5">
             <Users size={12} /> HRMS Console
           </span>
-          <span className="text-slate-400">Attendance &amp; Leave</span>
+          <span className="text-slate-500 dark:text-slate-400">Attendance &amp; Leave</span>
         </div>
 
         <div className="space-y-1.5 font-mono text-[10px]">
           {[
-            { dept: 'Engineering', stat: 'Active', cls: 'bg-emerald-500/20 text-emerald-300' },
-            { dept: 'Operations', stat: 'Synced', cls: 'bg-sky-500/20 text-sky-300' },
-            { dept: 'Leave Queue', stat: 'Review', cls: 'bg-amber-500/20 text-amber-300' },
+            { dept: 'Engineering', stat: 'Active', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+            { dept: 'Operations', stat: 'Synced', cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+            { dept: 'Leave Queue', stat: 'Review', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
           ].map((row) => (
             <div
               key={row.dept}
-              className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-200"
+              className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-200"
             >
               <span>{row.dept}</span>
-              <span className={`px-1.5 py-0.5 rounded text-[9px] ${row.cls}`}>{row.stat}</span>
+              <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${row.cls}`}>{row.stat}</span>
             </div>
           ))}
         </div>
@@ -147,12 +147,12 @@ function ProjectVisual({ project }) {
   if (project.id === 'crm-sfa') {
     const stages = ['Leads', 'Qualified', 'Proposal', 'Won']
     return (
-      <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-3.5 flex flex-col justify-between">
-        <div className="flex items-center justify-between font-mono text-[10px] text-sky-300">
+      <div className="h-44 w-full border-b border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-blue-50/70 via-white to-violet-50/60 dark:from-[#070B1A] dark:via-[#070B1A] dark:to-[#070B1A] p-3.5 flex flex-col justify-between">
+        <div className="flex items-center justify-between font-mono text-[10px] text-sky-600 dark:text-sky-300">
           <span className="inline-flex items-center gap-1.5">
             <BarChart3 size={12} /> CRM / SFA Funnel
           </span>
-          <span className="text-violet-300">Stage: {stages[stageIdx]}</span>
+          <span className="text-violet-600 dark:text-violet-300">Stage: {stages[stageIdx]}</span>
         </div>
 
         <div className="grid grid-cols-4 gap-1.5">
@@ -163,12 +163,12 @@ function ProjectVisual({ project }) {
               onClick={() => setStageIdx(idx)}
               className={`rounded-lg border p-2 text-center font-mono text-[9.5px] transition-colors ${
                 stageIdx === idx
-                  ? 'border-sky-400 bg-sky-500/20 text-white font-semibold'
-                  : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/25'
+                  ? 'border-sky-500 bg-sky-500/15 dark:bg-sky-500/20 text-slate-900 dark:text-white font-semibold'
+                  : 'border-slate-200 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-500 dark:text-slate-400 hover:border-sky-400/50'
               }`}
             >
               <div className="truncate">{s}</div>
-              <div className="mt-2 h-1.5 w-full rounded bg-gradient-to-r from-sky-400 to-violet-500 opacity-80" />
+              <div className="mt-2 h-1.5 w-full rounded pro-gradient-bg opacity-85" />
             </button>
           ))}
         </div>
@@ -180,24 +180,24 @@ function ProjectVisual({ project }) {
   if (project.id === 'localmart') {
     const Icon = PROJECT_ICON[project.id] || ShoppingBag
     return (
-      <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-3.5 flex flex-col justify-between">
-        <div className="flex items-center justify-between font-mono text-[10px] text-cyan-300">
+      <div className="h-44 w-full border-b border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-emerald-50/70 via-white to-cyan-50/60 dark:from-[#070B1A] dark:via-[#070B1A] dark:to-[#070B1A] p-3.5 flex flex-col justify-between">
+        <div className="flex items-center justify-between font-mono text-[10px] text-sky-600 dark:text-cyan-300">
           <span className="inline-flex items-center gap-1.5">
             <Icon size={12} /> LocalMart Store
           </span>
-          <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-200">
+          <span className="px-2 py-0.5 rounded bg-violet-500/15 dark:bg-violet-500/20 text-violet-700 dark:text-violet-200">
             Cart: {cartCount}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           {['Fresh Produce', 'Local Electronics'].map((item) => (
-            <div key={item} className="rounded-lg border border-white/10 bg-white/5 p-2 flex flex-col justify-between gap-2">
-              <div className="font-mono text-[9.5px] text-slate-200 truncate">{item}</div>
+            <div key={item} className="rounded-lg border border-slate-200/80 dark:border-white/10 bg-white/85 dark:bg-white/5 p-2 flex flex-col justify-between gap-2">
+              <div className="font-mono text-[9.5px] text-slate-800 dark:text-slate-200 truncate">{item}</div>
               <button
                 type="button"
                 onClick={() => setCartCount((c) => c + 1)}
-                className="inline-flex items-center justify-center gap-1 py-1 rounded bg-sky-500/20 border border-sky-400/30 font-mono text-[9px] text-sky-300 hover:bg-sky-500/30"
+                className="inline-flex items-center justify-center gap-1 py-1 rounded bg-sky-500/15 dark:bg-sky-500/20 border border-sky-400/35 font-mono text-[9px] text-sky-700 dark:text-sky-300 hover:bg-sky-500/25"
               >
                 <Plus size={10} /> Add
               </button>
@@ -209,16 +209,16 @@ function ProjectVisual({ project }) {
   }
 
   return (
-    <div className="h-44 w-full border-b border-paper-200/70 dark:border-white/10 bg-[#070B1A] p-4 flex flex-col justify-between">
-      <div className="flex items-center justify-between font-mono text-[10px] text-sky-300">
+    <div className="h-44 w-full border-b border-slate-200/80 dark:border-white/10 bg-gradient-to-br from-slate-100 via-white to-sky-50/70 dark:from-[#070B1A] dark:via-[#070B1A] dark:to-[#070B1A] p-4 flex flex-col justify-between">
+      <div className="flex items-center justify-between font-mono text-[10px] text-sky-600 dark:text-sky-300">
         <span className="inline-flex items-center gap-1.5">
           <Sparkles size={12} /> {project.category || 'Project'}
         </span>
-        <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">Custom Build</span>
+        <span className="px-2 py-0.5 rounded bg-sky-500/15 dark:bg-sky-500/20 text-sky-700 dark:text-sky-200">Custom Build</span>
       </div>
-      <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-        <div className="font-display font-bold text-sm text-white truncate">{project.title}</div>
-        <div className="mt-1 font-mono text-[10px] text-slate-400 truncate">
+      <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-white/5 p-3">
+        <div className="font-display font-bold text-sm text-slate-900 dark:text-white truncate">{project.title}</div>
+        <div className="mt-1 font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
           {(project.technologies || []).join(' · ')}
         </div>
       </div>

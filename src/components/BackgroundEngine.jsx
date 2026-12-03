@@ -226,7 +226,7 @@ export default function BackgroundEngine({ theme = 'dark', ui = {} }) {
     }
   }, [bgAnimation, speed, intensity, accentRgb, accent2Rgb, isDark])
 
-  const auroraAlpha = (intensity * (isDark ? 0.34 : 0.22)).toFixed(2)
+  const auroraAlpha = (intensity * (isDark ? 0.36 : 0.28)).toFixed(2)
   const animDuration = speed > 0 ? `${Math.round(18 / Math.max(speed, 0.3))}s` : '0s'
 
   return (
@@ -275,8 +275,8 @@ export default function BackgroundEngine({ theme = 'dark', ui = {} }) {
         <div
           className="absolute inset-0"
           style={{
-            opacity: isDark ? 0.08 * intensity : 0.06 * intensity,
-            backgroundImage: `linear-gradient(to right, rgba(${accentRgb}, 0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(${accentRgb}, 0.5) 1px, transparent 1px)`,
+            opacity: isDark ? 0.09 * intensity : 0.08 * intensity,
+            backgroundImage: `linear-gradient(to right, rgba(${accentRgb}, 0.55) 1px, transparent 1px), linear-gradient(to bottom, rgba(${accentRgb}, 0.55) 1px, transparent 1px)`,
             backgroundSize: '46px 46px',
             maskImage: 'radial-gradient(ellipse at 50% 35%, black 35%, transparent 90%)',
             WebkitMaskImage: 'radial-gradient(ellipse at 50% 35%, black 35%, transparent 90%)',
