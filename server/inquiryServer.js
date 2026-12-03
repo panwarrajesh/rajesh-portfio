@@ -459,14 +459,17 @@ async function fetchYouTubeVideosForQuery(query) {
 }
 
 function needsLiveWebSearch(text) {
-  const raw = String(text || '')
+  const raw = String(text || '').trim()
+  if (/^(hi|hello|hey|namaste|kaise ho|kya haal|aaj kya kar|good morning|good night|thanks|shukriya)/i.test(raw)) {
+    return false
+  }
   return (
     needsPhotoSearch(raw) ||
     needsYouTubeSearch(raw) ||
-    /\b(latest|today|current|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|door|doori|duri|route|sarkari|bharti|vacancy|admit card|result|price|kimat|keemat|compare|stock|gold|petrol|match|score|ipl|cricket|book|books|kitab|kitabe|author|novel|who is|who are|what is|about|history|science|india|world|capital|pm|cm|president|abhi|aaj|is samay|khabar|update|kya hota|kahan hai|kaun hain|kisne)\b/i.test(
+    /\b(latest|breaking|news|weather|mausam|taapman|temperature|barish|forecast|distance|doori|duri|route|sarkari|bharti|vacancy|admit card|exam result|price|kimat|keemat|compare|stock|gold rate|petrol|match score|ipl|live score|book|books|kitab|kitabe|author|novel|who is|who are|who was|what is|history of|capital of|pm of|cm of|president of|khabar|kya hota|kahan hai|kaun hai|kaun the|kisne)\b/i.test(
       raw
     ) ||
-    /न्यूज़|न्यूज|ताजा|ताज़ा|आज|अभी|इस समय|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|किताब|पुस्तक|लेखक|क्या है|क्या होता|किसे कहते|कहाँ है|कब हुआ|कौन है|कौन हैं/.test(
+    /न्यूज़|न्यूज|ताजा|ताज़ा|आज की खबर|अभी की खबर|मौसम|तापमान|बारिश|खबर|समाचार|भर्ती|सरकारी|दूरी|रास्ता|कीमत|तुलना|किताब|पुस्तक|लेखक|क्या है|क्या होता|किसे कहते|कहाँ है|कब हुआ|कौन है|कौन थे/.test(
       raw
     )
   )
@@ -902,13 +905,13 @@ async function fetchLiveWebResearch(query) {
   }
 
   const wantsNews =
-    /\b(news|latest|breaking|today|current|sarkari|bharti|vacancy|admit|result|update|match|score|ipl|khabar|aaj)\b|न्यूज़|न्यूज|ताजा|ताज़ा|खबर|समाचार|भर्ती|आज/i.test(
+    /\b(news|latest news|breaking news|today.?s? news|current news|sarkari|bharti|vacancy|admit card|exam result|ipl|cricket score|match score|khabar|aaj ki khabar|aaj ki news|taaza khabar)\b|न्यूज़|न्यूज|ताजा खबर|ताज़ा खबर|आज की खबर|खबर|समाचार|भर्ती/i.test(
       clean
     )
   const wantsBooks = /\b(book|books|kitab|kitabe|novel|author)\b|किताब|किताबें|पुस्तक|लेखक/i.test(clean)
 
   const knowledgeTopic = extractKnowledgeTopic(clean)
-  const allowGeneralSearch = knowledgeTopic.length >= 2 && knowledgeTopic.split(/\s+/).length <= 5
+  const allowGeneralSearch = knowledgeTopic.length >= 2 && knowledgeTopic.split(/\s+/).length <= 10
   const wikiHost = /[\u0900-\u097F]/.test(clean) ? 'hi.wikipedia.org' : 'en.wikipedia.org'
 
   const tasks = [
@@ -1163,7 +1166,7 @@ function postHttpsJson(urlString, headers, payload) {
           'Content-Length': Buffer.byteLength(data),
           ...headers,
         },
-        timeout: 8500,
+        timeout: 6500,
       },
       (resp) => {
         const chunks = []
@@ -1372,9 +1375,10 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
 
   const customUrl = getEnv('GEMINI_API_URL')
   const preferredModel = getEnv('GEMINI_MODEL')
+  const isVertexExpress = !customUrl && apiKey.startsWith('AQ.')
   const candidateModels = preferredModel
     ? [preferredModel]
-    : ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash']
+    : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
 
   const webContextBlock =
     liveResearch?.snippets?.length > 0
@@ -1383,7 +1387,7 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
 
   const contents = buildAlternatingGeminiContents(history, `${message}${webContextBlock}`)
   const baseSystem = buildRajeshSystemPrompt(profile, memories, isPersonalUnlocked)
-  const useSearchTool = Boolean(liveResearch)
+  const useSearchTool = Boolean(liveResearch) && !isVertexExpress
   const wantsLongDetail = /\b(detail|details|vistaar|long|essay|step by step|explain everything|poora|pura)\b|विस्तार|पूरा\s*बता|डिटेल/i.test(
     String(message || '')
   )
@@ -1402,12 +1406,14 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
 
   let lastErr = null
   for (const model of candidateModels) {
-    const baseUrl =
-      customUrl ||
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+    const baseUrl = isVertexExpress
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+      : customUrl ||
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+    const reqHeaders = isVertexExpress ? {} : { 'x-goog-api-key': apiKey }
     const payloadToUse = useSearchTool && !model.includes('1.5') ? groundedPayload : plainPayload
     try {
-      const res = await postHttpsJson(baseUrl, { 'x-goog-api-key': apiKey }, payloadToUse)
+      const res = await postHttpsJson(baseUrl, reqHeaders, payloadToUse)
       const parsed = JSON.parse(res.body || '{}')
       const text = parsed?.candidates?.[0]?.content?.parts?.[0]?.text
       if (!text) throw new Error('Empty response from Gemini API')
@@ -1418,26 +1424,14 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
       lastErr = err
       const msg = String(err.message || '')
       // Retry cleanly without googleSearch tool if this key/model rejects search tool syntax
-      if (payloadToUse === groundedPayload && (msg.includes('400') || msg.includes('tools') || msg.includes('Search'))) {
+      if (!isVertexExpress && payloadToUse === groundedPayload && (msg.includes('400') || msg.includes('tools') || msg.includes('Search'))) {
         try {
-          const retryRes = await postHttpsJson(baseUrl, { 'x-goog-api-key': apiKey }, plainPayload)
+          const retryRes = await postHttpsJson(baseUrl, reqHeaders, plainPayload)
           const retryParsed = JSON.parse(retryRes.body || '{}')
           const retryText = retryParsed?.candidates?.[0]?.content?.parts?.[0]?.text
           if (retryText) return { reply: retryText.trim(), model, sources: liveResearch?.sources || [] }
         } catch (retryErr) {
           lastErr = retryErr
-        }
-      }
-      // Also support Google Cloud Vertex AI Express Mode AQ.* keys automatically
-      if (!customUrl && apiKey.startsWith('AQ.') && (msg.includes('API key not valid') || msg.includes('400') || msg.includes('403'))) {
-        try {
-          const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
-          const vRes = await postHttpsJson(vertexUrl, {}, plainPayload)
-          const vParsed = JSON.parse(vRes.body || '{}')
-          const vText = vParsed?.candidates?.[0]?.content?.parts?.[0]?.text
-          if (vText) return { reply: vText.trim(), model, sources: liveResearch?.sources || [] }
-        } catch (vErr) {
-          lastErr = vErr
         }
       }
       if (msg.includes('API_KEY_INVALID') || msg.includes('401') || msg.includes('403')) {
@@ -1446,6 +1440,35 @@ async function askGemini({ message, history = [], profile = {}, memories = [], i
     }
   }
   throw lastErr || new Error('Gemini API request failed.')
+}
+
+async function askFreeAiFallback({ message, history = [], profile = {}, memories = [], isPersonalUnlocked = false }) {
+  try {
+    const systemPrompt = buildRajeshSystemPrompt(profile, memories, isPersonalUnlocked)
+    const recent = Array.isArray(history)
+      ? history
+          .slice(-4)
+          .filter((m) => m && String(m.text || '').trim())
+          .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.text).trim().slice(0, 500) }))
+      : []
+    const payload = {
+      model: 'openai',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...recent,
+        { role: 'user', content: String(message || '').trim().slice(0, 1000) },
+      ],
+    }
+    const res = await postHttpsJson('https://text.pollinations.ai/openai', {}, payload)
+    const parsed = JSON.parse(res.body || '{}')
+    const content = parsed?.choices?.[0]?.message?.content
+    if (content && String(content).trim()) {
+      return { reply: String(content).trim(), model: parsed?.model || 'pollinations-live', sources: [] }
+    }
+  } catch {
+    // Ignore fallback LLM failure cleanly
+  }
+  return null
 }
 
 export async function handleApiRequest(req, res) {
@@ -1589,6 +1612,26 @@ export async function handleApiRequest(req, res) {
             videos: webRes.videos || [],
             audioTracks: webRes.audioTracks || [],
             liveDate: todayStr,
+          })
+          return
+        }
+        const freeAi = await askFreeAiFallback({
+          message: userMessage,
+          history: body.history,
+          profile: body.profile,
+          memories: isOwnerVerified ? body.memories : [],
+          isPersonalUnlocked: isOwnerVerified,
+        })
+        if (freeAi?.reply) {
+          sendJson(res, 200, {
+            ok: true,
+            mode: 'gemini',
+            model: freeAi.model,
+            reply: freeAi.reply,
+            sources: webRes?.sources || [],
+            images: webRes?.images || [],
+            videos: webRes?.videos || [],
+            audioTracks: webRes?.audioTracks || [],
           })
           return
         }

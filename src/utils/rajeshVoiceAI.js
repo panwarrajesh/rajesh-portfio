@@ -1970,8 +1970,8 @@ export function buildLocalRajeshReply(
 
   return {
     text: hi
-      ? `सुन रही हूँ पंवार जी! इस बारे में थोड़ा सा और साफ़ लिखें या बोलें — ताकि मैं बिल्कुल सटीक जवाब दे सकूँ। 😊`
-      : `I'm listening! Tell me a little more clearly what you'd like to know, and I'll give you a great answer. 😊`,
+      ? `सुन रही हूँ पंवार जी! थोड़ा सा और बताइए — क्या आपको इसके बारे में पूरी जानकारी चाहिए, कोई मदद चाहिए, या बस ऐसे ही गपशप करनी है? 😊`
+      : `I'm all ears! Tell me a tiny bit more about what you want to know or chat about, and I'll jump right in. 😊`,
   }
 }
 
@@ -1979,11 +1979,11 @@ function tryConversationalAndKnowledgeReply(raw, hi) {
   const q = String(raw || '').toLowerCase()
 
   // Warm casual female friend chat
-  if (/\b(ladki ho|girl ho|tum kaun ho|female|aawaz|voice|kya kar rahi|kya kr rhi)\b|लड़की हो|क्या कर रही/i.test(raw)) {
+  if (/\b(ladki ho|girl ho|tum kaun ho|female|aawaz|voice|kya kar rahi|kya kr rhi|kya ho raha|baat karo|bat karo)\b|लड़की हो|क्या कर रही|बात करो/i.test(raw)) {
     return {
       text: hi
-        ? 'हाँ जी, मैं राजेश AI हूँ — बिल्कुल आपकी दोस्त की तरह पहले आपकी पूरी बात सुनती हूँ, फिर प्यार से जवाब देती हूँ! बताइए आज क्या बात करनी है? 😊'
-        : 'Yes! I am Rajesh AI — your friendly female AI companion here to listen carefully and chat with you anytime! 😊',
+        ? 'हाँ जी! मैं आपकी दोस्ताना AI सहेली हूँ — पहले आपकी पूरी बात ध्यान से सुनती हूँ, फिर प्यार से जवाब देती हूँ! बताइए आज क्या हाल-चाल हैं? 😊'
+        : 'Yes! I am your friendly AI companion — I listen carefully first and chat naturally with you! How is your day going? 😊',
     }
   }
   if (/\b(khana|khaana|lunch|dinner|breakfast|chai|coffee)\b|खाना|चाय|कॉफी/i.test(raw)) {
@@ -2428,6 +2428,14 @@ export async function askRajeshAI({
     }
   }
 
+  // Instant playful "Same to you!" boundary BEFORE privacy/API round-trip
+  if (isAbusivePrompt(clean)) {
+    return {
+      ...buildLocalRajeshReply(clean, { profile, projects, onOpenGames, onOpenResume, isPersonalUnlocked: effectiveOwner }),
+      mode: 'local',
+    }
+  }
+
   // Strict Privacy Firewall for unauthenticated Visitor Mode BEFORE any memory/API call
   const firewall = checkClientPrivacyFirewall(clean, effectiveOwner)
   if (firewall.blocked) {
@@ -2467,6 +2475,8 @@ export async function askRajeshAI({
       }))
     : []
 
+  const chatController = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const chatTimer = chatController ? setTimeout(() => chatController.abort(), 12000) : null
   try {
     const reqHeaders = { 'Content-Type': 'application/json' }
     if (effectiveOwner && ownerSession?.token) {
@@ -2475,6 +2485,7 @@ export async function askRajeshAI({
     const res = await fetch('/api/ai/chat', {
       method: 'POST',
       headers: reqHeaders,
+      signal: chatController ? chatController.signal : undefined,
       body: JSON.stringify({
         message: clean,
         history,
@@ -2503,6 +2514,8 @@ export async function askRajeshAI({
     }
   } catch {
     // Graceful live Wikipedia & conversational fallback when backend is unreachable
+  } finally {
+    if (chatTimer) clearTimeout(chatTimer)
   }
 
   const hi = isHindiPrompt(clean)
