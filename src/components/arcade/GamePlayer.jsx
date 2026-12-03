@@ -28,6 +28,7 @@ import {
   PinballGame,
   PlatformJumpGame,
 } from '../../games/arcade/ArcadeActionPlus.jsx'
+import Tekken3Game from '../../games/arcade/Tekken3Game.jsx'
 import { SnakeEngine, BreakerEngine, ActionEngine } from '../games/CanvasEngines.jsx'
 import { GridPuzzleEngine, BoardAIEngine } from '../games/PuzzleBoardEngines.jsx'
 import { ReflexAimEngine, TyperQuizEngine } from '../games/ReflexTyperEngines.jsx'
@@ -119,9 +120,22 @@ export default function GamePlayer({ game, isFav, onToggleFav, onBack, onRecordO
       } else if (document.fullscreenElement) {
         await document.exitFullscreen()
         setIsFullscreen(false)
+      } else {
+        setIsFullscreen((f) => !f)
       }
-    } catch {}
+    } catch {
+      setIsFullscreen((f) => !f)
+    }
   }
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) setIsFullscreen(false)
+      else setIsFullscreen(true)
+    }
+    document.addEventListener('fullscreenchange', onFsChange)
+    return () => document.removeEventListener('fullscreenchange', onFsChange)
+  }, [])
 
   const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
@@ -130,6 +144,8 @@ export default function GamePlayer({ game, isFav, onToggleFav, onBack, onRecordO
       difficulty,
       rounds,
       paused: phase !== 'playing',
+      isFullscreen,
+      onToggleFullscreen: toggleFullscreen,
       onScore: setScore,
       on2PScore: setP2Score,
       onMatchEnd: handleMatchEnd,
@@ -185,6 +201,7 @@ export default function GamePlayer({ game, isFav, onToggleFav, onBack, onRecordO
       case 'shooting-gallery': return <PlatformPinballBubbleGallery id={game.id} {...common} />
       case 'pinball': return <PinballGame {...common} />
       case 'platform-jump': return <PlatformJumpGame {...common} />
+      case 'tekken-3': return <Tekken3Game {...common} />
 
       case 'color-match': return <ReflexAimEngine cfg={{ type: 'stroop', secs: 30 }} {...common} />
       case 'simon-says': return <ReflexAimEngine cfg={{ type: 'simon', pads: difficulty === 'hard' ? 6 : 4 }} {...common} />
@@ -197,7 +214,12 @@ export default function GamePlayer({ game, isFav, onToggleFav, onBack, onRecordO
   }
 
   return (
-    <div ref={containerRef} className="flex-1 flex flex-col bg-[#04050B] text-white overflow-y-auto">
+    <div
+      ref={containerRef}
+      className={`flex-1 flex flex-col bg-[#04050B] text-white overflow-y-auto ${
+        isFullscreen ? 'fixed inset-0 z-[200]' : ''
+      }`}
+    >
       <ConfettiFX active={phase === 'over' && result?.won} />
 
       {/* Game HUD Top Bar */}
@@ -287,9 +309,11 @@ export default function GamePlayer({ game, isFav, onToggleFav, onBack, onRecordO
             type="button"
             onClick={toggleFullscreen}
             aria-label="Fullscreen"
-            className="focus-ring hidden sm:flex w-8 h-8 rounded-lg border border-white/15 items-center justify-center text-slate-300 hover:border-sky-400"
+            title="Full Screen"
+            className="focus-ring flex items-center gap-1 px-2 h-8 rounded-lg border border-sky-400/40 bg-sky-500/15 text-xs font-mono text-sky-300 hover:bg-sky-500/25"
           >
             {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            <span className="hidden md:inline">{isFullscreen ? 'Exit Full' : 'Full Screen'}</span>
           </button>
         </div>
       </div>

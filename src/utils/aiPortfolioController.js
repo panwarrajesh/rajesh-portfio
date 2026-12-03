@@ -66,6 +66,11 @@ export function tryHandleAiPortfolioCommand(
     return { text: 'मैंने Full Portfolio Studio खोल दिया है — यहाँ से आप हर सेक्शन एडिट या नया आइटम जोड़ सकते हैं।' }
   }
 
+  if (/(tekken\s*3?|tekken\s*game|fighting\s*game)/.test(q)) {
+    dispatchPortfolioCommand({ type: 'open-tekken-3' })
+    return { text: 'जी पंवार जी! Tekken 3 Arcade Game खोल रही हूँ — आप इसे Full Screen में भी खेल सकते हैं!' }
+  }
+
   if (/(google\s*(api)?\s*hub|api\s*hub)\s*(khol|open|dikha|chalu)/.test(q)) {
     dispatchPortfolioCommand({ type: 'open-google-hub' })
     return { text: 'Google API Hub खोल रही हूँ पंवार जी!' }

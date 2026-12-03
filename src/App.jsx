@@ -99,6 +99,9 @@ export default function App() {
         setEditDataOpen(true)
       } else if (cmd.type === 'open-google-hub') {
         setGoogleHubOpen(true)
+      } else if (cmd.type === 'open-tekken-3') {
+        setGamesOpen(true)
+        setTimeout(() => window.dispatchEvent(new CustomEvent('launch-arcade-game', { detail: 'tekken-3' })), 80)
       } else if (cmd.type === 'scroll-to' && cmd.sectionId) {
         document.getElementById(cmd.sectionId)?.scrollIntoView({ behavior: 'smooth' })
       } else if (cmd.type === 'patch-profile' && cmd.partial) {

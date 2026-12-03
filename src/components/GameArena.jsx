@@ -101,9 +101,16 @@ export default function GameArena({ open, onClose }) {
         else onClose()
       }
     }
+    const onLaunchGame = (e) => {
+      const targetId = e.detail
+      const found = GAMES_50.find((g) => g.id === targetId)
+      if (found) setActiveGame(found)
+    }
+    window.addEventListener('launch-arcade-game', onLaunchGame)
     window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = prev
+      window.removeEventListener('launch-arcade-game', onLaunchGame)
       window.removeEventListener('keydown', onKey)
     }
   }, [open, activeGame, onClose])
@@ -305,6 +312,19 @@ export default function GameArena({ open, onClose }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const tekken = GAMES_50.find((g) => g.id === 'tekken-3')
+                    if (tekken) {
+                      playSfx('click')
+                      setActiveGame(tekken)
+                    }
+                  }}
+                  className="px-4 h-10 rounded-xl bg-gradient-to-r from-amber-500 via-rose-500 to-violet-600 text-white font-display font-bold text-xs shadow-[0_0_24px_rgba(245,158,11,0.4)] hover:scale-[1.03] transition-transform"
+                >
+                  🥊 Play Tekken 3
+                </button>
                 <button
                   type="button"
                   onClick={() => setSection('two-player')}
