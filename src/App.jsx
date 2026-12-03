@@ -115,6 +115,10 @@ export default function App() {
     setResumeMode('blank')
     setResumeOpen(true)
   }
+  const openResumeUpload = () => {
+    setResumeMode('upload')
+    setResumeOpen(true)
+  }
   const closeResume = () => setResumeOpen(false)
 
   const handleSaveData = (nextData) => {
@@ -289,7 +293,12 @@ export default function App() {
             />
           )}
           {portfolioData.sections?.resume !== false && (
-            <Resume onOpen={openResume} onOpenBlank={openResumeBlank} />
+            <Resume
+              onOpen={openResume}
+              onOpenBlank={openResumeBlank}
+              onOpenUpload={openResumeUpload}
+              resumeOpen={resumeOpen}
+            />
           )}
           {portfolioData.sections?.contact !== false && (
             <Contact
