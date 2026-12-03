@@ -151,43 +151,25 @@ html:not(.dark) .gradient-text {
     color: rgb(var(--accent-rgb));
   }
 
-  /* Dynamic Sidebar Surface — sheer translucent so BackgroundEngine (Aurora/Grid/Stars/Matrix/Wallpaper) flows seamlessly behind the Sidebar too! */
+  /* Sidebar outer rail has ZERO background blur so BackgroundEngine renders 100% sharp & identical left-to-right */
   .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.44);
-    border-color: rgba(var(--accent-rgb), 0.24);
-    backdrop-filter: blur(12px);
-    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.05);
-    transition: background-color 0.3s ease, border-color 0.3s ease, width 0.3s ease;
+    background: transparent;
+    backdrop-filter: none;
+    border-color: rgba(var(--accent-rgb), 0.14);
+    transition: width 0.3s ease, border-color 0.3s ease;
   }
 
-  html.dark .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.28);
-    border-color: rgba(var(--accent-rgb), 0.26);
-    box-shadow: 6px 0 32px rgba(0, 0, 0, 0.35);
-  }
-
-  html[data-card-style="frosted"] .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.22);
-    backdrop-filter: blur(18px);
-    border-color: rgba(var(--accent-rgb), 0.36);
-  }
-
-  html.dark[data-card-style="frosted"] .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.16);
-    border-color: rgba(var(--accent-rgb), 0.38);
-  }
-
-  html[data-card-style="solid"] .pro-sidebar-surface {
-    background-color: rgba(var(--bg-rgb), 0.88);
-    backdrop-filter: blur(6px);
-    border-color: rgba(var(--accent-rgb), 0.28);
+  /* Sticky horizontal header bar keeps subtle readability tint only */
+  .pro-topbar-surface {
+    background-color: rgba(var(--bg-rgb), 0.72);
+    border-color: rgba(var(--accent-rgb), 0.22);
+    backdrop-filter: blur(14px);
   }
 
   .pro-sidebar-card {
     border-radius: calc(var(--card-radius, 18px) * 0.78);
     border: 1px solid rgba(var(--accent-rgb), 0.25);
     background-color: rgba(255, 255, 255, 0.56);
-    backdrop-filter: blur(8px);
   }
 
   html.dark .pro-sidebar-card {

@@ -94,7 +94,7 @@ export default function Navbar({
       {isTopBar ? (
         <header
           aria-label="Primary top navigation"
-          className="hidden lg:block sticky top-0 z-50 border-b pro-sidebar-surface"
+          className="hidden lg:block sticky top-0 z-50 border-b pro-topbar-surface"
         >
           <div className="dev-container h-16 flex items-center justify-between gap-3">
             <a
@@ -202,22 +202,15 @@ export default function Navbar({
           </div>
         </header>
       ) : (
-        /* 2. Pro Glassmorphic Desktop / Laptop Fixed Left Side Navbar */
+        /* 2. Pro Floating Glass-Card Sidebar (Transparent unblurred background matching right side) */
         <aside
           aria-label="Primary side navigation"
-          className={`hidden lg:flex fixed inset-y-0 left-0 z-50 flex-col justify-between border-r pro-sidebar-surface ${
+          className={`hidden lg:flex fixed inset-y-0 left-0 z-50 flex-col justify-between p-2.5 gap-2.5 pro-sidebar-surface ${
             isRail ? 'w-[76px]' : 'w-[228px]'
           }`}
         >
-          {/* Subtle Top Accent Shimmer */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 inset-x-0 h-20 opacity-20"
-            style={{ background: 'radial-gradient(circle at 50% 0%, rgba(var(--accent-rgb), 0.35), transparent 72%)' }}
-          />
-
-          {/* Top Profile Card + Collapse Toggle */}
-          <div className="relative p-3 space-y-2.5 border-b border-paper-200/75 dark:border-white/10">
+          {/* Top Profile Glass Card + Collapse Toggle */}
+          <div className="glass-card p-2.5 space-y-2 shrink-0">
             <div className={`flex items-center ${isRail ? 'justify-center' : 'justify-between'} gap-2`}>
               <a
                 href="#top"
@@ -293,8 +286,8 @@ export default function Navbar({
             )}
           </div>
 
-          {/* Navigation Links with Glass Icon Pills */}
-          <nav className="relative flex-1 min-h-0 overflow-y-auto px-2.5 py-2.5 space-y-1 font-mono text-xs">
+          {/* Navigation Links inside Floating Glass Card */}
+          <nav className="glass-card flex-1 min-h-0 overflow-y-auto p-2 space-y-1 font-mono text-xs">
             {!isRail && (
               <div className="px-2 pb-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-ink-400 dark:text-slate-500">
                 Navigation
@@ -336,8 +329,8 @@ export default function Navbar({
             })}
           </nav>
 
-          {/* Bottom Glass Arcade + Actions Deck */}
-          <div className="relative p-2.5 border-t border-paper-200/75 dark:border-white/10 space-y-2">
+          {/* Bottom Glass Card: Arcade + Actions Deck */}
+          <div className="glass-card p-2.5 space-y-2 shrink-0">
             {/* Arcade Highlight Card */}
             <div className={`${isRail ? 'space-y-1.5' : 'p-2 pro-sidebar-card space-y-1.5 shadow-sm'}`}>
               <button
@@ -501,8 +494,8 @@ export default function Navbar({
         </aside>
       )}
 
-      {/* 3. Mobile / Tablet Compact Top Bar + Unified Pro Glass Drawer */}
-      <header className="lg:hidden sticky top-0 z-50 border-b pro-sidebar-surface">
+      {/* 3. Mobile / Tablet Compact Top Bar + Crisp Floating Glass Drawer */}
+      <header className="lg:hidden sticky top-0 z-50 border-b pro-topbar-surface">
         <div className="dev-container h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -567,11 +560,11 @@ export default function Navbar({
         >
           <div
             onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 bg-black/35 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/25"
           />
 
-          <div className="relative z-10 w-72 max-w-[85vw] h-full border-r pro-sidebar-surface flex flex-col justify-between shadow-2xl overflow-y-auto">
-            <div className="p-4 space-y-3 border-b border-paper-200 dark:border-white/10">
+          <div className="relative z-10 w-72 max-w-[85vw] h-full p-2.5 gap-2.5 pro-sidebar-surface flex flex-col justify-between overflow-y-auto">
+            <div className="glass-card p-3 space-y-2.5 shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <a
                   href="#top"
@@ -617,7 +610,7 @@ export default function Navbar({
               </div>
             </div>
 
-            <nav className="flex-1 p-3 space-y-1 font-mono text-xs">
+            <nav className="glass-card flex-1 p-2.5 space-y-1 font-mono text-xs overflow-y-auto min-h-0">
               {visibleLinks.map((l) => {
                 const Icon = l.icon
                 const isActive = activeSection === l.href.slice(1)
@@ -641,7 +634,7 @@ export default function Navbar({
               })}
             </nav>
 
-            <div className="p-3.5 border-t border-paper-200 dark:border-white/10 space-y-2.5">
+            <div className="glass-card p-3 space-y-2.5 shrink-0">
               <div className="p-2.5 pro-sidebar-card space-y-2">
                 <button
                   type="button"
