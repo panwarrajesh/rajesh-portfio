@@ -18,6 +18,7 @@ import {
   Mail,
 } from 'lucide-react'
 import {
+  BG_ANIMATIONS,
   DEFAULT_PORTFOLIO_DATA,
   FONT_PRESETS,
   UI_PRESETS,
@@ -825,7 +826,7 @@ export default function EditDataModal({ open, onClose, data, onSave, initialTab 
           {tab === 'ui' && (
             <div className="space-y-5">
               <div>
-                <label className={labelCls}>Pro Theme Presets</label>
+                <label className={labelCls}>Pro Theme Presets (Color + Background + Animation)</label>
                 <div className="grid sm:grid-cols-3 gap-2">
                   {UI_PRESETS.map((p) => (
                     <button
@@ -841,6 +842,7 @@ export default function EditDataModal({ open, onClose, data, onSave, initialTab 
                             accent2Rgb: p.accent2Rgb,
                             bgDark: p.bgDark,
                             bgLight: p.bgLight,
+                            bgAnimation: p.bgAnimation || d.ui.bgAnimation,
                           },
                         }))
                       }
@@ -854,6 +856,111 @@ export default function EditDataModal({ open, onClose, data, onSave, initialTab 
                       <span>{p.name}</span>
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Background Animation Scene & Motion */}
+              <div className="rounded-xl border border-paper-200 dark:border-white/10 p-3.5 space-y-3">
+                <label className={labelCls}>Live Background Animation Scene</label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {BG_ANIMATIONS.map((scene) => (
+                    <button
+                      key={scene.id}
+                      type="button"
+                      onClick={() => patchSection('ui', 'bgAnimation', scene.id)}
+                      className={`p-2 rounded-xl border text-left transition-all ${
+                        (draft.ui.bgAnimation || 'aurora') === scene.id
+                          ? 'border-sky-400 bg-sky-500/15 text-ink-900 dark:text-white'
+                          : 'border-paper-200 dark:border-white/10 text-ink-600 dark:text-ink-300'
+                      }`}
+                    >
+                      <div className="font-mono text-[11px] font-semibold truncate">{scene.label}</div>
+                      <div className="text-[9.5px] text-ink-400 truncate">{scene.hint}</div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-3 pt-1">
+                  <div>
+                    <label className={labelCls}>Animation Speed</label>
+                    <select
+                      value={String(draft.ui.bgSpeed ?? 1)}
+                      onChange={(e) => patchSection('ui', 'bgSpeed', Number(e.target.value))}
+                      className={inputCls}
+                    >
+                      <option value="0">Paused (Static)</option>
+                      <option value="0.5">Slow Calm</option>
+                      <option value="1">Normal Smooth</option>
+                      <option value="1.8">Fast Dynamic</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Glow Intensity ({draft.ui.bgIntensity ?? 78}%)</label>
+                    <input
+                      type="range"
+                      min={20}
+                      max={100}
+                      value={Number(draft.ui.bgIntensity ?? 78)}
+                      onChange={(e) => patchSection('ui', 'bgIntensity', Number(e.target.value))}
+                      className="w-full mt-2 accent-sky-400"
+                    />
+                  </div>
+                  <div className="flex items-end pb-1">
+                    <label className="inline-flex items-center gap-2 font-mono text-xs cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draft.ui.bgGrid !== false}
+                        onChange={(e) => patchSection('ui', 'bgGrid', e.target.checked)}
+                        className="accent-sky-400"
+                      />
+                      <span>Cyber Grid Overlay</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Custom Background Wallpaper */}
+                <div className="grid sm:grid-cols-12 gap-2.5 items-end pt-2 border-t border-paper-200/70 dark:border-white/10">
+                  <div className="sm:col-span-6">
+                    <label className={labelCls}>Background Wallpaper URL / Upload</label>
+                    <input
+                      value={draft.ui.bgImageUrl || ''}
+                      onChange={(e) => patchSection('ui', 'bgImageUrl', e.target.value)}
+                      placeholder="https://... ya Upload dabayein"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className={labelCls}>Opacity ({draft.ui.bgImageOpacity ?? 35}%)</label>
+                    <input
+                      type="range"
+                      min={10}
+                      max={85}
+                      value={Number(draft.ui.bgImageOpacity ?? 35)}
+                      onChange={(e) => patchSection('ui', 'bgImageOpacity', Number(e.target.value))}
+                      className="w-full mt-2 accent-sky-400"
+                    />
+                  </div>
+                  <div className="sm:col-span-3 flex gap-1.5">
+                    <label className="flex-1 h-9 px-2.5 rounded-lg border border-sky-400/40 bg-sky-500/15 text-sky-500 dark:text-sky-300 font-mono text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer">
+                      <Upload size={12} /> Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleUploadImage(e.target.files?.[0], (url) => patchSection('ui', 'bgImageUrl', url), 1400)}
+                      />
+                    </label>
+                    {draft.ui.bgImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => patchSection('ui', 'bgImageUrl', '')}
+                        className="px-2.5 h-9 rounded-lg border border-rose-400/40 text-rose-400"
+                        title="Clear Wallpaper"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

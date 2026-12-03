@@ -859,9 +859,8 @@ export default function Hero({
   return (
     <section
       id="top"
-      className="relative lg:min-h-screen flex flex-col justify-center py-8 sm:py-14 overflow-hidden bg-grid-pattern bg-grid"
+      className="relative lg:min-h-screen flex flex-col justify-center py-8 sm:py-14 overflow-hidden"
     >
-      <ParticleBackdrop />
 
       {/* Aurora Mesh Glows driven by Pro UI Engine */}
       <div

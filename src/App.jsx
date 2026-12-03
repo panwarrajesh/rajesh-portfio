@@ -24,6 +24,7 @@ import NotFoundPage from './components/NotFoundPage.jsx'
 import SectionDots from './components/SectionDots.jsx'
 import RajeshAIWidget from './components/RajeshAIWidget.jsx'
 import GoogleHubModal from './components/GoogleHubModal.jsx'
+import BackgroundEngine from './components/BackgroundEngine.jsx'
 import { loadPortfolioData, savePortfolioData } from './data/portfolioData.js'
 import { Pencil, SlidersHorizontal, Check } from 'lucide-react'
 
@@ -176,7 +177,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen selection:bg-sky-500/30 overflow-x-hidden">
+    <div className="relative min-h-screen selection:bg-sky-500/30 overflow-x-hidden">
+      <BackgroundEngine theme={theme} ui={portfolioData.ui} />
       <Preloader />
       <CustomCursor />
       <ScrollProgress />
@@ -220,7 +222,7 @@ export default function App() {
         </div>
       )}
 
-      <div className={`transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[224px]'}`}>
+      <div className={`relative z-10 transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[224px]'}`}>
         <main>
           <Hero
             profile={portfolioData.profile}

@@ -140,6 +140,32 @@ html[data-spotlight="off"] .spotlight-card::before {
   animation: cinemaIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes auroraDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6vw, 4vh, 0) scale(1.12);
+  }
+}
+
+@keyframes auroraDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-6vw, -5vh, 0) scale(1.14);
+  }
+}
+
+.pro-aurora-a {
+  animation: auroraDriftA 18s ease-in-out infinite;
+}
+
+.pro-aurora-b {
+  animation: auroraDriftB 22s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

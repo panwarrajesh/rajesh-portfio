@@ -15,6 +15,7 @@ export const UI_PRESETS = [
     accent2Rgb: '139 92 246',
     bgDark: '5 8 20',
     bgLight: '248 250 252',
+    bgAnimation: 'aurora',
     swatch: 'from-sky-400 to-violet-500',
   },
   {
@@ -23,6 +24,7 @@ export const UI_PRESETS = [
     accent2Rgb: '6 182 212',
     bgDark: '4 16 14',
     bgLight: '243 250 247',
+    bgAnimation: 'matrix',
     swatch: 'from-emerald-400 to-cyan-400',
   },
   {
@@ -31,6 +33,7 @@ export const UI_PRESETS = [
     accent2Rgb: '244 63 94',
     bgDark: '14 11 9',
     bgLight: '252 248 236',
+    bgAnimation: 'orbs',
     swatch: 'from-amber-400 to-rose-500',
   },
   {
@@ -39,6 +42,7 @@ export const UI_PRESETS = [
     accent2Rgb: '99 102 241',
     bgDark: '12 7 24',
     bgLight: '248 245 255',
+    bgAnimation: 'starfield',
     swatch: 'from-fuchsia-400 to-indigo-500',
   },
   {
@@ -47,6 +51,7 @@ export const UI_PRESETS = [
     accent2Rgb: '249 115 22',
     bgDark: '10 10 14',
     bgLight: '250 246 245',
+    bgAnimation: 'particles',
     swatch: 'from-rose-400 to-orange-500',
   },
   {
@@ -55,8 +60,18 @@ export const UI_PRESETS = [
     accent2Rgb: '20 184 166',
     bgDark: '8 13 26',
     bgLight: '244 247 250',
+    bgAnimation: 'mesh',
     swatch: 'from-blue-500 to-teal-400',
   },
+]
+
+export const BG_ANIMATIONS = [
+  { id: 'aurora', label: 'Aurora Nebula', hint: 'Flowing northern lights + stars' },
+  { id: 'particles', label: 'Neural Network', hint: 'Interactive glowing web nodes' },
+  { id: 'starfield', label: 'Cosmic Warp', hint: '3D space star trails' },
+  { id: 'matrix', label: 'Code Rain', hint: 'Developer cyber rain' },
+  { id: 'orbs', label: 'Hologram Orbs', hint: 'Soft glowing bokeh spheres' },
+  { id: 'mesh', label: 'Clean Pro Mesh', hint: 'Minimal studio lighting' },
 ]
 
 export const FONT_PRESETS = [
@@ -321,6 +336,12 @@ export const DEFAULT_PORTFOLIO_DATA = {
     font: 'Code (default)',
     bgDark: '5 8 20',
     bgLight: '248 250 252',
+    bgAnimation: 'aurora', // 'aurora' | 'particles' | 'starfield' | 'matrix' | 'orbs' | 'mesh'
+    bgSpeed: 1, // 0 = paused, 0.5 = slow, 1 = normal, 1.8 = dynamic
+    bgIntensity: 78, // 20..100
+    bgGrid: true,
+    bgImageUrl: '',
+    bgImageOpacity: 35, // 10..90
     cardRadius: 18,
     cardStyle: 'glass', // 'glass' | 'frosted' | 'solid'
     spotlight: true,
