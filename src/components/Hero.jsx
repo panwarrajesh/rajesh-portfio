@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { trackSpotlight } from '../data/portfolioData.js'
 import EditableText from './EditableText.jsx'
-import { tryHandleAiPortfolioCommand } from '../utils/aiPortfolioController.js'
+import { PORTFOLIO_COMMAND_EVENT, tryHandleAiPortfolioCommand } from '../utils/aiPortfolioController.js'
 import { HIRE_CONFIG, isConfiguredSocialUrl } from '../config/hireConfig.js'
 import { OWNER_SESSION_EVENT, getStoredOwnerSession } from '../utils/ownerSession.js'
 import {
@@ -143,6 +143,7 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
   const [thinking, setThinking] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [liveTalk, setLiveTalk] = useState(true)
   const [micLang, setMicLang] = useState('hi-IN') // 'hi-IN' (understands Hindi + English) | 'en-IN'
   const [replyDisplayMode, setReplyDisplayMode] = useState('speak') // 'speak' | 'always' | 'hidden'
   const [heroReply, setHeroReply] = useState(null)
@@ -151,11 +152,36 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
   const voiceStateRef = useRef('idle') // 'idle' | 'listening' | 'thinking' | 'speaking'
   const micLangRef = useRef('hi-IN')
   const mutedRef = useRef(false)
+  const liveTalkRef = useRef(true)
   const lastBotTextRef = useRef('')
 
   useEffect(() => {
     mutedRef.current = muted
   }, [muted])
+
+  useEffect(() => {
+    liveTalkRef.current = liveTalk
+  }, [liveTalk])
+
+  useEffect(() => {
+    const onVoiceCmd = (e) => {
+      if (e.detail?.type !== 'ai-voice-control') return
+      if (e.detail.mode === 'mute') {
+        stopRajeshSpeech(() => setSpeaking(false))
+        setMuted(true)
+        mutedRef.current = true
+        setLiveTalk(false)
+        liveTalkRef.current = false
+      } else if (e.detail.mode === 'unmute') {
+        setMuted(false)
+        mutedRef.current = false
+        setLiveTalk(true)
+        liveTalkRef.current = true
+      }
+    }
+    window.addEventListener(PORTFOLIO_COMMAND_EVENT, onVoiceCmd)
+    return () => window.removeEventListener(PORTFOLIO_COMMAND_EVENT, onVoiceCmd)
+  }, [])
 
   useEffect(() => {
     const syncOwner = () => setOwnerSession(getStoredOwnerSession())
@@ -428,10 +454,29 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
         videos: [],
         audioTracks: [],
       })
+      if (cmdReply.voiceAction === 'mute' || cmdReply.silentAck) {
+        stopRajeshSpeech(() => setSpeaking(false))
+        setMuted(true)
+        mutedRef.current = true
+        setLiveTalk(false)
+        liveTalkRef.current = false
+        return
+      }
+      if (cmdReply.voiceAction === 'unmute') {
+        setMuted(false)
+        mutedRef.current = false
+        setLiveTalk(true)
+        liveTalkRef.current = true
+      }
       if (!mutedRef.current) {
         speakRajeshText(cmdReply.text, {
           onStart: () => setSpeaking(true),
-          onEnd: () => setSpeaking(false),
+          onEnd: () => {
+            setSpeaking(false)
+            if (fromMic && liveTalkRef.current && !mutedRef.current) {
+              setTimeout(() => beginRecognition(), 750)
+            }
+          },
         })
       }
       return
@@ -467,6 +512,9 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
       onStart: () => setSpeaking(true),
       onEnd: () => {
         setSpeaking(false)
+        if (fromMic && liveTalkRef.current && !mutedRef.current) {
+          setTimeout(() => beginRecognition(), 750)
+        }
       },
     })
   }
@@ -779,8 +827,10 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
             if (!muted) {
               stopRajeshSpeech(() => setSpeaking(false))
               setMuted(true)
+              setLiveTalk(false)
             } else {
               setMuted(false)
+              setLiveTalk(true)
             }
           }}
           aria-label={muted ? 'Unmute AI voice' : 'Mute AI voice'}
@@ -793,6 +843,19 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
         >
           {muted ? <VolumeX size={11} /> : <Volume2 size={11} />}
           <span>{muted ? 'Muted' : 'Mute'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setLiveTalk((v) => !v)}
+          title={liveTalk ? 'Live Suno-Bolo Call ON (tap for 1-Tap)' : '1-Tap Mic (tap for Live Call loop)'}
+          className={`focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[9.5px] transition-colors ${
+            liveTalk
+              ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-400/40'
+              : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          <span>{liveTalk ? 'Live Call' : '1-Tap'}</span>
         </button>
 
         <button

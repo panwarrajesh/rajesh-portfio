@@ -282,7 +282,20 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
       isOwnerAuthenticated,
     })
     if (cmdResult) {
-      pushBotReply({ text: cmdResult.text }, voiceOn, fromMic)
+      if (cmdResult.voiceAction === 'mute') {
+        stopSpeaking()
+        setVoiceOn(false)
+        setContinuousTalk(false)
+        pushBotReply({ text: cmdResult.text }, false, false)
+        return
+      }
+      if (cmdResult.voiceAction === 'unmute') {
+        setVoiceOn(true)
+        setContinuousTalk(true)
+        pushBotReply({ text: cmdResult.text }, true, fromMic)
+        return
+      }
+      pushBotReply({ text: cmdResult.text }, voiceOn && !cmdResult.silentAck, fromMic)
       return
     }
 

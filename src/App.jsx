@@ -100,6 +100,14 @@ export default function App() {
         setEditDataOpen(true)
       } else if (cmd.type === 'open-google-hub') {
         setGoogleHubOpen(true)
+      } else if (cmd.type === 'open-games') {
+        setLaunchGameId(null)
+        setGamesOpen(true)
+      } else if (cmd.type === 'open-resume') {
+        setResumeMode('landing')
+        setResumeOpen(true)
+      } else if (cmd.type === 'open-hire') {
+        setHireOpen(true)
       } else if (cmd.type === 'open-tekken-3' || (cmd.type === 'open-arcade-game' && cmd.gameId)) {
         const targetGame = cmd.type === 'open-tekken-3' ? 'tekken-3' : cmd.gameId
         setLaunchGameId(targetGame)

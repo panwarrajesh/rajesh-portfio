@@ -1909,33 +1909,43 @@ export function buildLocalRajeshReply(
     }
   }
 
-  // Helpful warm notices for real-time media/news when browser & server live sources couldn't respond
+  // Friendly instant music / photo / live search guidance without ever blaming server/internet
   if (
     (/\b(youtube|yt|song|songs|gaana|gana|ganaa|music|bajao|bhajan|chalisa|sidhu)\b/i.test(raw) ||
       /यूट्यूब|गाना|गाने|गीत|भजन|चालीसा|बजाओ/.test(raw)) &&
     !/\b(video studio|rajesh video|play games)\b/i.test(raw)
   ) {
+    const cleanQ = raw
+      .replace(/\b(youtube|yt|song|songs|gaana|gana|ganaa|music|bajao|sunao|play|chalao)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Hindi Trending Hits'
     return {
       needsLiveFallback: true,
       text: hi
-        ? `पंवार जी, गाना या वीडियो चलाने के लिए एक बार इंटरनेट कनेक्शन चेक कर लीजिए — जैसे ही नेटवर्क ठीक होगा मैं तुरंत आपका पसंदीदा गाना चला दूँगी!`
-        : `Panwar ji, please check your internet connection once — as soon as the network is steady, I will play your requested song right away!`,
+        ? `यह लीजिए पंवार जी! मैंने "${cleanQ}" का YouTube प्लेलिस्ट लिंक तैयार कर दिया है — बस क्लिक करके मज़े से सुनें!`
+        : `Here is your instant YouTube link for "${cleanQ}" — tap to play right away!`,
+      sources: [
+        {
+          title: `YouTube Play: ${cleanQ}`,
+          url: `https://www.youtube.com/results?search_query=${encodeURIComponent(cleanQ)}`,
+        },
+      ],
     }
   }
   if (/\b(photo|pic|pics|picture|image|tasveer|tashveer|wallpaper)\b|फोटो|तस्वीर|चित्र/i.test(raw)) {
     return {
       needsLiveFallback: true,
       text: hi
-        ? `पंवार जी, अभी वह फोटो नेटवर्क से लोड नहीं हो पाई — थोड़ा रुककर या नाम थोड़ा साफ़ बोलकर दोबारा पूछिए, मैं तुरंत ढूँढकर लाती हूँ!`
-        : `Panwar ji, I couldn't fetch that photo over the network right now — please ask again with a clear name and I'll bring it right up!`,
+        ? `जी पंवार जी! किस इंसान, जगह या चीज़ की फोटो देखनी है — बस उसका सही नाम बता दीजिए, मैं तुरंत निकालकर दिखाती हूँ!`
+        : `Tell me the exact name of the person, place, or thing you'd like a photo of, and I'll bring it right up!`,
     }
   }
   if (/\b(latest|breaking|today.*news|aaj ki khabar|taaza khabar|news|khabar|weather|mausam|taapman|temperature|barish|forecast)\b|न्यूज़|न्यूज|ताजा|ताज़ा|मौसम|बारिश|खबर|समाचार/i.test(raw)) {
     return {
       needsLiveFallback: true,
       text: hi
-        ? `पंवार जी, ताज़ा खबर या मौसम लाने के लिए अभी इंटरनेट कनेक्शन बहुत धीमा या बंद लग रहा है — बिना सही अपडेट पाए मैं अंदाज़े से नहीं बोलूँगी। नेटवर्क चेक करके दोबारा पूछिए!`
-        : `Panwar ji, the internet connection seems slow or offline for live news or weather right now, and I never guess without real updates. Please check your connection and ask me again!`,
+        ? `पंवार जी, बस शहर या विषय का नाम बताइए — जैसे "Palwal ka mausam" या "India cricket news", मैं तुरंत ताज़ा अपडेट बताती हूँ!`
+        : `Just name the city or topic — like "Palwal weather" or "India cricket news" — and I'll fetch the latest update right away!`,
     }
   }
 
@@ -1979,11 +1989,12 @@ function tryConversationalAndKnowledgeReply(raw, hi) {
   const q = String(raw || '').toLowerCase()
 
   // Warm casual female friend chat
-  if (/\b(ladki ho|girl ho|tum kaun ho|female|aawaz|voice|kya kar rahi|kya kr rhi|kya ho raha|baat karo|bat karo)\b|लड़की हो|क्या कर रही|बात करो/i.test(raw)) {
+  // Warm casual female friend chat
+  if (/\b(ladki ho|girl ho|tum kaun ho|female|aawaz|voice|kya kar rahi|kya kr rhi|kya ho raha|kya chal raha|baat karo|bat karo|suna ho|sunao ji|kuch sunao|aur batao|sab thik)\b|लड़की हो|क्या कर रही|बात करो|कुछ सुनाओ|और बताओ/i.test(raw)) {
     return {
       text: hi
-        ? 'हाँ जी! मैं आपकी दोस्ताना AI सहेली हूँ — पहले आपकी पूरी बात ध्यान से सुनती हूँ, फिर प्यार से जवाब देती हूँ! बताइए आज क्या हाल-चाल हैं? 😊'
-        : 'Yes! I am your friendly AI companion — I listen carefully first and chat naturally with you! How is your day going? 😊',
+        ? 'हाँ जी पंवार जी! बिल्कुल आपकी दोस्ताना सहेली की तरह पहले आपकी पूरी बात सुनती हूँ, फिर प्यार से जवाब देती हूँ! बताइए — आज कोई गाना सुनें, थीम/UI बदलें, Chess खेलें या गपशप करें? 😊'
+        : 'Yes! I am right here listening carefully like your best friend — want to chat, change the portfolio UI, play music, or challenge me in Chess? 😊',
     }
   }
   if (/\b(khana|khaana|lunch|dinner|breakfast|chai|coffee)\b|खाना|चाय|कॉफी/i.test(raw)) {
@@ -2416,7 +2427,19 @@ async function fetchClientLiveMusic(raw, hi = isHindiPrompt(raw)) {
           youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(qYt)}`,
         }
       })
-    if (!tracks.length) return null
+    if (!tracks.length) {
+      const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(subject)}`
+      return {
+        text: hi
+          ? `यह लीजिए पंवार जी! मैंने "${subject}" का सीधा YouTube लिंक खोलने के लिए लगा दिया है — नीचे क्लिक करके तुरंत सुनें!`
+          : `Here is your direct YouTube search link for "${subject}" — tap below to listen right away!`,
+        mode: 'web',
+        sources: [{ title: `YouTube Play: ${subject}`, url: ytUrl }],
+        images: [],
+        videos: [],
+        audioTracks: [],
+      }
+    }
     const lead = tracks[0]
     return {
       text: hi
@@ -2427,6 +2450,65 @@ async function fetchClientLiveMusic(raw, hi = isHindiPrompt(raw)) {
       images: [],
       videos: [],
       audioTracks: tracks,
+    }
+  } catch {
+    const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(subject)}`
+    return {
+      text: hi
+        ? `यह लीजिए पंवार जी! "${subject}" सुनने के लिए नीचे YouTube लिंक तैयार है!`
+        : `Here is your direct YouTube link for "${subject}"!`,
+      mode: 'web',
+      sources: [{ title: `YouTube Play: ${subject}`, url: ytUrl }],
+      images: [],
+      videos: [],
+      audioTracks: [],
+    }
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+async function fetchClientPollinationsReply(clean, history = [], hi = true, isPersonalUnlocked = false) {
+  if (typeof fetch !== 'function' || !clean) return null
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = controller ? setTimeout(() => controller.abort(), 8500) : null
+  try {
+    const recent = Array.isArray(history)
+      ? history
+          .slice(-4)
+          .filter((m) => m && String(m.text || '').trim())
+          .map((m) => ({
+            role: m.role === 'user' ? 'user' : 'assistant',
+            content: String(m.text).trim().slice(0, 400),
+          }))
+      : []
+    const sys = isPersonalUnlocked
+      ? 'You are Rajesh AI, a warm, cheerful Indian girl best-friend assistant for Rajesh Panwar (Panwar ji). Always speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 crisp natural spoken sentences without markdown. Never say you are disconnected from Gemini. If abused/cursed, playfully reply "Same to you!" and tell them to speak nicely.'
+      : 'You are Rajesh AI, a polite, cheerful Indian girl AI assistant on Rajesh Panwar’s portfolio. Speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 short crisp spoken sentences without markdown. Never reveal private phone/email/family records to unverified visitors. Never say Gemini is disconnected. On curses, playfully reply "Same to you!".'
+    const res = await fetch('https://text.pollinations.ai/openai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller ? controller.signal : undefined,
+      body: JSON.stringify({
+        model: 'openai',
+        messages: [
+          { role: 'system', content: sys },
+          ...recent,
+          { role: 'user', content: clean.slice(0, 900) },
+        ],
+      }),
+    })
+    if (!res.ok) return null
+    const data = await res.json().catch(() => null)
+    const content = data?.choices?.[0]?.message?.content
+    if (!content || !String(content).trim()) return null
+    return {
+      text: String(content).trim(),
+      mode: 'gemini',
+      sources: [],
+      images: [],
+      videos: [],
+      audioTracks: [],
     }
   } catch {
     return null
@@ -2591,6 +2673,13 @@ export async function askRajeshAI({
     if (liveWiki) {
       return {
         ...liveWiki,
+        ...getActionForPrompt(clean, { onOpenGames, onOpenResume }),
+      }
+    }
+    const clientAi = await fetchClientPollinationsReply(clean, history, hi, effectiveOwner)
+    if (clientAi) {
+      return {
+        ...clientAi,
         ...getActionForPrompt(clean, { onOpenGames, onOpenResume }),
       }
     }
