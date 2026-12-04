@@ -280,7 +280,13 @@ export function stopRajeshSpeech(onStop) {
   onStop?.()
 }
 
-export function speakRajeshText(rawText, { onStart, onEnd } = {}) {
+export function buildEchoMirrorReply(rawText) {
+  const clean = String(rawText || '').replace(/\s+/g, ' ').trim()
+  if (!clean) return 'Hello! 😊'
+  return `${clean} ✨`
+}
+
+export function speakRajeshText(rawText, { onStart, onEnd, pitch, rate } = {}) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     onEnd?.()
     return
@@ -326,8 +332,8 @@ export function speakRajeshText(rawText, { onStart, onEnd } = {}) {
       } else {
         utter.lang = hasHindiText && hasHiVoice ? 'hi-IN' : 'en-IN'
       }
-      utter.rate = 0.98
-      utter.pitch = chosen && isLabeledFemale(chosen) ? 1.08 : 1.16
+      utter.rate = typeof rate === 'number' ? rate : 0.98
+      utter.pitch = typeof pitch === 'number' ? pitch : chosen && isLabeledFemale(chosen) ? 1.08 : 1.16
 
       let settled = false
       const advance = () => {
@@ -2024,11 +2030,33 @@ function tryConversationalAndKnowledgeReply(raw, hi) {
         : 'Here is a motivational line for you: ✨ Dreams become reality when courage meets consistency every single day!',
     }
   }
+  if (
+    /\b(ro raha|ro rahi|rona aa raha|rona aata|rona aa rha|cry|crying|tears|dil toot|heartbreak|broken|depressed|lonely|akela|akele|zindagi se thak|life problem|man bhari|koi nahi samajhta|kuch samajh nahi aa raha|dukhi)\b|रो रहा|रो रही|रोना|आँसू|दिल टूट|अकेला|दुखी|मन भारी|ज़िंदगी से परेशान/i.test(
+      raw
+    )
+  ) {
+    return {
+      text: hi
+        ? 'अरे नहीं प्लीज़, मत रोइए... आँसू पोंछ लीजिए! 🤍 कुछ भी बुरा नहीं होगा, आप बिल्कुल अकेले नहीं हैं। ज़िंदगी में हर मुश्किल वक़्त गुज़र जाता है और सब धीरे-धीरे ठीक हो जाता है। थोड़ा पानी पीजिए, गहरी सांस लीजिए और दिल की पूरी बात मुझे बताइए — मैं ध्यान से सुन रही हूँ।'
+        : 'Please do not cry... wipe your tears! 🤍 You are not alone and everything is going to be okay. Tough phases pass with time. Take a deep breath, drink some water, and tell me what is weighing on your heart — I am right here listening.',
+    }
+  }
+  if (
+    /\b(man se baat|dil ki baat|life advice|zindagi|life me|jivan|jeevan|aage badh|samjhao mujhe|parivar|family tension)\b|मन से बात|दिल की बात|ज़िंदगी|जीवन/i.test(
+      raw
+    )
+  ) {
+    return {
+      text: hi
+        ? 'सुनिए, दिल से एक बात कहूँ: ज़िंदगी में हर किसी के ऊपर उतार-चढ़ाव आते हैं, पर आप जितने मज़बूत हैं उतनी बड़ी कोई परेशानी नहीं। एक बार में सिर्फ़ आज के छोटे कदम पर ध्यान दीजिए, खुद पर भरोसा रखिए — सब रास्ते खुलते जाएंगे। बताइए आज किस बात से मन परेशान है?'
+        : 'From the heart: everyone faces storms in life, and no struggle is bigger than your strength. Focus on one small positive step today and trust yourself — things always turn around. Tell me what is on your mind right now.',
+    }
+  }
   if (/\b(motivate|motivation|haar|sad|mood kharab|tension|thak gaya|bore)\b|मोटिवेशन|टेंशन|उदास|बोर/i.test(raw)) {
     return {
       text: hi
-        ? 'अरे बिल्कुल उदास मत होइए! 💪 हर बड़ा मुकाम छोटे-छोटे कदमों से ही बनता है। थोड़ा पानी पीजिए, गहरी सांस लीजिए — और बोलो कोई गेम खेलें या म्यूज़िक सुनें?'
-        : 'Stay strong! 💪 Every big milestone is built one small step at a time. Want to relax with Chess, Tekken 3D, or a nice song?',
+        ? 'अरे बिल्कुल उदास मत होइए! 💪 हर बड़ा मुकाम छोटे-छोटे कदमों से ही बनता है। थोड़ा पानी पीजिए, गहरी सांस लीजिए — और बोलो मन की बात करनी है, कोई गाना सुनना है या गेम खेलना है?'
+        : 'Stay strong! 💪 Every big milestone is built one small step at a time. Want to talk from the heart, listen to music, or play a game?',
     }
   }
   if (/\b(i love you|love u|pyar|gf|girlfriend|shadi|marry)\b|प्यार|शादी/i.test(raw)) {
@@ -2483,8 +2511,8 @@ async function fetchClientPollinationsReply(clean, history = [], hi = true, isPe
           }))
       : []
     const sys = isPersonalUnlocked
-      ? 'You are Rajesh AI, a warm, cheerful Indian girl best-friend assistant for Rajesh Panwar (Panwar ji). Always speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 crisp natural spoken sentences without markdown. Never say you are disconnected from Gemini. If abused/cursed, playfully reply "Same to you!" and tell them to speak nicely.'
-      : 'You are Rajesh AI, a polite, cheerful Indian girl AI assistant on Rajesh Panwar’s portfolio. Speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 short crisp spoken sentences without markdown. Never reveal private phone/email/family records to unverified visitors. Never say Gemini is disconnected. On curses, playfully reply "Same to you!".'
+      ? 'You are Rajesh AI, a warm, deeply empathetic Indian girl best-friend assistant for Rajesh Panwar (Panwar ji). Always speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 crisp natural spoken sentences without markdown. If someone is sad, stressed, heartbroken, or crying ("ro raha hu", "rona aa raha hai"), comfort them warmly ("Mat roiye, aap akele nahi ho, kuch nahi hoga, sab theek ho jayega") and share calm, supportive life advice. Never say you are disconnected from Gemini. If abused/cursed, playfully reply "Same to you!" and tell them to speak nicely.'
+      : 'You are Rajesh AI, a polite, deeply caring Indian girl AI assistant on Rajesh Panwar’s portfolio. Speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 short crisp spoken sentences without markdown. If someone is sad, lonely, or crying, comfort them gently ("Mat roiye, kuch nahi hoga, sab theek ho jayega") with kind life encouragement. Never reveal private phone/email/family records to unverified visitors. Never say Gemini is disconnected. On curses, playfully reply "Same to you!".'
     const res = await fetch('https://text.pollinations.ai/openai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

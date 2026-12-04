@@ -67,6 +67,33 @@ export function tryHandleAiPortfolioCommand(
     }
   }
 
+  // 0B. Kids / Mirror Echo Mode ("mera bacha baat karna chahta hai / jaisa bolu waisa bolo")
+  if (
+    /\b(echo\s*mode\s*(on|chalu|start|enable)|kids\s*mode\s*(on|chalu|start)|repeat\s*mode\s*(on|chalu|start)|mera\s*bacha|mere\s*bach|bacha\s*baat|baccha\s*baat|bachhe\s*baat|jaisa\s*(main|me|mai|vo|wo)?\s*bolu\s*waisa|same\s*to\s*same\s*bol|mere\s*piche\s*bol|copy\s*karo)\b/.test(
+      q
+    ) ||
+    /मेरा बच्चा|बच्चा बात|जैसा बोलूँ|जैसा वो बोले|रिपीट मोड/.test(raw)
+  ) {
+    dispatchPortfolioCommand({ type: 'ai-echo-mode', value: true })
+    return {
+      echoAction: true,
+      text: 'अरे वाह! हेलो प्यारे छोटे दोस्त! 🐥✨ अब तुम जो भी बोलोगे, मैं बिल्कुल तुम्हारे जैसा ही मज़े से बोलूँगी — चलो बोलो "Hello"!',
+    }
+  }
+
+  if (
+    /\b(echo\s*(mode\s*)?(off|band|stop|close)|kids\s*mode\s*(off|band)|repeat\s*(off|band)|normal\s*mode|ab\s*samajh\s*ke\s*baat)\b/.test(
+      q
+    ) ||
+    /इको मोड बंद|नॉर्मल मोड/.test(raw)
+  ) {
+    dispatchPortfolioCommand({ type: 'ai-echo-mode', value: false })
+    return {
+      echoAction: false,
+      text: 'जी पंवार जी! Echo / Kids Mode बंद कर दिया है — अब मैं फिर से आपकी समझदार AI दोस्त बन गई हूँ! 😊',
+    }
+  }
+
   // 1. Portfolio Tour / "Meri portfolio ke baare mein bata / kahan kya hai"
   if (
     /((portfolio|site|website|page)\s*(me|mein)?\s*(kahan|kha|kya|baare|bare|tour|explain|samjhao|batao|btao|dikha)|kahan\s+kya\s+hai|poori\s+portfolio|puri\s+portfolio)/.test(

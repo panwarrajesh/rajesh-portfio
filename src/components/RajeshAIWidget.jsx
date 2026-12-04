@@ -34,7 +34,7 @@ import {
   Palette,
 } from 'lucide-react'
 import CameraPresenceGuard from './CameraPresenceGuard.jsx'
-import { dispatchPortfolioCommand, tryHandleAiPortfolioCommand } from '../utils/aiPortfolioController.js'
+import { PORTFOLIO_COMMAND_EVENT, dispatchPortfolioCommand, tryHandleAiPortfolioCommand } from '../utils/aiPortfolioController.js'
 import {
   OWNER_SESSION_EVENT,
   fetchOwnerStatus,
@@ -51,6 +51,7 @@ import {
   VISITOR_GREETING,
   VOICE_INTRO_STORAGE_KEY,
   askRajeshAI,
+  buildEchoMirrorReply,
   clearChatHistory,
   clearPrivacyPin,
   copyTextToClipboard,
@@ -81,12 +82,12 @@ const DEFAULT_WELCOME_MSG = {
 }
 
 const SUGGESTIONS = [
+  'Mera bacha baat karna chahta hai',
+  'Mujhe rona aa raha hai',
   'UI change kar do',
   'Background cybergrid lagao',
   'Chess kholo',
-  'Tekken 3 kholo',
   'Sidhu song sunao',
-  'Aaj ki taaza khabar',
 ]
 
 export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onOpenGames }) {
@@ -145,13 +146,31 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
   const [authError, setAuthError] = useState('')
   const [authSuccessMsg, setAuthSuccessMsg] = useState('')
   const [nowTick, setNowTick] = useState(Date.now)
+  const [echoMode, setEchoMode] = useState(false)
   const continuousRef = useRef(true)
+  const echoModeRef = useRef(false)
 
   const isOwnerAuthenticated = Boolean(ownerSession?.token && Number(ownerSession.expiresAt || 0) > nowTick)
 
   useEffect(() => {
     continuousRef.current = continuousTalk
   }, [continuousTalk])
+
+  useEffect(() => {
+    echoModeRef.current = echoMode
+  }, [echoMode])
+
+  useEffect(() => {
+    const onCmd = (e) => {
+      if (e.detail?.type === 'ai-echo-mode') {
+        const nextEcho = Boolean(e.detail.value)
+        setEchoMode(nextEcho)
+        echoModeRef.current = nextEcho
+      }
+    }
+    window.addEventListener(PORTFOLIO_COMMAND_EVENT, onCmd)
+    return () => window.removeEventListener(PORTFOLIO_COMMAND_EVENT, onCmd)
+  }, [])
 
   useEffect(() => {
     const syncSession = () => setOwnerSession(getStoredOwnerSession())
@@ -200,9 +219,11 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
 
   const stopSpeaking = () => stopRajeshSpeech(() => setSpeakingIdx(null))
 
-  const speakText = (rawText, idx = null, forceSpeak = false, afterSpeakMic = false) => {
+  const speakText = (rawText, idx = null, forceSpeak = false, afterSpeakMic = false, playful = false) => {
     if (!forceSpeak && !voiceOn) return
     speakRajeshText(rawText, {
+      pitch: playful ? 1.24 : undefined,
+      rate: playful ? 0.96 : undefined,
       onStart: () => setSpeakingIdx(idx),
       onEnd: () => {
         setSpeakingIdx(null)
@@ -260,10 +281,10 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
     }
   }, [])
 
-  const pushBotReply = (msgObj, autoSpeak = true, afterSpeakMic = false) => {
+  const pushBotReply = (msgObj, autoSpeak = true, afterSpeakMic = false, playful = false) => {
     setMsgs((prev) => {
       const idx = prev.length
-      if (autoSpeak) setTimeout(() => speakText(msgObj.text, idx, false, afterSpeakMic), 40)
+      if (autoSpeak) setTimeout(() => speakText(msgObj.text, idx, false, afterSpeakMic, playful), 40)
       return [...prev, { role: 'bot', ...msgObj }]
     })
   }
@@ -295,7 +316,19 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
         pushBotReply({ text: cmdResult.text }, true, fromMic)
         return
       }
+      if (typeof cmdResult.echoAction === 'boolean') {
+        setEchoMode(cmdResult.echoAction)
+        echoModeRef.current = cmdResult.echoAction
+        pushBotReply({ text: cmdResult.text }, voiceOn, fromMic, Boolean(cmdResult.echoAction))
+        return
+      }
       pushBotReply({ text: cmdResult.text }, voiceOn && !cmdResult.silentAck, fromMic)
+      return
+    }
+
+    if (echoModeRef.current) {
+      const mirror = buildEchoMirrorReply(clean)
+      pushBotReply({ text: mirror }, voiceOn, fromMic, true)
       return
     }
 
@@ -597,6 +630,20 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
                 <span>
                   {textDisplayMode === 'all' ? 'All' : textDisplayMode === 'speak' ? 'Speak' : 'Hide'}
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEchoMode((e) => !e)}
+                title="Kids / Echo Mirror Mode: jaisa bachcha bolega waisa hi bolegi"
+                className={`focus-ring inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border font-mono text-[10px] transition-colors ${
+                  echoMode
+                    ? 'border-amber-400/60 bg-amber-500/20 text-amber-500 dark:text-amber-300 font-bold'
+                    : 'border-paper-200 dark:border-white/10 text-ink-400 hover:text-amber-400'
+                }`}
+              >
+                <span>🐥</span>
+                <span className="hidden sm:inline">{echoMode ? 'Echo ON' : 'Echo'}</span>
               </button>
 
               <button

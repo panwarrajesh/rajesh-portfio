@@ -29,6 +29,7 @@ import { OWNER_SESSION_EVENT, getStoredOwnerSession } from '../utils/ownerSessio
 import {
   UNCLEAR_VOICE_REPLY,
   askRajeshAI,
+  buildEchoMirrorReply,
   copyTextToClipboard,
   getSavedRealVoiceUrl,
   isVoiceEcho,
@@ -144,6 +145,7 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
   const [speaking, setSpeaking] = useState(false)
   const [muted, setMuted] = useState(false)
   const [liveTalk, setLiveTalk] = useState(true)
+  const [echoMode, setEchoMode] = useState(false)
   const [micLang, setMicLang] = useState('hi-IN') // 'hi-IN' (understands Hindi + English) | 'en-IN'
   const [replyDisplayMode, setReplyDisplayMode] = useState('speak') // 'speak' | 'always' | 'hidden'
   const [heroReply, setHeroReply] = useState(null)
@@ -153,6 +155,7 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
   const micLangRef = useRef('hi-IN')
   const mutedRef = useRef(false)
   const liveTalkRef = useRef(true)
+  const echoModeRef = useRef(false)
   const lastBotTextRef = useRef('')
 
   useEffect(() => {
@@ -164,7 +167,17 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
   }, [liveTalk])
 
   useEffect(() => {
+    echoModeRef.current = echoMode
+  }, [echoMode])
+
+  useEffect(() => {
     const onVoiceCmd = (e) => {
+      if (e.detail?.type === 'ai-echo-mode') {
+        const nextEcho = Boolean(e.detail.value)
+        setEchoMode(nextEcho)
+        echoModeRef.current = nextEcho
+        return
+      }
       if (e.detail?.type !== 'ai-voice-control') return
       if (e.detail.mode === 'mute') {
         stopRajeshSpeech(() => setSpeaking(false))
@@ -468,13 +481,48 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
         setLiveTalk(true)
         liveTalkRef.current = true
       }
+      if (typeof cmdReply.echoAction === 'boolean') {
+        setEchoMode(cmdReply.echoAction)
+        echoModeRef.current = cmdReply.echoAction
+      }
       if (!mutedRef.current) {
         speakRajeshText(cmdReply.text, {
+          pitch: cmdReply.echoAction ? 1.24 : undefined,
           onStart: () => setSpeaking(true),
           onEnd: () => {
             setSpeaking(false)
             if (fromMic && liveTalkRef.current && !mutedRef.current) {
               setTimeout(() => beginRecognition(), 750)
+            }
+          },
+        })
+      }
+      return
+    }
+
+    if (echoModeRef.current) {
+      const mirror = buildEchoMirrorReply(clean)
+      setThinking(false)
+      pulseRef.current = 1
+      setHeroCopied(false)
+      lastBotTextRef.current = mirror
+      setHeroReply({
+        question: clean,
+        answer: mirror,
+        sources: [],
+        images: [],
+        videos: [],
+        audioTracks: [],
+      })
+      if (!mutedRef.current) {
+        speakRajeshText(mirror, {
+          pitch: 1.24,
+          rate: 0.96,
+          onStart: () => setSpeaking(true),
+          onEnd: () => {
+            setSpeaking(false)
+            if (fromMic && liveTalkRef.current && !mutedRef.current) {
+              setTimeout(() => beginRecognition(), 650)
             }
           },
         })
@@ -856,6 +904,19 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
           }`}
         >
           <span>{liveTalk ? 'Live Call' : '1-Tap'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setEchoMode((e) => !e)}
+          title="Kids / Echo Mirror Mode: jaisa bachcha bolega waisa hi bolegi"
+          className={`focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[9.5px] transition-colors ${
+            echoMode
+              ? 'bg-amber-500/25 text-amber-600 dark:text-amber-300 border border-amber-400/50 font-bold'
+              : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-amber-500/15'
+          }`}
+        >
+          <span>🐥 {echoMode ? 'Echo ON' : 'Echo'}</span>
         </button>
 
         <button
