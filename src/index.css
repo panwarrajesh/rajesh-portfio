@@ -77,8 +77,10 @@ html:not(.dark) .gradient-text {
   }
 
   .glass-card {
-    @apply relative border transition-all duration-300 backdrop-blur-xl;
+    @apply relative border transition-all duration-300;
     border-radius: var(--card-radius, 18px);
+    backdrop-filter: blur(var(--card-blur, 18px));
+    -webkit-backdrop-filter: blur(var(--card-blur, 18px));
     background: rgba(255, 255, 255, 0.92);
     border-color: rgba(15, 23, 42, 0.09);
     box-shadow:
@@ -98,11 +100,12 @@ html:not(.dark) .gradient-text {
   html[data-card-style="frosted"] .glass-card {
     background: rgba(255, 255, 255, 0.78);
     border-color: rgba(var(--accent-rgb), 0.22);
-    backdrop-filter: blur(26px);
+    backdrop-filter: blur(calc(var(--card-blur, 18px) + 8px));
+    -webkit-backdrop-filter: blur(calc(var(--card-blur, 18px) + 8px));
   }
 
   html.dark[data-card-style="frosted"] .glass-card {
-    background: rgba(11, 16, 36, 0.58);
+    background: rgba(11, 16, 36, 0.56);
     border-color: rgba(255, 255, 255, 0.18);
   }
 
@@ -110,12 +113,31 @@ html:not(.dark) .gradient-text {
     background: #ffffff;
     border-color: rgba(15, 23, 42, 0.11);
     backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   html.dark[data-card-style="solid"] .glass-card {
     background: #0b1024;
     border-color: rgba(255, 255, 255, 0.12);
     backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  html[data-card-style="neon"] .glass-card {
+    background: rgba(255, 255, 255, 0.84);
+    border-color: rgba(var(--accent-rgb), 0.55);
+    box-shadow:
+      0 0 22px -6px rgba(var(--accent-rgb), 0.32),
+      0 0 12px -4px rgba(var(--accent2-rgb), 0.25);
+  }
+
+  html.dark[data-card-style="neon"] .glass-card {
+    background: rgba(8, 12, 28, 0.68);
+    border-color: rgba(var(--accent-rgb), 0.5);
+    box-shadow:
+      inset 0 1px 0 rgba(var(--accent-rgb), 0.22),
+      0 0 28px -8px rgba(var(--accent-rgb), 0.42),
+      0 0 16px -6px rgba(var(--accent2-rgb), 0.3);
   }
 
   .glass-card-hover:hover {

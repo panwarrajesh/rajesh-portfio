@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { trackSpotlight } from '../data/portfolioData.js'
 import EditableText from './EditableText.jsx'
-import { PORTFOLIO_COMMAND_EVENT, tryHandleAiPortfolioCommand } from '../utils/aiPortfolioController.js'
+import { PORTFOLIO_COMMAND_EVENT, dispatchPortfolioCommand, tryHandleAiPortfolioCommand } from '../utils/aiPortfolioController.js'
 import { HIRE_CONFIG, isConfiguredSocialUrl } from '../config/hireConfig.js'
 import { OWNER_SESSION_EVENT, getStoredOwnerSession } from '../utils/ownerSession.js'
 import {
@@ -1178,6 +1178,14 @@ export default function Hero({
             >
               <Bot size={14} />
               <span>{hero.aiCtaLabel || 'Ask Rajesh AI'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatchPortfolioCommand({ type: 'open-ui-modal' })}
+              className="focus-ring inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-sky-400/40 bg-sky-500/10 font-mono text-[11px] font-semibold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20 transition-colors"
+            >
+              <Sparkles size={12} className="text-sky-400" />
+              <span>UI Engine</span>
             </button>
             <button
               type="button"

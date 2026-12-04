@@ -177,10 +177,11 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={onOpenUiModal}
-                title="Open Pro UI Engine Modal"
-                className="w-8 h-8 rounded-lg border border-paper-200 dark:border-white/15 flex items-center justify-center theme-accent-text hover:border-sky-400"
+                title="Open UI Engine Live Studio"
+                className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg border border-sky-400/45 bg-gradient-to-r from-sky-500/15 to-violet-500/15 font-mono text-[11px] font-semibold theme-accent-text hover:opacity-90"
               >
                 <Palette size={13} />
+                <span>UI Engine</span>
               </button>
               <button
                 type="button"
@@ -271,15 +272,15 @@ export default function Navbar({
                 <button
                   type="button"
                   onClick={onOpenUiModal}
-                  title="Change Pro UI & BG Engine Preset"
-                  className="focus-ring w-full flex items-center justify-between gap-2 px-2.5 py-1.5 pro-sidebar-card text-left hover:opacity-90 transition-opacity"
+                  title="Open UI Engine Side Studio (Themes, Wallpapers & 60FPS FX)"
+                  className="focus-ring w-full flex items-center justify-between gap-2 px-2.5 py-2 pro-sidebar-card text-left border border-sky-400/35 hover:border-sky-400 transition-all"
                 >
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] theme-accent-text font-semibold truncate">
-                    <Palette size={11} className="shrink-0" />
-                    <span className="truncate">{activePresetName}</span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] theme-accent-text font-bold truncate">
+                    <Palette size={12} className="shrink-0" />
+                    <span className="truncate">UI Engine</span>
                   </span>
-                  <span className="font-mono text-[9px] text-ink-400 dark:text-slate-400 uppercase shrink-0">
-                    UI/BG
+                  <span className="px-1.5 py-0.5 rounded pro-gradient-bg text-white font-mono text-[8.5px] font-bold uppercase shrink-0 truncate max-w-[92px]">
+                    {activePresetName}
                   </span>
                 </button>
               </div>
@@ -526,6 +527,16 @@ export default function Navbar({
             >
               <Briefcase size={12} />
               <span>HIRE</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenUiModal}
+              aria-label="Open UI Engine"
+              className="focus-ring inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-violet-400/50 bg-gradient-to-r from-violet-500/20 via-sky-500/20 to-cyan-400/20 text-[11px] font-mono font-bold text-violet-700 dark:text-violet-200"
+            >
+              <Palette size={13} className="text-sky-400" />
+              <span>UI Engine</span>
             </button>
 
             <button

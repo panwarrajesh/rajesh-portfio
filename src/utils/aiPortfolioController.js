@@ -166,8 +166,16 @@ export function tryHandleAiPortfolioCommand(
   }
 
   // 6. Card Style & Radius Switch via AI
-  if (/(card\s*(style|design|look)|frosted|solid\s*ui|glass\s*ui)/.test(q) && /(change|badal|kar|laga|bana|frosted|solid|glass)/.test(q)) {
-    const nextCard = /frosted/.test(q) ? 'frosted' : /solid/.test(q) ? 'solid' : /glass/.test(q) ? 'glass' : (currentUi.cardStyle === 'glass' ? 'frosted' : currentUi.cardStyle === 'frosted' ? 'solid' : 'glass')
+  if (/(card\s*(style|design|look)|frosted|solid\s*ui|glass\s*ui|neon\s*(card|ui|glow))/.test(q) && /(change|badal|kar|laga|bana|frosted|solid|glass|neon)/.test(q)) {
+    const nextCard = /neon/.test(q)
+      ? 'neon'
+      : /frosted/.test(q)
+        ? 'frosted'
+        : /solid/.test(q)
+          ? 'solid'
+          : /glass/.test(q)
+            ? 'glass'
+            : (currentUi.cardStyle === 'glass' ? 'frosted' : currentUi.cardStyle === 'frosted' ? 'neon' : currentUi.cardStyle === 'neon' ? 'solid' : 'glass')
     dispatchPortfolioCommand({ type: 'patch-ui', partial: { cardStyle: nextCard } })
     return { text: `मैंने सभी कार्ड्स का स्टाइल बदलकर "${nextCard}" कर दिया है पंवार जी!` }
   }
@@ -206,7 +214,13 @@ export function tryHandleAiPortfolioCommand(
 
   if (mentionsBg && mentionsChangeOrAuto) {
     let nextAnim = null
-    if (/matrix|code|rain|hacker/.test(q)) nextAnim = 'matrix'
+    if (/cyber\s*grid|synthwave|laser/.test(q)) nextAnim = 'cybergrid'
+    else if (/firefl|jugnu/.test(q)) nextAnim = 'fireflies'
+    else if (/neon\s*rain|barish|rain/.test(q)) nextAnim = 'rain'
+    else if (/dna|helix|wave/.test(q)) nextAnim = 'dna'
+    else if (/snow|barf/.test(q)) nextAnim = 'snow'
+    else if (/meteor|galaxy|constellation/.test(q)) nextAnim = 'constellation'
+    else if (/matrix|code|hacker/.test(q)) nextAnim = 'matrix'
     else if (/star|space|warp|cosmic/.test(q)) nextAnim = 'starfield'
     else if (/particle|network|web|neural|dots/.test(q)) nextAnim = 'particles'
     else if (/orb|bokeh|bubble|circle/.test(q)) nextAnim = 'orbs'
