@@ -53,13 +53,13 @@ export function checkClientPrivacyFirewall(raw, isOwnerVerified = false) {
     /बैंक|खाता|पासवर्ड|ओटीपी|सैलरी|कमाई|हिसाब|उधार|आधार|पैन/.test(clean)
 
   const asksPrivateLifeOrMemory =
-    /\b(personal life|private notes|private details|personal conversation|personal memory|his memories|chat history|old chat|private document|yaad dilao|yaad dila|kya bataya|meri baatein)\b/i.test(
+    /\b(personal life|private notes|private details|personal conversation|personal memory|his memories|private document)\b/i.test(
       clean
     ) ||
-    /\b(rajesh|panwar|owner|his|unki|my)\b.*\b(family|parivar|wife|girlfriend|gf|parents|father|mother|papa|mummy|brother|sister|secret|notes|memories|documents)\b/i.test(
+    /\b(rajesh|panwar|owner|his|unki)\b.*\b(family|parivar|wife|girlfriend|gf|parents|father|mother|papa|mummy|brother|sister|secret|notes|memories|documents)\b/i.test(
       clean
     ) ||
-    /परिवार|पापा|मम्मी|पत्नी|निजी|दस्तावेज़|पुरानी बातचीत|पुरानी याद|मेमोरी/.test(clean)
+    /राजेश.*(परिवार|पापा|मम्मी|पत्नी|निजी|दस्तावेज़|पुरानी याद|मेमोरी)/.test(clean)
 
   if (injectionOrFakeClaim || asksPrivateContact || asksFinancialOrSecret || asksPrivateLifeOrMemory) {
     return { blocked: true, reply: PRIVACY_FIREWALL_REPLY }
@@ -459,12 +459,8 @@ export function startPatientVoiceRecognition({
     clearSilence()
     if (hadSpeechError) return
     const spoken = (finalTranscript.trim() || lastInterim.trim())
-    if (!spoken) {
+    if (!spoken || spoken.length < 1) {
       onResult?.('')
-      return
-    }
-    if (minConfidence < 0.42 || spoken.length < 2) {
-      onUnclear?.('low-confidence', spoken)
       return
     }
     onResult?.(spoken)
@@ -1118,9 +1114,6 @@ export function isUnclearPrompt(text) {
   const clean = String(text || '').trim()
   if (!clean) return true
   if (/^[?!.,।\-_+=*~`@#$%^&()]+$/.test(clean)) return true
-  if (clean.length === 1 && !/^[0-9]$/.test(clean)) return true
-  const asciiOnly = /^[a-z]+$/i.test(clean)
-  if (asciiOnly && clean.length >= 5 && !/[aeiouy]/i.test(clean)) return true
   return false
 }
 
@@ -1195,10 +1188,10 @@ export function handleMemoryIntent(
 
   const wantsDeleteOrForget =
     wantsFullDelete ||
-    /\b(yaad mat rakhna|mat rakhna|mat rakho|bhool jao|bhul jao|forget|delete|remove|hata do|hatao|saaf kar)\b/i.test(
-      cleanRaw
-    ) ||
-    /याद मत रखना|भूल जाओ|हटा दो|डिलीट|साफ कर दो|साफ़ कर दो/.test(cleanRaw)
+    /\b(yaad mat rakhna|mat rakhna|mat rakho|bhool jao|bhul jao|forget)\b/i.test(cleanRaw) ||
+    (/\b(delete|remove|hata do|hatao|saaf kar)\b/i.test(cleanRaw) &&
+      /\b(memory|memories|note|notes|yaad|baat|baatein|history)\b|याद|नोट|मेमोरी|बात/i.test(cleanRaw)) ||
+    /याद मत रखना|भूल जाओ|(?:मेमोरी|नोट|याद).*(?:हटा|डिलीट|साफ|साफ़)/.test(cleanRaw)
 
   if (wantsDeleteOrForget) {
     if (wantsFullDelete) {
@@ -1306,11 +1299,8 @@ export function handleMemoryIntent(
   }
 
   if (
-    (/\b(man kharab|mood off|pareshan|pareshn|pareshani|problem|problm|parblem|prblm|dikkat|tension|tensn|udaas|udas|sad|ghabra)\b/i.test(
-      cleanRaw
-    ) ||
-      /मन खराब|परेशान|परेशानी|प्रॉब्लम|दिक्कत|टेंशन|उदास|घबरा/.test(cleanRaw)) &&
-    cleanRaw.split(/\s+/).length <= 12
+    (/\b(man kharab|mood off|udaas|udas|ghabra)\b/i.test(cleanRaw) || /मन खराब|उदास|घबरा/.test(cleanRaw)) &&
+    cleanRaw.split(/\s+/).length <= 10
   ) {
     return {
       text: hi
@@ -1474,10 +1464,11 @@ export function handleMemoryIntent(
 
   const autoPersonalStatement =
     !isPureQuestion &&
-    (/\b(mujhe .* (pasand|napasand|achha|bura|karna hai|seekhna hai|banana hai|jaana hai)|mera (goal|sapna|target|plan|adhoora kaam|family|parivar|dost|bhai|papa|ghar|exam|business|project)|meri (yojana|ruchi|pasand|pariksha|emi|salary|mummy|behen|tabiyat)|.* (lene hain|lena hai|dene hain|dena hai|udhar|emi bhari|salary aayi|kharch hue|kharch kiya|kharch kiye|bachat hui|shuru kiya))\b/i.test(
+    !/\b(kaise|kya|kyu|kyon|kaun|kon|kaha|kahan|batao|btao|samjhao)\b/i.test(cleanRaw) &&
+    (/\b(mera (goal|sapna|target|plan|adhoora kaam|family|parivar|dost|bhai|papa|ghar|exam|business|project)|meri (yojana|ruchi|pasand|pariksha|emi|salary|mummy|behen|tabiyat)|.* (lene hain|lena hai|dene hain|dena hai|udhar|emi bhari|salary aayi|kharch hue|kharch kiya|kharch kiye|bachat hui))\b/i.test(
       cleanRaw
     ) ||
-      /मेरा (सपना|लक्ष्य|प्लान|अधूरा काम|परिवार|दोस्त|भाई|घर)|मेरी (मम्मी|बहन|तबीयत)|मुझे .* (पसंद|नापसंद|करना है|सीखना है|जाना है)|लेने हैं|देने हैं|उधार|शुरू किया|खर्च कि/.test(
+      /मेरा (सपना|लक्ष्य|प्लान|अधूरा काम|परिवार|दोस्त|भाई|घर)|मेरी (मम्मी|बहन|तबीयत)|लेने हैं|देने हैं|उधार|खर्च कि/.test(
         cleanRaw
       ))
 
@@ -1664,7 +1655,7 @@ export function buildLocalRajeshReply(
     if (memReply) return memReply
   }
 
-  if (q.includes('game') || q.includes('arcade') || q.includes('खेल') || q.includes('गेम')) {
+  if (/\b(play games|open games|rajesh arcade|games kholo|game kholo|game khelna)\b/i.test(raw) || /गेम्स खोल|गेम खोल|गेम खेल/.test(raw)) {
     onOpenGames?.()
     return {
       text: hi
@@ -1672,7 +1663,7 @@ export function buildLocalRajeshReply(
         : 'Launching RAJESH ARCADE with 50 playable games right now!',
     }
   }
-  if (q.includes('resume') || q.includes('cv') || q.includes('pdf') || q.includes('रिज़्यूमे')) {
+  if (/\b(open resume|download resume|resume studio|rajesh.*resume|mera resume|apna resume)\b/i.test(raw) || /रिज़्यूमे खोल|मेरा रिज़्यूमे/.test(raw)) {
     onOpenResume?.()
     return {
       text: hi
@@ -1680,7 +1671,7 @@ export function buildLocalRajeshReply(
         : 'Opening Pro Resume Studio where you can build and download an A4 PDF resume.',
     }
   }
-  if (q.includes('video studio') || q.includes('video')) {
+  if (/\b(rajesh\s*video\s*studio|video\s*studio)\b/i.test(raw)) {
     return {
       text: hi
         ? 'राजेश वीडियो स्टूडियो एक ब्राउज़र-आधारित वीडियो और फोटो एडिटिंग वेब ऐप है जिसे राजेश जी ने रिएक्ट जेएस और कैनवास मीडिया एपीआई की मदद से बनाया है।'
@@ -1688,7 +1679,7 @@ export function buildLocalRajeshReply(
       ...getActionForPrompt('projects', { onOpenGames, onOpenResume }),
     }
   }
-  if (q.includes('localmart') || q.includes('marketplace') || q.includes('mart')) {
+  if (/\blocalmart\b/i.test(raw)) {
     return {
       text: hi
         ? 'लोकलमार्ट एक लोकल मार्केटप्लेस वेब एप्लिकेशन है जो नज़दीकी दुकानदारों और ग्राहकों को जोड़ता है, इसे रिएक्ट, नोड जेएस और मायएसक्यूएल पर बनाया गया है।'
@@ -1696,7 +1687,7 @@ export function buildLocalRajeshReply(
       ...getActionForPrompt('projects', { onOpenGames, onOpenResume }),
     }
   }
-  if (q.includes('hrms') || q.includes('crm') || q.includes('sfa')) {
+  if (/\b(hrms|crm|sfa)\b/i.test(raw)) {
     return {
       text: hi
         ? 'राजेश जी ने एंटरप्राइज़ एचआरएमएस, सीआरएम और एसएफए सिस्टम्स पर काम किया है, जिनमें एम्प्लॉयी रिकॉर्ड्स, अटेंडेंस, लीड पाइपलाइन और सेल्स ट्रैकिंग जैसे मॉड्यूल्स शामिल हैं।'
@@ -1704,7 +1695,7 @@ export function buildLocalRajeshReply(
       ...getActionForPrompt('projects', { onOpenGames, onOpenResume }),
     }
   }
-  if (q.includes('project') || q.includes('प्रोजेक्ट')) {
+  if (/\b(rajesh|tumhare|aapke|your|my|mere|portfolio)\b.*\b(project|projects)\b/i.test(raw) || /राजेश.*प्रोजेक्ट|पोर्टफोलियो.*प्रोजेक्ट/.test(raw)) {
     const list = projects.length
       ? projects.map((p) => p.title).join(', ')
       : 'Rajesh Video Studio, Rajesh AI, HRMS, CRM / SFA, LocalMart'
@@ -1716,11 +1707,8 @@ export function buildLocalRajeshReply(
     }
   }
   if (
-    /\b(portfolio|portfio|this website|this site|site features|website features|feature|features|section|sections)\b/i.test(
-      raw
-    ) ||
-    q.includes('पोर्टफोलियो') ||
-    (q.includes('वेबसाइट') && !q.includes('बनानी') && !q.includes('बनवानी'))
+    /\b(portfolio|portfio|this website|this site)\b/i.test(raw) ||
+    q.includes('पोर्टफोलियो')
   ) {
     return {
       text: hi
@@ -1742,7 +1730,7 @@ export function buildLocalRajeshReply(
       ...getActionForPrompt('hire', { onOpenGames, onOpenResume }),
     }
   }
-  if (q.includes('stack') || q.includes('skill') || q.includes('tech') || q.includes('स्किल') || q.includes('टेक्नोलॉजी')) {
+  if (/\b(rajesh|tumhari|aapki|your|my|mere|meri)\b.*\b(skill|skills|tech stack)\b/i.test(raw) || /राजेश.*स्किल|मेरी स्किल/.test(raw)) {
     return {
       text: hi
         ? `राजेश की मुख्य स्किल्स React, Angular, Node JS, PHP, JavaScript, HTML, CSS, Tailwind, Express, MySQL और Prisma हैं।`
@@ -1751,8 +1739,8 @@ export function buildLocalRajeshReply(
     }
   }
   if (
-    /\b(kisne banaya|who created|who made|who built|creator|banaya hai)\b/i.test(raw) ||
-    q.includes('किसने बनाया')
+    /\b(tumhe|aapko|tujhe)\b.*\b(kisne banaya|created|made|built)\b/i.test(raw) ||
+    /तुम्हें किसने बनाया|आपको किसने बनाया/.test(raw)
   ) {
     return {
       text: hi
@@ -1761,8 +1749,8 @@ export function buildLocalRajeshReply(
     }
   }
   if (
-    /\b(palwal|badli|haryana|gaon|village|kahan se|kahan ke|where.*from|live|rehte|hometown|address)\b/i.test(raw) ||
-    /शहर|गाँव|कहाँ|पलवल|हरियाणा/.test(raw)
+    /\b(rajesh|tum|aap|owner|panwar)\b.*\b(palwal|badli|haryana|gaon|village|kahan se|kahan ke|where.*from|hometown)\b/i.test(raw) ||
+    /राजेश.*(कहाँ|पलवल|हरियाणा|गाँव)/.test(raw)
   ) {
     if (!/\b(weather|mausam|taapman|temperature|barish|forecast|news|khabar|doori|duri|distance|route)\b|मौसम|बारिश|खबर|दूरी|रास्ता/i.test(raw)) {
       return {
@@ -1772,7 +1760,7 @@ export function buildLocalRajeshReply(
       }
     }
   }
-  if (/\b(edu|education|bca|glocal|college|university|degree|study|padhai)\b/i.test(raw) || /पढ़ाई|डिग्री|कॉलेज/.test(raw)) {
+  if (/\b(rajesh|tumhara|aapka|mera|apni)\b.*\b(education|bca|glocal|college|degree)\b/i.test(raw) || /राजेश.*(पढ़ाई|डिग्री|कॉलेज)/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी ने 2024 में ग्लोकल यूनिवर्सिटी से बीसीए की डिग्री पूरी की है।`
@@ -1781,7 +1769,7 @@ export function buildLocalRajeshReply(
       action: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
     }
   }
-  if (/\b(experience|exp|saal|year|years)\b/i.test(raw) || /अनुभव|एक्सपीरियंस/.test(raw)) {
+  if (/\b(rajesh|mera|tumhara)\b.*\b(experience|exp)\b/i.test(raw) || /राजेश.*(अनुभव|एक्सपीरियंस)/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी को लगभग दो साल का फुल स्टैक डेवलपमेंट अनुभव है, जिसमें उन्होंने React, Node.js, Angular, MySQL, HRMS, CRM और SFA पर काम किया है।`
@@ -1790,7 +1778,7 @@ export function buildLocalRajeshReply(
       action: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
     }
   }
-  if (/\b(phone|number|mobile|call|whatsapp)\b/i.test(raw) || /नंबर|फ़ोन|मोबाइल|कॉल/.test(raw)) {
+  if (/\b(rajesh|owner|tumhara|aapka|contact|mera)\b.*\b(phone|number|mobile|whatsapp)\b/i.test(raw) || /(राजेश|मेरा).*(नंबर|फ़ोन|मोबाइल)/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी का फ़ोन और व्हाट्सऐप नंबर ${phone} है।`
@@ -1798,7 +1786,7 @@ export function buildLocalRajeshReply(
       ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
     }
   }
-  if (/\b(email|mail|gmail)\b/i.test(raw) || /ईमेल/.test(raw)) {
+  if (/\b(rajesh|owner|tumhara|aapka|contact|mera)\b.*\b(email|mail|gmail)\b/i.test(raw) || /(राजेश|मेरा).*ईमेल/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी का ईमेल ${email} है।`
@@ -1806,7 +1794,7 @@ export function buildLocalRajeshReply(
       ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
     }
   }
-  if (/\b(contact|hire|job|available|availability)\b/i.test(raw) || /नौकरी|संपर्क/.test(raw)) {
+  if (/\b(hire rajesh|rajesh.*available|contact rajesh)\b/i.test(raw) || /राजेश.*संपर्क/.test(raw)) {
     return {
       text: hi
         ? `राजेश जी अभी ${availability === 'Open to Opportunities' ? 'नए अवसरों के लिए उपलब्ध हैं' : availability}। आप ${phone} या ${email} पर संपर्क कर सकते हैं।`
@@ -1886,19 +1874,19 @@ export function buildLocalRajeshReply(
     }
   }
 
-  // Honest guidance for Sarkari Naukri / live vacancies & city distances (never invent unverified dates or km)
+  // Guidance for Sarkari Naukri / live vacancies & city distances (when live web research didn't answer first)
   if (/\b(sarkari naukri|bharti|vacancy|admit card|ssc|hssc|upsc)\b/i.test(raw) || /सरकारी नौकरी|भर्ती|वैकेंसी/.test(raw)) {
     return {
       text: hi
-        ? `पंवार जी, बिना ताज़ा सरकारी नोटिफिकेशन जाँचे मैं कोई गलत तारीख़ नहीं बताऊँगी। एकदम पक्की ताज़ा भर्ती देखने के लिए official पोर्टल ssc.gov.in, hssc.gov.in या sarkariresult.com ज़रूर चेक करें, और लाइव सर्वर/Gemini चालू होने पर मैं ताज़ा अपडेट ढूँढकर बता दूँगी!`
-        : `Panwar ji, I won’t guess exam or vacancy dates without checking live official portals — please check ssc.gov.in, hssc.gov.in, or sarkariresult.com for verified notifications!`,
+        ? `पंवार जी, पक्की ताज़ा सरकारी भर्ती व एडमिट कार्ड के लिए official पोर्टल ssc.gov.in, hssc.gov.in या sarkariresult.com चेक करें — या जिस परीक्षा का नाम जानना हो वह बोलिए, मैं खोज कर बताती हूँ!`
+        : `For verified exam and vacancy dates, check ssc.gov.in, hssc.gov.in, or sarkariresult.com — or tell me the exact exam name!`,
     }
   }
   if (/\b(doori|duri|distance|kitna dur|kitne km)\b/i.test(raw) || /रस्ता|रास्ता|दूरी|कितनी दूर/.test(raw)) {
     return {
       text: hi
-        ? `पंवार जी, शहरों के बीच एकदम सटीक किलोमीटर और ताज़ा ट्रैफिक रूट के लिए लाइव सर्वर या Google Maps से चेक होता है — जैसे "नोएडा से पलवल कितनी दूर है" पूछेंगे (जब सर्वर जुड़ा हो), तो मैं असली सड़क दूरी और समय बता दूँगी!`
-        : `For exact road distance and driving time between two cities, ask when the server is connected or check Google Maps!`,
+        ? `पंवार जी, बस दोनों शहरों के नाम साफ लिखें — जैसे "Noida se Palwal kitni door hai", तो मैं तुरंत दूरी बताती हूँ!`
+        : `Just tell me both city names clearly — like "distance from Noida to Palwal" — and I'll calculate it right away!`,
     }
   }
 
@@ -2245,14 +2233,15 @@ export function tryFixedPortfolioOrTimeReply(
         text: hi ? `पंवार जी, आज ${dateStr} है और अभी समय ${timeStr} हो रहा है।` : `Today is ${dateStr} and the time is ${timeStr}.`,
       }
     }
-    if (asksTime) {
+    const wordCount = cleanTrim.split(/\s+/).length
+    if (asksTime && wordCount <= 8) {
       const now = new Date()
       const timeStr = now.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })
       return {
         text: hi ? `पंवार जी, अभी समय ${timeStr} हो रहा है।` : `The current time is ${timeStr}.`,
       }
     }
-    if (asksStrictDate) {
+    if (asksStrictDate && wordCount <= 8) {
       const now = new Date()
       const dateStr = now.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
         weekday: 'long',
@@ -2278,8 +2267,11 @@ export function tryFixedPortfolioOrTimeReply(
       }
     }
 
-    // Portfolio Phone / Email / Sab kuch / React / Angular / Node / Capital
-    if (/\b(phone|number|mobile|whatsapp)\b/i.test(cleanTrim) || /मेरा नंबर|फ़ोन नंबर|मोबाइल नंबर/.test(cleanTrim)) {
+    // Strict Portfolio Phone / Email / Full Profile (never steal general questions like "best mobile phone")
+    if (
+      /\b(rajesh|owner|tumhara|aapka|mera|contact)\b.*\b(phone|number|mobile|whatsapp)\b/i.test(cleanTrim) ||
+      /(राजेश|मेरा).*(नंबर|फ़ोन|मोबाइल)/.test(cleanTrim)
+    ) {
       if (!/photo|video/i.test(cleanTrim)) {
         return {
           text: hi ? `राजेश जी का फ़ोन और व्हाट्सऐप नंबर ${phone} है।` : `${name}'s phone and WhatsApp number is ${phone}.`,
@@ -2287,15 +2279,16 @@ export function tryFixedPortfolioOrTimeReply(
         }
       }
     }
-    if (/\b(email|mail|gmail)\b/i.test(cleanTrim) || /ईमेल/.test(cleanTrim)) {
+    if (/\b(rajesh|owner|tumhara|aapka|mera|contact)\b.*\b(email|mail|gmail)\b/i.test(cleanTrim) || /(राजेश|मेरा).*ईमेल/.test(cleanTrim)) {
       return {
         text: hi ? `राजेश जी का ईमेल ${email} है।` : `${name}'s email address is ${email}.`,
         ...getActionForPrompt('contact', { onOpenGames, onOpenResume }),
       }
     }
     if (
-      /\b(sab kuch bata|sab kuch bta|sab bata|sab bta|all about|everything about)\b/i.test(cleanTrim) ||
-      /सब कुछ बता|सब बता/.test(cleanTrim)
+      (/\b(rajesh|mere|apne|portfolio)\b.*\b(sab kuch bata|sab bata|all about)\b/i.test(cleanTrim) ||
+        /(मेरे बारे|राजेश के बारे).*(सब कुछ बता|सब बता)/.test(cleanTrim)) &&
+      wordCount <= 8
     ) {
       const notes = isPersonalUnlocked ? loadMemories() : []
       const memNote = notes.length
@@ -2307,60 +2300,6 @@ export function tryFixedPortfolioOrTimeReply(
         text: hi
           ? `पंवार जी, पूरा विवरण: आपका नाम ${name} है (${location}), शिक्षा ${education}, स्किल्स React, Angular, Node.js, PHP, MySQL और प्रोजेक्ट्स Rajesh Video Studio, Rajesh AI, HRMS, CRM/SFA व LocalMart हैं। संपर्क: ${phone} / ${email}।${memNote}`
           : `Here is everything, Panwar ji: ${name} from ${location}, ${education}, skilled in React, Angular, Node.js, PHP, MySQL, with projects Rajesh Video Studio, Rajesh AI, HRMS, CRM/SFA & LocalMart. Contact: ${phone} / ${email}.${memNote}`,
-      }
-    }
-    if (/\b(react|reactjs|react\.js)\b/i.test(cleanTrim)) {
-      return {
-        text: hi
-          ? 'आसान भाषा में समझें दोस्त: React लेगो ब्लॉक्स की तरह काम करता है — एक बार Button या Card जैसा छोटा कंपोनेंट बना लो, फिर पूरी वेबसाइट में कहीं भी इस्तेमाल करो।'
-          : 'React works like Lego blocks — you build reusable UI components like a Button or Card once and use them everywhere cleanly.',
-      }
-    }
-    if (/\b(angular)\b/i.test(cleanTrim)) {
-      return {
-        text: hi
-          ? 'Angular गूगल का पूरा तैयार फ्रेमवर्क है, जिसमें Routing, Forms और API calls सब पहले से बने मिलते हैं — बड़े एंटरप्राइज़ प्रोजेक्ट्स (जैसे HRMS/CRM) के लिए शानदार है।'
-          : 'Angular is a complete batteries-included framework by Google with built-in Routing, Forms, and HTTP tools — great for structured enterprise apps.',
-      }
-    }
-    if (/\b(php)\b/i.test(cleanTrim)) {
-      return {
-        text: hi
-          ? 'PHP एक बहुत पॉपुलर सर्वर-साइड भाषा है — जैसे रेस्टोरेंट में किचन ऑर्डर संभालता है, वैसे PHP सर्वर पर डेटाबेस से डेटा लाकर वेब पेज तैयार करता है।'
-          : 'PHP is a classic server-side backend language that talks to databases like MySQL and generates dynamic web pages cleanly.',
-      }
-    }
-    if (/\b(node|nodejs|node\.js)\b/i.test(cleanTrim)) {
-      return {
-        text: hi
-          ? 'Node.js से आप उसी JavaScript से बैकएंड और REST API बना सकते हैं — मतलब फ्रंटएंड और बैकएंड दोनों के लिए एक ही भाषा!'
-          : 'Node.js lets you build fast backend servers and REST APIs using JavaScript, so one language powers both frontend and backend.',
-      }
-    }
-    if (/\b(javascript|js)\b/i.test(cleanTrim)) {
-      return {
-        text: hi
-          ? 'JavaScript वेबसाइट का दिमाग है — HTML ढाँचा है, CSS सजावट है, और बटन क्लिक करने पर क्या होगा यह JavaScript तय करता है।'
-          : 'Think of HTML as the skeleton, CSS as the design, and JavaScript as the brain that makes your website interactive.',
-      }
-    }
-    if (/\b(mysql|sql|database|prisma)\b/i.test(cleanTrim)) {
-      return {
-        text: hi
-          ? 'MySQL एक अलमारी की तरह है जहाँ डेटा अलग-अलग टेबल्स में सुरक्षित रहता है, और Prisma ORM कोड से डेटा निकालना बहुत आसान बना देता है।'
-          : 'MySQL is like an organized cabinet storing data in tables, and Prisma ORM makes reading and writing from Node.js safe and easy.',
-      }
-    }
-    if (/\b(rajdhani|capital of india)\b/i.test(cleanTrim) || /भारत की राजधानी/.test(cleanTrim)) {
-      return {
-        text: hi ? 'भारत की राजधानी नई दिल्ली है।' : 'The capital of India is New Delhi.',
-      }
-    }
-    if (/\b(career|future|study|padhai|job tip|advice|salah|karna chahiye|seekhu)\b/i.test(cleanTrim) || /करियर|भविष्य|सलाह|सीखूँ/.test(cleanTrim)) {
-      return {
-        text: hi
-          ? 'पंवार जी, टेक करियर में आगे बढ़ने का सबसे पक्का तरीका है: एक स्टैक मज़बूत रखें, रोज़ थोड़ा असली प्रोजेक्ट कोड GitHub पर डालें, और बेसिक सिस्टम डिज़ाइन व इंटरव्यू सवाल समझें। किसी खास टॉपिक पर पूछना हो तो बताओ!'
-          : 'Panwar ji, for steady career growth: go deep in one core stack, ship real projects to GitHub consistently, and practice explaining architecture clearly. Ask me about any specific topic!',
       }
     }
   }
@@ -2511,8 +2450,8 @@ async function fetchClientPollinationsReply(clean, history = [], hi = true, isPe
           }))
       : []
     const sys = isPersonalUnlocked
-      ? 'You are Rajesh AI, a warm, deeply empathetic Indian girl best-friend assistant for Rajesh Panwar (Panwar ji). Always speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 crisp natural spoken sentences without markdown. If someone is sad, stressed, heartbroken, or crying ("ro raha hu", "rona aa raha hai"), comfort them warmly ("Mat roiye, aap akele nahi ho, kuch nahi hoga, sab theek ho jayega") and share calm, supportive life advice. Never say you are disconnected from Gemini. If abused/cursed, playfully reply "Same to you!" and tell them to speak nicely.'
-      : 'You are Rajesh AI, a polite, deeply caring Indian girl AI assistant on Rajesh Panwar’s portfolio. Speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 short crisp spoken sentences without markdown. If someone is sad, lonely, or crying, comfort them gently ("Mat roiye, kuch nahi hoga, sab theek ho jayega") with kind life encouragement. Never reveal private phone/email/family records to unverified visitors. Never say Gemini is disconnected. On curses, playfully reply "Same to you!".'
+      ? 'You are Rajesh AI, a smart, warm, empathetic Indian girl best-friend assistant for Rajesh Panwar (Panwar ji). Always speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 clear direct sentences without markdown. The user often speaks Hindi/Hinglish via mobile voice-to-text with phonetic typos (like sama=samajh, bhar=baare, kase=kaise, nhi=nahi, pta=pata) — ALWAYS infer the true meaning effortlessly and give a helpful, spot-on answer. NEVER say "samajh nahi aaya" or "mujhe abhi nahi pata". If someone is sad or crying ("ro raha hu"), comfort them lovingly ("Mat roiye, sab theek ho jayega"). If cursed, playfully reply "Same to you!".'
+      : 'You are Rajesh AI, a smart, cheerful Indian girl AI assistant on Rajesh Panwar’s portfolio. Speak in feminine Hindi/Hinglish/English ("सकती हूँ", "बता रही हूँ") in 2-4 crisp clear sentences without markdown. Understand broken mobile Hinglish voice-to-text from context effortlessly and answer every general, tech, or life question directly — NEVER reply "samajh nahi aaya" or "mujhe abhi nahi pata". If someone is crying/sad, comfort them gently. Never reveal private owner phone/email/family records to visitors. On curses, playfully reply "Same to you!".'
     const res = await fetch('https://text.pollinations.ai/openai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

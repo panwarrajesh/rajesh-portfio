@@ -598,11 +598,9 @@ function Hero3DVisual({ profile, portfolioData = {}, theme = 'dark' }) {
       onUnclear: (_reason, spoken) => {
         setListening(false)
         setHeardLive('')
-        setHeroReply({ question: spoken || '(Voice unclear)', answer: UNCLEAR_VOICE_REPLY, sources: [], images: [] })
-        speakRajeshText(UNCLEAR_VOICE_REPLY, {
-          onStart: () => setSpeaking(true),
-          onEnd: () => setSpeaking(false),
-        })
+        if (spoken && spoken.trim().length >= 2) {
+          runCorePrompt(spoken.trim(), true)
+        }
       },
       onError: () => {
         setListening(false)

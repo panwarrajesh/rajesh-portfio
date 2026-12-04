@@ -423,14 +423,12 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
       silenceMs: 2300,
       onStart: () => setListening(true),
       onInterim: (combined) => setInput(combined),
-      onUnclear: (reason, spokenText) => {
+      onUnclear: (_reason, spokenText) => {
         setListening(false)
-        if (reason === 'low-confidence' && spokenText) {
-          setMsgs((prev) => [...prev, { role: 'user', text: spokenText }])
-          setInput('')
-          pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, false)
+        if (spokenText && spokenText.trim().length >= 2) {
+          send(spokenText.trim(), true)
         } else {
-          pushBotReply({ text: UNCLEAR_VOICE_REPLY }, true, false)
+          setVoiceStatus('बोलने के लिए फिर से Mic दबाएँ।')
         }
       },
       onError: () => {
