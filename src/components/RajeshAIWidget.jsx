@@ -81,12 +81,12 @@ const DEFAULT_WELCOME_MSG = {
 }
 
 const SUGGESTIONS = [
-  'Portfolio me kahan kya hai?',
-  'Background change kar',
-  'Sidebar upar kar',
-  'Taj Mahal ki photo dikhao',
-  'Sidhu Moose Wala ki aawaz me song sunao',
-  '🎮 PLAY GAMES',
+  'UI change kar do',
+  'Background cybergrid lagao',
+  'Chess kholo',
+  'Tekken 3 kholo',
+  'Sidhu song sunao',
+  'Aaj ki taaza khabar',
 ]
 
 export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onOpenGames }) {
@@ -1472,13 +1472,13 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
             <div ref={endRef} />
           </div>
 
-          <div className="px-3 pb-2 flex flex-wrap items-center gap-1 shrink-0">
+          <div className="px-3 pb-1.5 flex sm:flex-wrap items-center gap-1.5 overflow-x-auto shrink-0">
             {SUGGESTIONS.map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => send(s)}
-                className="px-2 py-0.5 rounded-md border border-paper-200 dark:border-white/10 bg-paper-50 dark:bg-white/5 font-mono text-[10px] text-ink-600 dark:text-ink-300 hover:border-sky-400/50"
+                className="px-2.5 py-1 rounded-lg border border-paper-200 dark:border-white/10 bg-paper-50 dark:bg-white/5 font-mono text-[10px] text-ink-600 dark:text-ink-300 hover:border-sky-400/50 whitespace-nowrap shrink-0"
               >
                 {s}
               </button>
@@ -1491,11 +1491,55 @@ export default function RajeshAIWidget({ data, theme = 'dark', onOpenResume, onO
                   setMsgs([DEFAULT_WELCOME_MSG])
                 }}
                 title="Clear chat display (keeps your saved Memories)"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-paper-200 dark:border-white/10 text-ink-400 hover:text-rose-400 font-mono text-[10px]"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-paper-200 dark:border-white/10 text-ink-400 hover:text-rose-400 font-mono text-[10px] whitespace-nowrap shrink-0"
               >
                 <RotateCcw size={9} /> Reset
               </button>
             )}
+          </div>
+
+          {/* Mobile-First Live Voice Bar (Thumb-friendly Phone AI Call Controls) */}
+          <div className="px-2.5 pb-1.5 flex sm:hidden items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              className={`flex-1 h-10 rounded-xl font-mono text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm ${
+                listening
+                  ? 'bg-rose-500 text-white animate-pulse'
+                  : speakingIdx !== null
+                    ? 'bg-emerald-500 text-white'
+                    : 'pro-gradient-bg text-white'
+              }`}
+            >
+              {listening ? <MicOff size={15} /> : <Mic size={15} />}
+              <span>
+                {listening
+                  ? 'सुन रही हूँ... बोलिए'
+                  : speakingIdx !== null
+                    ? 'बोल रही हूँ... (टैप: रोकें)'
+                    : 'बोलकर बात करें (Live AI)'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (voiceOn) {
+                  stopSpeaking()
+                  setVoiceOn(false)
+                  setContinuousTalk(false)
+                } else {
+                  setVoiceOn(true)
+                  setContinuousTalk(true)
+                }
+              }}
+              className={`px-3 h-10 rounded-xl border font-mono text-[11px] font-bold shrink-0 ${
+                voiceOn
+                  ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-500 dark:text-emerald-300'
+                  : 'border-rose-400/45 bg-rose-500/15 text-rose-500 dark:text-rose-300'
+              }`}
+            >
+              {voiceOn ? '🔊 Bol' : '🤫 Chup'}
+            </button>
           </div>
 
           <form

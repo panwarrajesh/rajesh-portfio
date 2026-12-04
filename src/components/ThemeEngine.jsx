@@ -23,11 +23,15 @@ import {
   Dices,
   Image as ImageIcon,
   BookmarkPlus,
+  Search,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react'
 import {
   BG_ANIMATIONS,
   DEFAULT_PORTFOLIO_DATA,
   FONT_PRESETS,
+  UI_CATEGORIES,
   UI_PRESETS,
   WALLPAPER_LIBRARY,
   resizeImageFileToDataUrl,
@@ -97,6 +101,9 @@ export default function ThemeEngine({
   const [open, setOpen] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [wideMode, setWideMode] = useState(false)
+  const [mobileTall, setMobileTall] = useState(false)
+  const [themeCat, setThemeCat] = useState('All')
+  const [themeQuery, setThemeQuery] = useState('')
   const [engineTab, setEngineTab] = useState('themes') // 'themes' | 'bg' | 'wallpapers' | 'layout'
   const [savedLooks, setSavedLooks] = useState(loadSavedLooks)
   const [lookNameInput, setLookNameInput] = useState('')
@@ -219,60 +226,114 @@ export default function ThemeEngine({
     } catch {}
   }
 
-  const renderPresetsSection = (colsClass = 'grid-cols-2') => (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-ink-400">
-          {UI_PRESETS.length} Signature Presets
-        </p>
-        <button
-          type="button"
-          onClick={randomizeMagicMix}
-          className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg pro-gradient-bg text-white font-mono text-[10px] font-bold shadow-sm hover:opacity-90"
-        >
-          <Dices size={12} /> Magic Mix
-        </button>
-      </div>
+  const renderPresetsSection = (colsClass = 'grid-cols-2') => {
+    const qLower = themeQuery.trim().toLowerCase()
+    const filteredPresets = UI_PRESETS.filter((p) => {
+      if (themeCat !== 'All' && (p.cat || 'Dark Pro') !== themeCat) return false
+      if (!qLower) return true
+      return (
+        p.name.toLowerCase().includes(qLower) ||
+        p.tag.toLowerCase().includes(qLower) ||
+        (p.cat || '').toLowerCase().includes(qLower) ||
+        (p.bgAnimation || '').toLowerCase().includes(qLower)
+      )
+    })
 
-      <div className={`grid ${colsClass} gap-1.5`}>
-        {UI_PRESETS.map((p) => {
-          const active = currentUi.preset === p.name
-          return (
-            <button
-              key={p.name}
-              type="button"
-              onClick={() => {
-                if (p.mode && onSetTheme) onSetTheme(p.mode)
-                patchUi({
-                  preset: p.name,
-                  accentRgb: p.accentRgb,
-                  accent2Rgb: p.accent2Rgb,
-                  bgDark: p.bgDark,
-                  bgLight: p.bgLight,
-                  bgAnimation: p.bgAnimation || currentUi.bgAnimation,
-                  cardStyle: p.cardStyle || currentUi.cardStyle,
-                })
-              }}
-              className={`focus-ring rounded-xl border p-2 text-left transition-all ${
-                active
-                  ? 'border-sky-500 bg-sky-500/12 shadow-sm'
-                  : 'border-paper-200 dark:border-white/10 hover:border-sky-400/50 bg-paper-50/70 dark:bg-white/[0.02]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1 mb-1">
-                <span className={`h-2 flex-1 rounded-full bg-gradient-to-r ${p.swatch}`} />
-                <span className="font-mono text-[8.5px] uppercase px-1 rounded bg-paper-200/70 dark:bg-white/10 text-ink-600 dark:text-slate-300">
-                  {p.mode}
-                </span>
-              </div>
-              <div className="font-mono text-[10.5px] font-semibold text-ink-900 dark:text-white truncate">
-                {p.name}
-              </div>
-              <div className="text-[9px] text-ink-400 truncate">{p.tag}</div>
-            </button>
-          )
-        })}
-      </div>
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-400">
+            {filteredPresets.length} / {UI_PRESETS.length} Curated UIs
+          </p>
+          <button
+            type="button"
+            onClick={randomizeMagicMix}
+            className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg pro-gradient-bg text-white font-mono text-[10px] font-bold shadow-sm hover:opacity-90"
+          >
+            <Dices size={12} /> Magic Mix
+          </button>
+        </div>
+
+        {/* Search & Category Filter Bar */}
+        <div className="space-y-2">
+          <div className="relative">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-400" />
+            <input
+              type="text"
+              value={themeQuery}
+              onChange={(e) => setThemeQuery(e.target.value)}
+              placeholder={`Search ${UI_PRESETS.length}+ themes (Neon, Gold, Matrix, Light...)`}
+              className="w-full h-8 pl-8 pr-7 rounded-lg border border-paper-200 dark:border-white/15 bg-paper-50 dark:bg-[#050814] font-mono text-[11px] text-ink-900 dark:text-white outline-none focus:border-sky-400"
+            />
+            {themeQuery && (
+              <button
+                type="button"
+                onClick={() => setThemeQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-900 dark:hover:text-white"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-1 overflow-x-auto pb-1">
+            {UI_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setThemeCat(cat)}
+                className={`px-2 py-1 rounded-lg font-mono text-[10px] whitespace-nowrap border transition-colors shrink-0 ${
+                  themeCat === cat
+                    ? 'pro-gradient-bg text-white border-transparent font-bold'
+                    : 'border-paper-200 dark:border-white/10 text-ink-600 dark:text-ink-300 hover:border-sky-400/50'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className={`grid ${colsClass} gap-1.5 max-h-[290px] sm:max-h-[340px] overflow-y-auto pr-0.5`}>
+          {filteredPresets.map((p) => {
+            const active = currentUi.preset === p.name
+            return (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => {
+                  if (p.mode && onSetTheme) onSetTheme(p.mode)
+                  patchUi({
+                    preset: p.name,
+                    accentRgb: p.accentRgb,
+                    accent2Rgb: p.accent2Rgb,
+                    bgDark: p.bgDark,
+                    bgLight: p.bgLight,
+                    bgAnimation: p.bgAnimation || currentUi.bgAnimation,
+                    cardStyle: p.cardStyle || currentUi.cardStyle,
+                  })
+                }}
+                className={`focus-ring rounded-xl border p-2 text-left transition-all ${
+                  active
+                    ? 'border-sky-500 bg-sky-500/12 shadow-sm'
+                    : 'border-paper-200 dark:border-white/10 hover:border-sky-400/50 bg-paper-50/70 dark:bg-white/[0.02]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <span className={`h-2 flex-1 rounded-full bg-gradient-to-r ${p.swatch}`} />
+                  <span className="font-mono text-[8.5px] uppercase px-1 rounded bg-paper-200/70 dark:bg-white/10 text-ink-600 dark:text-slate-300">
+                    {p.mode}
+                  </span>
+                </div>
+                <div className="font-mono text-[10.5px] font-semibold text-ink-900 dark:text-white truncate">
+                  {p.name}
+                </div>
+                <div className="text-[9px] text-ink-400 truncate">
+                  {p.tag} · {p.bgAnimation}
+                </div>
+              </button>
+            )
+          })}
+        </div>
 
       {/* Unlimited Custom Color Picker */}
       <div className="grid grid-cols-2 gap-2">
@@ -336,7 +397,8 @@ export default function ThemeEngine({
         )}
       </div>
     </div>
-  )
+    )
+  }
 
   const renderBackgroundSection = () => (
     <div className="space-y-3.5">
@@ -767,10 +829,14 @@ export default function ThemeEngine({
         </button>
       </div>
 
-      {/* SIDE-BAR LIVE "UI ENGINE" MODAL (non-blocking so user watches the live site transform beside it!) */}
+      {/* SIDE-BAR / MOBILE LIVE-PEEK "UI ENGINE" MODAL */}
       {modalOpen && (
         <div
-          className={`fixed inset-0 z-[135] flex ${wideMode ? 'items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-sm' : 'justify-end pointer-events-none'}`}
+          className={`fixed inset-0 z-[135] flex ${
+            wideMode
+              ? 'items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-sm'
+              : 'items-end sm:items-stretch sm:justify-end pointer-events-none'
+          }`}
           onClick={() => wideMode && setModalOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -780,7 +846,9 @@ export default function ThemeEngine({
             className={`pointer-events-auto flex flex-col border-paper-200 dark:border-white/15 bg-white/95 dark:bg-[#0B1024]/95 backdrop-blur-2xl shadow-2xl overflow-hidden transition-all duration-300 ${
               wideMode
                 ? 'w-full max-w-4xl max-h-[90vh] rounded-2xl border'
-                : 'w-full sm:w-[445px] max-w-[96vw] h-full border-l'
+                : `w-full sm:w-[460px] sm:max-w-[96vw] sm:h-full sm:rounded-none sm:border-l sm:border-t-0 rounded-t-3xl border-t ${
+                    mobileTall ? 'h-[88dvh]' : 'h-[58dvh]'
+                  }`
             }`}
             onClick={(e) => e.stopPropagation()}
           >
@@ -792,7 +860,7 @@ export default function ThemeEngine({
                 </span>
                 <div className="min-w-0">
                   <h3 className="font-display font-bold text-sm sm:text-base text-ink-900 dark:text-paper-50 truncate">
-                    UI Engine Studio
+                    UI Engine Studio ({UI_PRESETS.length}+)
                   </h3>
                   <p className="font-mono text-[9.5px] text-ink-400 truncate">
                     Live Preview ON — dekhein page sath-sath badal raha hai!
@@ -800,6 +868,17 @@ export default function ThemeEngine({
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {!wideMode && (
+                  <button
+                    type="button"
+                    onClick={() => setMobileTall((t) => !t)}
+                    title={mobileTall ? 'Peek Mode (Watch Page Above)' : 'Tall View'}
+                    className="sm:hidden inline-flex items-center gap-0.5 px-2 h-7 rounded-lg border border-sky-400/40 bg-sky-500/10 font-mono text-[10px] text-sky-600 dark:text-sky-300"
+                  >
+                    {mobileTall ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
+                    <span>{mobileTall ? 'Peek' : 'Tall'}</span>
+                  </button>
+                )}
                 {onSetTheme && (
                   <button
                     type="button"

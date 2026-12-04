@@ -8,10 +8,13 @@ import { HIRE_CONFIG } from '../config/hireConfig.js'
 
 export const PORTFOLIO_STORAGE_KEY = 'rajesh-portfolio-config-v1'
 
-export const UI_PRESETS = [
+export const UI_CATEGORIES = ['All', 'Cyber', 'Luxury', 'Cosmic', 'Nature', 'Dark Pro', 'Light', 'Pastel']
+
+const BASE_UI_PRESETS = [
   {
     name: 'Cobalt Aurora',
     tag: 'Signature Dark',
+    cat: 'Dark Pro',
     mode: 'dark',
     accentRgb: '56 189 248',
     accent2Rgb: '139 92 246',
@@ -24,6 +27,7 @@ export const UI_PRESETS = [
   {
     name: 'Emerald Matrix',
     tag: 'Hacker Cyber',
+    cat: 'Cyber',
     mode: 'dark',
     accentRgb: '16 185 129',
     accent2Rgb: '6 182 212',
@@ -36,6 +40,7 @@ export const UI_PRESETS = [
   {
     name: 'Royal Gold',
     tag: 'Luxury Velvet',
+    cat: 'Luxury',
     mode: 'dark',
     accentRgb: '245 158 11',
     accent2Rgb: '236 72 153',
@@ -48,6 +53,7 @@ export const UI_PRESETS = [
   {
     name: 'Ultraviolet Warp',
     tag: 'Cosmic Neon',
+    cat: 'Cosmic',
     mode: 'dark',
     accentRgb: '217 70 239',
     accent2Rgb: '99 102 241',
@@ -60,6 +66,7 @@ export const UI_PRESETS = [
   {
     name: 'Crimson Ember',
     tag: 'High Energy',
+    cat: 'Dark Pro',
     mode: 'dark',
     accentRgb: '244 63 94',
     accent2Rgb: '249 115 22',
@@ -72,6 +79,7 @@ export const UI_PRESETS = [
   {
     name: 'Oceanic Glass',
     tag: 'Deep Aqua',
+    cat: 'Nature',
     mode: 'dark',
     accentRgb: '20 184 166',
     accent2Rgb: '59 130 246',
@@ -84,6 +92,7 @@ export const UI_PRESETS = [
   {
     name: 'Azure Daylight',
     tag: 'Crisp Light Pro',
+    cat: 'Light',
     mode: 'light',
     accentRgb: '37 99 235',
     accent2Rgb: '124 58 237',
@@ -96,6 +105,7 @@ export const UI_PRESETS = [
   {
     name: 'Mint Studio',
     tag: 'Fresh Light Pro',
+    cat: 'Light',
     mode: 'light',
     accentRgb: '5 150 105',
     accent2Rgb: '2 132 199',
@@ -108,6 +118,7 @@ export const UI_PRESETS = [
   {
     name: 'Champagne Editorial',
     tag: 'Warm Light Pro',
+    cat: 'Light',
     mode: 'light',
     accentRgb: '225 29 72',
     accent2Rgb: '217 119 6',
@@ -120,6 +131,7 @@ export const UI_PRESETS = [
   {
     name: 'Arctic Minimal',
     tag: 'Studio Slate',
+    cat: 'Light',
     mode: 'light',
     accentRgb: '14 165 233',
     accent2Rgb: '71 85 105',
@@ -132,6 +144,7 @@ export const UI_PRESETS = [
   {
     name: 'Cyberpunk 2077',
     tag: 'Neon Synthwave',
+    cat: 'Cyber',
     mode: 'dark',
     accentRgb: '250 204 21',
     accent2Rgb: '236 72 153',
@@ -144,6 +157,7 @@ export const UI_PRESETS = [
   {
     name: 'Solar Flare',
     tag: 'Golden Fireflies',
+    cat: 'Luxury',
     mode: 'dark',
     accentRgb: '249 115 22',
     accent2Rgb: '234 179 8',
@@ -156,6 +170,7 @@ export const UI_PRESETS = [
   {
     name: 'Midnight Venom',
     tag: 'Cyber Lime',
+    cat: 'Cyber',
     mode: 'dark',
     accentRgb: '132 204 22',
     accent2Rgb: '16 185 129',
@@ -168,6 +183,7 @@ export const UI_PRESETS = [
   {
     name: 'Hologram Prism',
     tag: '3D Helix Glow',
+    cat: 'Cosmic',
     mode: 'dark',
     accentRgb: '167 139 250',
     accent2Rgb: '45 212 191',
@@ -180,6 +196,7 @@ export const UI_PRESETS = [
   {
     name: 'Ice Diamond',
     tag: 'Frost Crystal',
+    cat: 'Dark Pro',
     mode: 'dark',
     accentRgb: '34 211 238',
     accent2Rgb: '148 163 184',
@@ -192,6 +209,7 @@ export const UI_PRESETS = [
   {
     name: 'Sakura Blossom',
     tag: 'Rose Daylight',
+    cat: 'Pastel',
     mode: 'light',
     accentRgb: '236 72 153',
     accent2Rgb: '168 85 247',
@@ -201,6 +219,132 @@ export const UI_PRESETS = [
     cardStyle: 'glass',
     swatch: 'from-pink-400 via-rose-400 to-purple-500',
   },
+]
+
+// 92 additional handcrafted palettes -> 108 total curated Pro UI themes!
+const CURATED_EXTRA_SPECS = [
+  // Cyber (15)
+  ['Neon Tokyo', 'Arcade Rush', 'Cyber', 'dark', '0 245 212', '241 91 181', '7 8 22', 'cybergrid', 'neon', 'from-teal-300 to-pink-500'],
+  ['Tron Legacy', 'Grid Pulse', 'Cyber', 'dark', '0 212 255', '255 123 0', '4 10 20', 'cybergrid', 'neon', 'from-cyan-400 to-orange-500'],
+  ['Laser Magenta', 'Synth Pulse', 'Cyber', 'dark', '232 121 249', '56 189 248', '16 6 26', 'rain', 'neon', 'from-fuchsia-400 to-sky-400'],
+  ['Acid Hacker', 'Terminal Pro', 'Cyber', 'dark', '74 222 128', '34 211 238', '3 14 9', 'matrix', 'glass', 'from-green-400 to-cyan-400'],
+  ['Hyper Violet', 'Electric Core', 'Cyber', 'dark', '192 132 252', '244 63 94', '12 5 22', 'dna', 'neon', 'from-purple-400 to-rose-500'],
+  ['Plasma Volt', 'High Voltage', 'Cyber', 'dark', '250 204 21', '56 189 248', '9 10 22', 'particles', 'neon', 'from-yellow-400 to-sky-400'],
+  ['Chrome Cyber', 'Steel Matrix', 'Cyber', 'dark', '148 163 184', '6 182 212', '8 12 18', 'cybergrid', 'frosted', 'from-slate-300 to-cyan-400'],
+  ['Cobalt Hacker', 'Blue Code', 'Cyber', 'dark', '59 130 246', '16 185 129', '5 10 24', 'matrix', 'neon', 'from-blue-500 to-emerald-400'],
+  ['Crimson Glitch', 'Red Protocol', 'Cyber', 'dark', '239 68 68', '236 72 153', '16 5 10', 'rain', 'neon', 'from-red-500 to-pink-500'],
+  ['Quantum Cyan', 'Zero Latency', 'Cyber', 'dark', '6 182 212', '139 92 246', '4 12 24', 'dna', 'frosted', 'from-cyan-500 to-violet-500'],
+  ['Arcade Orange', 'Retro Wave', 'Cyber', 'dark', '251 146 60', '217 70 239', '16 8 18', 'cybergrid', 'neon', 'from-orange-400 to-fuchsia-500'],
+  ['Biohazard Green', 'Neon Lab', 'Cyber', 'dark', '163 230 53', '20 184 166', '6 16 10', 'matrix', 'neon', 'from-lime-400 to-teal-400'],
+  ['Midnight Glitch', 'Dark Signal', 'Cyber', 'dark', '99 102 241', '244 114 182', '7 8 20', 'rain', 'glass', 'from-indigo-500 to-pink-400'],
+  ['Photon Beam', 'Speed Line', 'Cyber', 'dark', '56 189 248', '251 191 36', '6 10 22', 'starfield', 'neon', 'from-sky-400 to-amber-400'],
+  ['Shadow Circuit', 'Stealth Grid', 'Cyber', 'dark', '45 212 191', '129 140 248', '6 9 16', 'cybergrid', 'frosted', 'from-teal-400 to-indigo-400'],
+
+  // Luxury (14)
+  ['Dubai Gold', '24K Velvet', 'Luxury', 'dark', '234 179 8', '251 146 60', '14 10 6', 'fireflies', 'neon', 'from-yellow-500 to-orange-400'],
+  ['Rose Gold Noir', 'Couture Pro', 'Luxury', 'dark', '244 114 182', '245 158 11', '16 9 12', 'orbs', 'glass', 'from-pink-400 to-amber-400'],
+  ['Platinum Onyx', 'Black Diamond', 'Luxury', 'dark', '226 232 240', '56 189 248', '8 9 14', 'snow', 'frosted', 'from-slate-200 to-sky-400'],
+  ['Imperial Ruby', 'Crown Jewel', 'Luxury', 'dark', '225 29 72', '245 158 11', '18 6 10', 'fireflies', 'neon', 'from-rose-600 to-amber-400'],
+  ['Emerald Palace', 'Royal Jade', 'Luxury', 'dark', '16 185 129', '234 179 8', '5 16 12', 'orbs', 'glass', 'from-emerald-500 to-yellow-500'],
+  ['Sapphire Crown', 'Blue Velvet', 'Luxury', 'dark', '37 99 235', '251 191 36', '6 10 24', 'constellation', 'glass', 'from-blue-600 to-amber-400'],
+  ['Bronze Obsidian', 'Copper Sheen', 'Luxury', 'dark', '217 119 6', '180 83 9', '14 9 7', 'orbs', 'solid', 'from-amber-500 to-amber-700'],
+  ['Amethyst Silk', 'Royal Purple', 'Luxury', 'dark', '168 85 247', '251 191 36', '13 7 22', 'fireflies', 'neon', 'from-purple-500 to-amber-300'],
+  ['Champagne Noir', 'Gala Night', 'Luxury', 'dark', '253 224 71', '244 114 182', '12 10 14', 'aurora', 'glass', 'from-yellow-300 to-pink-400'],
+  ['Monaco Yacht', 'Azure Gold', 'Luxury', 'dark', '14 165 233', '245 158 11', '6 12 22', 'orbs', 'frosted', 'from-sky-500 to-amber-500'],
+  ['Marble Ivory', 'Swiss Gold', 'Luxury', 'light', '180 83 9', '225 29 72', '252 249 244', 'mesh', 'solid', 'from-amber-600 to-rose-600'],
+  ['Silver Pearl', 'Luxe Light', 'Luxury', 'light', '71 85 105', '14 165 233', '248 250 252', 'snow', 'frosted', 'from-slate-600 to-sky-500'],
+  ['Velvet Garnet', 'Deep Burgundy', 'Luxury', 'dark', '244 63 94', '192 132 252', '18 6 14', 'aurora', 'glass', 'from-rose-500 to-purple-400'],
+  ['Imperial Pearl', 'Silk Amber', 'Luxury', 'light', '217 119 6', '124 58 237', '254 249 242', 'orbs', 'glass', 'from-amber-600 to-violet-600'],
+
+  // Cosmic (14)
+  ['Andromeda Drift', 'Deep Galaxy', 'Cosmic', 'dark', '139 92 246', '56 189 248', '5 6 20', 'constellation', 'glass', 'from-violet-500 to-sky-400'],
+  ['Orion Meteor', 'Star Shower', 'Cosmic', 'dark', '56 189 248', '244 114 182', '4 8 22', 'constellation', 'neon', 'from-sky-400 to-pink-400'],
+  ['Black Hole', 'Event Horizon', 'Cosmic', 'dark', '249 115 22', '168 85 247', '4 4 10', 'starfield', 'neon', 'from-orange-500 to-purple-500'],
+  ['Supernova Burst', 'Star Core', 'Cosmic', 'dark', '251 191 36', '239 68 68', '14 6 12', 'starfield', 'neon', 'from-amber-400 to-red-500'],
+  ['Nebula Mist', 'Cloud Nine', 'Cosmic', 'dark', '192 132 252', '45 212 191', '9 7 24', 'aurora', 'frosted', 'from-purple-400 to-teal-400'],
+  ['Lunar Eclipse', 'Moonlight', 'Cosmic', 'dark', '148 163 184', '99 102 241', '7 9 18', 'constellation', 'glass', 'from-slate-400 to-indigo-500'],
+  ['Mars Horizon', 'Red Planet', 'Cosmic', 'dark', '239 68 68', '245 158 11', '18 8 6', 'starfield', 'glass', 'from-red-500 to-amber-500'],
+  ['Saturn Rings', 'Orbital Gold', 'Cosmic', 'dark', '250 204 21', '96 165 250', '8 10 20', 'dna', 'frosted', 'from-yellow-400 to-blue-400'],
+  ['Pulsar Wave', 'Radio Pulse', 'Cosmic', 'dark', '34 211 238', '217 70 239', '6 7 22', 'dna', 'neon', 'from-cyan-400 to-fuchsia-500'],
+  ['Quasar Blue', 'Hyper Star', 'Cosmic', 'dark', '59 130 246', '34 211 238', '4 9 26', 'starfield', 'glass', 'from-blue-500 to-cyan-400'],
+  ['Comet Trail', 'Ice Comet', 'Cosmic', 'dark', '103 232 249', '129 140 248', '5 10 24', 'constellation', 'frosted', 'from-cyan-300 to-indigo-400'],
+  ['Void Singularity', 'Dark Matter', 'Cosmic', 'dark', '167 139 250', '236 72 153', '3 4 12', 'particles', 'neon', 'from-violet-400 to-pink-500'],
+  ['Cosmic Dawn', 'Astro Glow', 'Cosmic', 'dark', '244 114 182', '56 189 248', '12 8 24', 'aurora', 'glass', 'from-pink-400 to-sky-400'],
+  ['Stardust Silver', 'Galactic Mist', 'Cosmic', 'dark', '203 213 225', '167 139 250', '9 10 22', 'snow', 'glass', 'from-slate-300 to-violet-400'],
+
+  // Nature (14)
+  ['Forest Fireflies', 'Jungle Night', 'Nature', 'dark', '74 222 128', '250 204 21', '5 14 9', 'fireflies', 'glass', 'from-green-400 to-yellow-400'],
+  ['Northern Lights', 'Iceland Sky', 'Nature', 'dark', '45 212 191', '168 85 247', '4 12 18', 'aurora', 'frosted', 'from-teal-400 to-purple-500'],
+  ['Coral Reef', 'Aqua Bloom', 'Nature', 'dark', '251 113 133', '45 212 191', '6 16 20', 'orbs', 'glass', 'from-rose-400 to-teal-400'],
+  ['Mountain Snow', 'Alpine Night', 'Nature', 'dark', '125 211 252', '226 232 240', '8 14 24', 'snow', 'frosted', 'from-sky-300 to-slate-200'],
+  ['Monsoon Rain', 'Fresh Earth', 'Nature', 'dark', '56 189 248', '52 211 153', '5 14 20', 'rain', 'glass', 'from-sky-400 to-emerald-400'],
+  ['Golden Sunset', 'Dusk Horizon', 'Nature', 'dark', '249 115 22', '236 72 153', '16 8 14', 'aurora', 'glass', 'from-orange-500 to-pink-500'],
+  ['Deep Ocean', 'Mariana Blue', 'Nature', 'dark', '14 165 233', '29 78 216', '3 10 22', 'dna', 'frosted', 'from-sky-500 to-blue-700'],
+  ['Bamboo Mist', 'Zen Garden', 'Nature', 'light', '22 163 74', '20 184 166', '242 251 245', 'aurora', 'glass', 'from-green-600 to-teal-500'],
+  ['Desert Mirage', 'Sahara Sun', 'Nature', 'light', '234 88 12', '217 119 6', '254 247 237', 'orbs', 'solid', 'from-orange-600 to-amber-500'],
+  ['glacier Lagoon', 'Ice Blue', 'Nature', 'light', '2 132 199', '45 212 191', '240 250 255', 'snow', 'frosted', 'from-sky-600 to-teal-400'],
+  ['Lotus Pond', 'Morning Dew', 'Nature', 'light', '219 39 119', '16 185 129', '252 244 249', 'fireflies', 'glass', 'from-pink-600 to-emerald-500'],
+  ['Tropical Lagoon', 'Island Vibes', 'Nature', 'dark', '6 182 212', '132 204 22', '4 16 18', 'orbs', 'glass', 'from-cyan-500 to-lime-400'],
+  ['Autumn Maple', 'Amber Leaf', 'Nature', 'dark', '239 68 68', '245 158 11', '16 8 6', 'snow', 'glass', 'from-red-500 to-amber-400'],
+  ['Boreal Pine', 'Evergreen', 'Nature', 'dark', '16 185 129', '101 163 13', '4 15 11', 'fireflies', 'frosted', 'from-emerald-500 to-lime-600'],
+
+  // Dark Pro (13)
+  ['Graphite Dev', 'VS Code Vibe', 'Dark Pro', 'dark', '96 165 250', '167 139 250', '10 12 18', 'mesh', 'solid', 'from-blue-400 to-violet-400'],
+  ['Obsidian Pro', 'Ultra Clean', 'Dark Pro', 'dark', '56 189 248', '148 163 184', '7 8 12', 'particles', 'glass', 'from-sky-400 to-slate-400'],
+  ['Carbon Fiber', 'Sleek Matte', 'Dark Pro', 'dark', '244 63 94', '148 163 184', '11 11 15', 'mesh', 'solid', 'from-rose-500 to-slate-400'],
+  ['Indigo Studio', 'Engineer Pro', 'Dark Pro', 'dark', '99 102 241', '56 189 248', '8 9 22', 'particles', 'glass', 'from-indigo-500 to-sky-400'],
+  ['Slate Minimal', 'Focus Mode', 'Dark Pro', 'dark', '45 212 191', '100 116 139', '9 12 18', 'mesh', 'frosted', 'from-teal-400 to-slate-500'],
+  ['Dark Emerald', 'Fintech Pro', 'Dark Pro', 'dark', '52 211 153', '59 130 246', '5 14 14', 'aurora', 'glass', 'from-emerald-400 to-blue-500'],
+  ['Titanium Night', 'Hardware Pro', 'Dark Pro', 'dark', '245 158 11', '148 163 184', '11 12 16', 'constellation', 'solid', 'from-amber-400 to-slate-400'],
+  ['Midnight Blue', 'SaaS Core', 'Dark Pro', 'dark', '37 99 235', '6 182 212', '5 10 24', 'particles', 'glass', 'from-blue-600 to-cyan-400'],
+  ['Deep Magenta', 'Creative Pro', 'Dark Pro', 'dark', '217 70 239', '249 115 22', '15 7 18', 'orbs', 'frosted', 'from-fuchsia-500 to-orange-500'],
+  ['Charcoal Amber', 'Warm Code', 'Dark Pro', 'dark', '251 191 36', '249 115 22', '13 11 10', 'fireflies', 'glass', 'from-amber-400 to-orange-500'],
+  ['Steel Cyan', 'Clean API', 'Dark Pro', 'dark', '34 211 238', '71 85 105', '7 11 18', 'rain', 'frosted', 'from-cyan-400 to-slate-600'],
+  ['Monochrome Pro', 'Ink & Frost', 'Dark Pro', 'dark', '226 232 240', '100 116 139', '9 9 11', 'snow', 'frosted', 'from-slate-200 to-slate-500'],
+  ['Night Owl', 'Coder Fav', 'Dark Pro', 'dark', '130 170 255', '199 146 234', '1 22 39', 'aurora', 'glass', 'from-blue-300 to-purple-300'],
+
+  // Light (11)
+  ['Clean Paper', 'Minimal Crisp', 'Light', 'light', '15 23 42', '59 130 246', '248 250 252', 'mesh', 'solid', 'from-slate-800 to-blue-500'],
+  ['Sky Cloud', 'Airy Studio', 'Light', 'light', '14 165 233', '99 102 241', '240 248 255', 'orbs', 'glass', 'from-sky-500 to-indigo-500'],
+  ['Swiss Red', 'Editorial Grid', 'Light', 'light', '220 38 38', '15 23 42', '250 250 250', 'mesh', 'solid', 'from-red-600 to-slate-900'],
+  ['Lime Fresh', 'Startup Energy', 'Light', 'light', '101 163 13', '16 185 129', '246 253 242', 'particles', 'glass', 'from-lime-600 to-emerald-500'],
+  ['Royal Indigo Light', 'Enterprise UI', 'Light', 'light', '79 70 229', '14 165 233', '244 245 255', 'aurora', 'frosted', 'from-indigo-600 to-sky-500'],
+  ['Amber Latte', 'Warm Coffee', 'Light', 'light', '180 83 9', '217 119 6', '253 246 238', 'fireflies', 'solid', 'from-amber-700 to-amber-500'],
+  ['Emerald White', 'Modern SaaS', 'Light', 'light', '5 150 105', '14 165 233', '242 252 248', 'mesh', 'glass', 'from-emerald-600 to-sky-500'],
+  ['Violet Cream', 'Soft Modern', 'Light', 'light', '124 58 237', '236 72 153', '249 245 255', 'orbs', 'frosted', 'from-violet-600 to-pink-500'],
+  ['Cobalt Ice', 'Nordic Light', 'Light', 'light', '29 78 216', '6 182 212', '242 247 254', 'snow', 'glass', 'from-blue-700 to-cyan-500'],
+  ['Coral Daylight', 'Creative Sun', 'Light', 'light', '234 88 12', '225 29 72', '255 247 244', 'orbs', 'glass', 'from-orange-600 to-rose-600'],
+  ['Slate White', 'Architect UI', 'Light', 'light', '51 65 85', '14 165 233', '244 246 249', 'particles', 'solid', 'from-slate-700 to-sky-500'],
+
+  // Pastel (11)
+  ['Lavender Dream', 'Soft Pastel', 'Pastel', 'light', '168 85 247', '244 114 182', '250 245 255', 'orbs', 'frosted', 'from-purple-400 to-pink-400'],
+  ['Peach Sorbet', 'Warm Sweet', 'Pastel', 'light', '251 146 60', '244 114 182', '255 246 241', 'fireflies', 'glass', 'from-orange-400 to-pink-400'],
+  ['Cotton Candy', 'Dreamy Sky', 'Pastel', 'light', '96 165 250', '244 114 182', '245 248 255', 'snow', 'frosted', 'from-blue-400 to-pink-400'],
+  ['Mint Macaron', 'Soft Green', 'Pastel', 'light', '52 211 153', '103 232 249', '242 253 249', 'orbs', 'glass', 'from-emerald-400 to-cyan-300'],
+  ['Lilac Dusk', 'Evening Soft', 'Pastel', 'dark', '192 132 252', '125 211 252', '15 12 28', 'aurora', 'frosted', 'from-purple-400 to-sky-300'],
+  ['Bubblegum Neon', 'Pop Glow', 'Pastel', 'dark', '244 114 182', '103 232 249', '18 10 24', 'orbs', 'neon', 'from-pink-400 to-cyan-300'],
+  ['Rose Milk', 'Gentle Pink', 'Pastel', 'light', '244 63 94', '251 146 60', '255 243 246', 'snow', 'glass', 'from-rose-500 to-orange-400'],
+  ['Periwinkle Mist', 'Calm Blue', 'Pastel', 'light', '129 140 248', '56 189 248', '244 246 255', 'aurora', 'frosted', 'from-indigo-400 to-sky-400'],
+  ['Matcha Cream', 'Zen Tea', 'Pastel', 'light', '132 204 22', '52 211 153', '246 252 242', 'fireflies', 'glass', 'from-lime-500 to-emerald-400'],
+  ['Strawberry Frost', 'Berry Glow', 'Pastel', 'dark', '251 113 133', '192 132 252', '20 10 20', 'snow', 'frosted', 'from-rose-400 to-purple-400'],
+  ['Sky Pastel', 'Cloud Light', 'Pastel', 'light', '56 189 248', '167 139 250', '243 249 255', 'particles', 'glass', 'from-sky-400 to-violet-400'],
+]
+
+export const UI_PRESETS = [
+  ...BASE_UI_PRESETS,
+  ...CURATED_EXTRA_SPECS.map(([name, tag, cat, mode, accentRgb, accent2Rgb, baseRgb, bgAnimation, cardStyle, swatch]) => ({
+    name,
+    tag,
+    cat,
+    mode,
+    accentRgb,
+    accent2Rgb,
+    bgDark: mode === 'dark' ? baseRgb : '8 12 24',
+    bgLight: mode === 'light' ? baseRgb : '244 248 255',
+    bgAnimation,
+    cardStyle,
+    swatch,
+  })),
 ]
 
 export const BG_ANIMATIONS = [
